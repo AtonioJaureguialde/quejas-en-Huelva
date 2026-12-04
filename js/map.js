@@ -28,6 +28,12 @@ const AppMap = (() => {
      INIT — Inicializa el mapa y carga datos
   ════════════════════════════════════════ */
   function init() {
+    if (map) {
+      map.invalidateSize();
+      renderPins();
+      refreshColors();
+      return;
+    }
     // 1. Inicializar el mapa de Leaflet enfocado en la provincia de Huelva
     map = L.map('map-leaflet', {
       zoomControl: true,
@@ -35,10 +41,10 @@ const AppMap = (() => {
       maxZoom: 19
     }).setView([37.4, -6.9], 9);
 
-    // 2. Añadir capa de mosaicos de OpenStreetMap
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    // 2. Añadir capa de mosaicos limpia (CartoDB Voyager)
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
       maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; CARTO'
     }).addTo(map);
 
     // 3. Crear grupo de capas para los pines
@@ -213,14 +219,14 @@ const AppMap = (() => {
   }
 
   function munColor(nm) {
-    if (!App.currentUser || !nm) return '#b2d4a0';
+    if (!App.currentUser || !nm) return '#cbd5e1';
     const uid = App.currentUser.id;
     const inc = getAll(uid).filter(i => munMatch(i.municipio, nm));
-    if (!inc.length) return '#b2d4a0';
+    if (!inc.length) return '#cbd5e1';
     if (inc.some(i => i.urgencia === 'urgente')) return '#fbbf24';
     if (inc.some(i => i.status  === 'pendiente')) return '#fca5a5';
     if (inc.some(i => i.status  === 'proceso'))   return '#93c5fd';
-    return '#86efac';
+    return '#6ee7b7';
   }
 
   /* ════════════════════════════════════════
@@ -235,7 +241,7 @@ const AppMap = (() => {
 
     if (!inc.length) {
       body.innerHTML = `<div style="padding:12px 4px;font-size:13px;color:var(--txt2)">
-        Sin incidencias registradas en <strong>${nm}</strong>.<br>
+        Sin incidencias registradas en <strong>${escapeHTML(nm)}</strong>.<br>
         <span style="font-size:12px;color:var(--txt3)">Pulsa + para reportar una.</span>
       </div>`;
     } else {
@@ -396,13 +402,13 @@ const AppMap = (() => {
           <div class="popover-premium">
             <div class="popover-hdr">
               <span class="popover-cat" style="color: ${cat.color}">
-                ${UI.ICONS[cat.icon] || ''} ${cat.label}
+                ${UI.ICONS[cat.icon] || ''} ${escapeHTML(cat.label)}
               </span>
-              <span class="badge ${d.status}">${STATUS_LABELS[d.status] || d.status}</span>
+              <span class="badge ${escapeHTML(d.status)}">${STATUS_LABELS[d.status] || escapeHTML(d.status)}</span>
             </div>
-            <div class="popover-tit">${d.titulo}</div>
-            <div class="popover-desc">${d.desc}</div>
-            <button class="popover-btn" onclick="App.showDetailedIncidence('${d.id}')">Ver detalles</button>
+            <div class="popover-tit">${escapeHTML(d.titulo)}</div>
+            <div class="popover-desc">${escapeHTML(d.desc)}</div>
+            <button class="popover-btn" onclick="App.openDetail('${escapeHTML(d.id)}')">Ver detalles y comentarios</button>
           </div>
         `;
 
@@ -503,6 +509,8 @@ const AppMap = (() => {
     if (nextZoomedIn !== isZoomedIn) {
       isZoomedIn = nextZoomedIn;
     }
+    const hint = document.getElementById('mapa-hint');
+    if (hint) hint.classList.toggle('visible', zoom >= 13);
     renderPins();
   }
 
@@ -613,15 +621,16 @@ const AppMap = (() => {
 
   function showTooltip(event, d) {
     const tt = document.getElementById('pin-tooltip');
-    if (!tt) return;
+    const originalEvent = event?.originalEvent;
+    if (!tt || !originalEvent || originalEvent.clientX === undefined) return;
 
     const cat = getCat(d.cat);
-    tt.innerHTML = `<strong>${d.titulo}</strong>
-                    <span>${cat.label} · ${STATUS_LABELS[d.status] || d.status}</span>`;
+    tt.innerHTML = `<strong>${escapeHTML(d.titulo)}</strong>
+                    <span>${escapeHTML(cat.label)} · ${STATUS_LABELS[d.status] || escapeHTML(d.status)}</span>`;
 
     const container = document.querySelector('.mapa-container');
+    if (!container) return;
     const rect = container.getBoundingClientRect();
-    const originalEvent = event.originalEvent;
     const x = originalEvent.clientX - rect.left + 12;
     const y = originalEvent.clientY - rect.top - 46;
 
@@ -653,6 +662,16 @@ const AppMap = (() => {
     setFilter: (f) => {
       currentFilter = f;
       renderPins();
+    },
+    focusIncidence: (d) => {
+      if (!map || !d) return;
+      if (d.coords && d.coords.length === 2 && !isNaN(d.coords[0])) {
+        selectedMun = d.municipio || null;
+        map.setView([d.coords[1], d.coords[0]], 16);
+        checkZoomState();
+      } else if (d.municipio) {
+        selectMunicipality(d.municipio, null);
+      }
     },
     getPendingCoords: () => lastPressedCoords,
     getPendingMun: () => lastPressedMun
