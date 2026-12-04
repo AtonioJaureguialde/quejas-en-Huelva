@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dtc-huelva-v5';
+const CACHE_NAME = 'dtc-huelva-v6';
 const ASSETS = [
   './',
   './index.html',

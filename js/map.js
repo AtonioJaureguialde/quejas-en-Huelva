@@ -219,8 +219,8 @@ const AppMap = (() => {
   }
 
   function munColor(nm) {
-    if (!App.currentUser || !nm) return '#cbd5e1';
-    const uid = App.currentUser.id;
+    if (!nm) return '#cbd5e1';
+    const uid = App.currentUser?.id || null;
     const inc = getAll(uid).filter(i => munMatch(i.municipio, nm));
     if (!inc.length) return '#cbd5e1';
     if (inc.some(i => i.urgencia === 'urgente')) return '#fbbf24';
@@ -261,12 +261,12 @@ const AppMap = (() => {
      PINES — Renderizado según zoom / filtro
   ════════════════════════════════════════ */
   function renderPins() {
-    if (!App.currentUser || !map) return;
+    if (!map) return;
 
     map.invalidateSize();
     pinsLayerGroup.clearLayers();
 
-    const all = getAll(App.currentUser.id);
+    const all = getAll(App.currentUser?.id || null);
     const filtered = all.filter(d => currentFilter === 'todas' || d.status === currentFilter);
 
     const zoom = map.getZoom();

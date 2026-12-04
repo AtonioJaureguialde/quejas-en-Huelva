@@ -1,8 +1,9 @@
-/* app.js — main social controller, routing, theme, modals, and events */
+/* app.js — main social controller, public landing, routing, theme, modals, and events */
 
 const App = (() => {
   let currentUser = null;
   let filtro = 'todas';
+  let catFilter = 'todas';
   let searchQuery = '';
   let sortMode = 'recientes';
   let profileTab = 'mis';
@@ -12,6 +13,7 @@ const App = (() => {
   let pendingPhoto = null;
   let activeDetailId = null;
   let regPaletteIdx = 0;
+  let pendingAuthAction = null;
 
   /* ── Init on DOM ready ── */
   function bootstrap() {
@@ -20,9 +22,17 @@ const App = (() => {
     UI.renderLoginProfiles();
 
     const savedUid = localStorage.getItem('dtc_session_uid');
-    if (savedUid && getUser(savedUid)) {
-      login(savedUid);
+    if (savedUid && USERS[savedUid]) {
+      currentUser = getUser(savedUid);
+      UI.applyUser(currentUser);
+    } else {
+      UI.applyUser(null);
     }
+
+    showView('landing');
+    renderAll();
+    updateNotifDot();
+    setTimeout(() => AppMap.init(), 40);
   }
 
   /* ── Theme ── */
@@ -52,26 +62,57 @@ const App = (() => {
     applyTheme(next);
   }
 
-  /* ── Login / Register / Logout ── */
+  /* ── Auth Modal / Login / Register / Logout ── */
+  function openAuthModal() {
+    toggleRegisterPane(false);
+    UI.renderLoginProfiles();
+    openModal('auth-sheet');
+  }
+
+  function openAccountOrProfile() {
+    if (currentUser) {
+      showView('perfil');
+    } else {
+      openAuthModal();
+    }
+  }
+
+  function requireAuth(actionFn) {
+    if (currentUser) {
+      actionFn();
+      return;
+    }
+    pendingAuthAction = actionFn;
+    openAuthModal();
+    showToast('Elige o crea un perfil para participar');
+  }
+
   function login(uid) {
     currentUser = getUser(uid);
     localStorage.setItem('dtc_session_uid', currentUser.id);
-    document.getElementById('s-login').classList.remove('active');
-    document.getElementById('s-app').classList.add('active');
     UI.applyUser(currentUser);
-    showView('lista');
+    closeAllModals();
     renderAll();
     updateNotifDot();
+    if (typeof AppMap !== 'undefined') AppMap.renderPins();
+
+    if (typeof pendingAuthAction === 'function') {
+      const fn = pendingAuthAction;
+      pendingAuthAction = null;
+      fn();
+    }
   }
 
   function logout() {
     currentUser = null;
     localStorage.removeItem('dtc_session_uid');
+    pendingAuthAction = null;
     closeAllModals();
-    document.getElementById('s-app').classList.remove('active');
-    document.getElementById('s-login').classList.add('active');
-    toggleRegisterPane(false);
-    UI.renderLoginProfiles();
+    UI.applyUser(null);
+    showView('landing');
+    renderAll();
+    if (typeof AppMap !== 'undefined') AppMap.renderPins();
+    showToast('Sesión cerrada');
   }
 
   function toggleRegisterPane(show) {
@@ -112,47 +153,63 @@ const App = (() => {
   }
 
   function onUsersUpdated() {
-    if (!currentUser) {
-      UI.renderLoginProfiles();
-    } else {
+    UI.renderLoginProfiles();
+    if (currentUser) {
       currentUser = getUser(currentUser.id);
       UI.applyUser(currentUser);
       renderAll();
     }
   }
 
-  /* ── View Routing ── */
+  /* ── View & Section Routing ── */
   function showView(v) {
     document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
-    document.querySelectorAll('.bn-item, .dn-item').forEach(b => b.classList.remove('active'));
-
     const viewEl = document.getElementById('v-' + v);
     if (viewEl) viewEl.classList.add('active');
 
-    const bn = document.getElementById('bn-' + v);
-    if (bn) bn.classList.add('active');
-    const dn = document.getElementById('dn-' + v);
-    if (dn) dn.classList.add('active');
-
-    if (v === 'lista') UI.renderLista(filtro, searchQuery, sortMode);
-    if (v === 'stats') UI.renderStats();
-    if (v === 'perfil') UI.renderPerfil(profileTab);
-    if (v === 'mapa') {
-      UI.renderPullCards();
+    if (v === 'perfil' && currentUser) {
+      UI.renderPerfil(profileTab);
+      document.querySelectorAll('.dn-item, .bn-item').forEach(b => b.classList.remove('active'));
+      const bp = document.getElementById('bn-perfil');
+      if (bp) bp.classList.add('active');
+    } else if (v === 'landing') {
       setTimeout(() => {
-        AppMap.init();
+        if (typeof AppMap !== 'undefined') AppMap.init();
       }, 40);
     }
   }
 
-  function renderAll() {
-    if (!currentUser) return;
-    UI.renderLista(filtro, searchQuery, sortMode);
-    UI.renderPullCards();
-    UI.renderPerfil(profileTab);
-    if (document.getElementById('v-stats')?.classList.contains('active')) {
-      UI.renderStats();
+  function goToSection(secId) {
+    showView('landing');
+    document.querySelectorAll('.dn-item, .bn-item').forEach(b => b.classList.remove('active'));
+
+    const navMap = {
+      'sec-mapa': ['dn-mapa', 'bn-mapa'],
+      'sec-feed': ['dn-feed', 'bn-feed'],
+      'sec-tendencias': ['dn-tendencias', 'bn-feed'],
+      'sec-comunidad': ['dn-stats', 'bn-stats'],
+      'sec-como-funciona': ['dn-como', 'bn-feed']
+    };
+    (navMap[secId] || []).forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('active');
+    });
+
+    const target = document.getElementById(secId);
+    const scroller = document.getElementById('landing-scroll');
+    if (target && scroller) {
+      const top = target.offsetTop - 8;
+      scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
     }
+  }
+
+  function renderAll() {
+    UI.renderPulseStrip();
+    UI.renderLista(filtro, searchQuery, sortMode, catFilter);
+    UI.renderLandingSidebar(catFilter);
+    UI.renderPullCards();
+    UI.renderStats();
+    if (currentUser) UI.renderPerfil(profileTab);
     if (activeDetailId && document.getElementById('detail-sheet')?.classList.contains('open')) {
       const r = getReportById(activeDetailId);
       if (r) UI.renderDetailModal(r);
@@ -162,40 +219,47 @@ const App = (() => {
   }
 
   /* ── Feed Search, Sort & Filter ── */
-  function filtrar(btn, cat) {
-    document.querySelectorAll('#v-lista .fil').forEach(b => b.classList.remove('on'));
+  function filtrar(btn, status) {
+    document.querySelectorAll('#sec-feed .fil').forEach(b => b.classList.remove('on'));
     if (btn) btn.classList.add('on');
-    filtro = cat;
-    UI.renderLista(filtro, searchQuery, sortMode);
+    filtro = status;
+    UI.renderLista(filtro, searchQuery, sortMode, catFilter);
     if (typeof AppMap !== 'undefined' && AppMap.setFilter) {
-      AppMap.setFilter(cat);
+      AppMap.setFilter(status);
     }
+  }
+
+  function setCatFilter(cat) {
+    catFilter = (catFilter === cat && cat !== 'todas') ? 'todas' : cat;
+    UI.renderLista(filtro, searchQuery, sortMode, catFilter);
+    UI.renderLandingSidebar(catFilter);
   }
 
   function setSearch(q) {
     searchQuery = q || '';
-    UI.renderLista(filtro, searchQuery, sortMode);
+    UI.renderLista(filtro, searchQuery, sortMode, catFilter);
   }
 
   function setSort(mode) {
     sortMode = mode || 'recientes';
-    UI.renderLista(filtro, searchQuery, sortMode);
+    UI.renderLista(filtro, searchQuery, sortMode, catFilter);
   }
 
   /* ── Social Actions ── */
   function apoyo(id) {
-    if (!currentUser) return;
-    const res = toggleSupport(id, currentUser.id);
-    if (!res) return;
-    renderAll();
+    requireAuth(() => {
+      const res = toggleSupport(id, currentUser.id);
+      if (res) renderAll();
+    });
   }
 
   function toggleBookmarkAction(id) {
-    if (!currentUser) return;
-    const saved = toggleBookmark(currentUser.id, id);
-    currentUser = getUser(currentUser.id);
-    showToast(saved ? 'Guardado en tu perfil' : 'Eliminado de guardados');
-    renderAll();
+    requireAuth(() => {
+      const saved = toggleBookmark(currentUser.id, id);
+      currentUser = getUser(currentUser.id);
+      showToast(saved ? 'Guardado en tu perfil' : 'Eliminado de guardados');
+      renderAll();
+    });
   }
 
   function shareReport(id) {
@@ -235,8 +299,8 @@ const App = (() => {
   }
 
   function openModal(sheetId) {
-    closeAllModals();
     document.getElementById('modal-bg').classList.add('open');
+    document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
     const el = document.getElementById(sheetId);
     if (el) el.classList.add('open');
   }
@@ -251,16 +315,18 @@ const App = (() => {
   }
 
   function submitComment() {
-    if (!currentUser || !activeDetailId) return;
-    const input = document.getElementById('comment-input');
-    const text = (input.value || '').trim();
-    if (!text) return;
+    requireAuth(() => {
+      if (!activeDetailId) return;
+      const input = document.getElementById('comment-input');
+      const text = (input.value || '').trim();
+      if (!text) return;
 
-    addComment(activeDetailId, currentUser, text);
-    input.value = '';
-    const r = getReportById(activeDetailId);
-    if (r) UI.renderDetailModal(r);
-    renderAll();
+      addComment(activeDetailId, currentUser, text);
+      input.value = '';
+      const r = getReportById(activeDetailId);
+      if (r) UI.renderDetailModal(r);
+      renderAll();
+    });
   }
 
   function removeComment(reportId, commentId) {
@@ -318,13 +384,17 @@ const App = (() => {
   }
 
   function updateNotifDot() {
-    if (!currentUser) return;
+    const dot = document.getElementById('notif-dot');
+    if (!dot) return;
+    if (!currentUser) {
+      dot.classList.remove('on');
+      return;
+    }
     const all = getAll(currentUser.id);
     const hasActivity = all.some(r =>
       r.uid === currentUser.id && Array.isArray(r.comentarios) && r.comentarios.some(c => c.uid !== currentUser.id)
     );
-    const dot = document.getElementById('notif-dot');
-    if (dot) dot.classList.toggle('on', hasActivity);
+    dot.classList.toggle('on', hasActivity);
   }
 
   /* ── Map Helpers ── */
@@ -336,19 +406,21 @@ const App = (() => {
   function focusOnMap(reportId) {
     const r = getReportById(reportId);
     if (!r) return;
-    showView('mapa');
+    goToSection('sec-mapa');
     setTimeout(() => {
       if (typeof AppMap !== 'undefined' && AppMap.focusIncidence) {
         AppMap.focusIncidence(r);
       }
-    }, 150);
+    }, 180);
   }
 
   /* ── New Report Composer ── */
   function openSheet() {
-    const err = document.getElementById('form-error');
-    if (err) err.style.display = 'none';
-    openModal('sheet');
+    requireAuth(() => {
+      const err = document.getElementById('form-error');
+      if (err) err.style.display = 'none';
+      openModal('sheet');
+    });
   }
 
   function clearPendingCoords() {
@@ -521,13 +593,17 @@ const App = (() => {
     get currentUser() { return currentUser; },
     login,
     logout,
+    openAuthModal,
+    openAccountOrProfile,
     toggleTheme,
     toggleRegisterPane,
     selectRegPalette,
     submitRegister,
     onUsersUpdated,
     showView,
+    goToSection,
     filtrar,
+    setCatFilter,
     setSearch,
     setSort,
     apoyo,

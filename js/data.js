@@ -601,7 +601,7 @@ function initFirebase() {
       firestoreSynced = true;
       saveLocalReports();
 
-      if (typeof App !== 'undefined' && App.currentUser) {
+      if (typeof App !== 'undefined' && App.renderAll) {
         App.renderAll();
         if (typeof AppMap !== 'undefined' && AppMap.renderPins) {
           AppMap.renderPins();

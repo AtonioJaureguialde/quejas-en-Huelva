@@ -171,12 +171,16 @@ const UI = (() => {
   }
 
   /* ── Feed List ── */
-  function renderLista(filtro = 'todas', query = '', sort = 'recientes') {
-    if (!App.currentUser) return;
-    let items = getAll(App.currentUser.id);
+  function renderLista(filtro = 'todas', query = '', sort = 'recientes', catFilter = 'todas') {
+    const uid = App.currentUser?.id || null;
+    let items = getAll(uid);
 
     if (filtro !== 'todas') {
       items = items.filter(x => x.status === filtro);
+    }
+
+    if (catFilter && catFilter !== 'todas') {
+      items = items.filter(x => x.cat === catFilter);
     }
 
     const q = (query || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -207,10 +211,89 @@ const UI = (() => {
       : `<div class="empty-state">${ICONS.clip}<p>No se encontraron incidencias con estos filtros</p></div>`;
   }
 
+  /* ── Pulse Strip (below hero map) ── */
+  function renderPulseStrip() {
+    const el = document.getElementById('pulse-strip');
+    if (!el) return;
+    const all = getPublicReports();
+    const total = all.length;
+    const apoyos = all.reduce((s, r) => s + (r.apoyos || 0), 0);
+    const res = all.filter(r => r.status === 'resuelto').length;
+    const pct = total > 0 ? Math.round((res / total) * 100) : 0;
+    const muns = new Set(all.map(r => r.municipio).filter(Boolean)).size;
+
+    el.innerHTML = `
+      <div class="pulse-stat">
+        <div><div class="pulse-num">${total}</div><div class="pulse-lbl">Incidencias públicas</div></div>
+      </div>
+      <div class="pulse-stat">
+        <div><div class="pulse-num" style="color:var(--accent)">${apoyos}</div><div class="pulse-lbl">Apoyos ciudadanos</div></div>
+      </div>
+      <div class="pulse-stat">
+        <div><div class="pulse-num">${pct}%</div><div class="pulse-lbl">Tasa de resolución</div></div>
+      </div>
+      <div class="pulse-stat">
+        <div><div class="pulse-num">${muns}</div><div class="pulse-lbl">Municipios activos</div></div>
+      </div>
+    `;
+  }
+
+  /* ── Landing Sidebar (Trending + Categories + Recent comments) ── */
+  function renderLandingSidebar(catFilter = 'todas') {
+    const pub = getPublicReports();
+
+    const trendingEl = document.getElementById('trending-list');
+    if (trendingEl) {
+      const top = [...pub].sort((a, b) => (b.apoyos || 0) - (a.apoyos || 0)).slice(0, 4);
+      trendingEl.innerHTML = top.length ? top.map((d, idx) => `
+        <div class="trend-row" onclick="App.openDetail('${escapeHTML(d.id)}')">
+          <div class="trend-rank">#${idx + 1}</div>
+          <div style="min-width:0;flex:1;">
+            <div class="trend-tit">${escapeHTML(d.titulo)}</div>
+            <div class="trend-meta">${escapeHTML(d.municipio)} · ${d.apoyos || 0} apoyos · ${(d.comentarios?.length || 0)} comentarios</div>
+          </div>
+        </div>
+      `).join('') : '<div style="font-size:12px;color:var(--txt3);">Sin tendencias aún</div>';
+    }
+
+    const catEl = document.getElementById('cat-chips-list');
+    if (catEl) {
+      catEl.innerHTML = `
+        <button type="button" class="cat-filter-chip${catFilter === 'todas' ? ' on' : ''}" onclick="App.setCatFilter('todas')">Todas</button>
+        ${CATEGORIAS.map(c => `
+          <button type="button" class="cat-filter-chip${catFilter === c.id ? ' on' : ''}" onclick="App.setCatFilter('${escapeHTML(c.id)}')">
+            ${ICONS[c.icon] || ''} ${escapeHTML(c.label)}
+          </button>
+        `).join('')}
+      `;
+    }
+
+    const actEl = document.getElementById('recent-activity-list');
+    if (actEl) {
+      const comments = [];
+      pub.forEach(r => {
+        if (Array.isArray(r.comentarios)) {
+          r.comentarios.forEach(c => {
+            comments.push({ ...c, reportId: r.id, reportTitle: r.titulo });
+          });
+        }
+      });
+      comments.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+      actEl.innerHTML = comments.length ? comments.slice(0, 4).map(c => `
+        <div class="trend-row" onclick="App.openDetail('${escapeHTML(c.reportId)}')">
+          <div class="comment-av" style="width:26px;height:26px;font-size:10px;background:${c.authorBg || 'var(--surface-2)'};color:${c.authorFg || 'var(--txt)'}">${escapeHTML(c.authorInitials || 'CI')}</div>
+          <div style="min-width:0;flex:1;">
+            <div class="trend-tit" style="font-size:12px;">${escapeHTML(c.authorName || 'Vecino')} en ${escapeHTML(c.reportTitle)}</div>
+            <div class="trend-meta" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">"${escapeHTML(c.text)}"</div>
+          </div>
+        </div>
+      `).join('') : '<div style="font-size:12px;color:var(--txt3);">Aún no hay comentarios recientes</div>';
+    }
+  }
+
   /* ── Map Pull Panel ── */
   function renderPullCards() {
-    if (!App.currentUser) return;
-    const all = getAll(App.currentUser.id);
+    const all = getAll(App.currentUser?.id || null);
     const cnt = document.getElementById('pull-count');
     const body = document.getElementById('pull-body');
     if (cnt) cnt.textContent = `${all.length} total`;
@@ -219,8 +302,7 @@ const UI = (() => {
 
   /* ── Stats ── */
   function renderStats() {
-    if (!App.currentUser) return;
-    const all = getAll(App.currentUser.id);
+    const all = getAll(App.currentUser?.id || null);
     const total = all.length;
     const res = all.filter(x => x.status === 'resuelto').length;
     const proc = all.filter(x => x.status === 'proceso').length;
@@ -532,6 +614,18 @@ const UI = (() => {
   }
 
   function applyUser(u) {
+    const loginBtn = document.getElementById('hdr-login-btn');
+    const userPill = document.getElementById('hdr-user');
+    const notifsBtn = document.getElementById('btn-notifs');
+    if (!u) {
+      if (loginBtn) loginBtn.style.display = 'inline-flex';
+      if (userPill) userPill.style.display = 'none';
+      if (notifsBtn) notifsBtn.style.display = 'none';
+      return;
+    }
+    if (loginBtn) loginBtn.style.display = 'none';
+    if (userPill) userPill.style.display = 'flex';
+    if (notifsBtn) notifsBtn.style.display = 'flex';
     const av = document.getElementById('hdr-av');
     if (av) { av.textContent = u.initials; av.style.background = u.bg; av.style.color = u.fg; }
     const uname = document.getElementById('hdr-uname');
@@ -544,6 +638,8 @@ const UI = (() => {
     renderLoginProfiles,
     cardHTML,
     renderLista,
+    renderPulseStrip,
+    renderLandingSidebar,
     renderPullCards,
     renderStats,
     renderPerfil,
