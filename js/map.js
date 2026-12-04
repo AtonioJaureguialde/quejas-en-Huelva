@@ -41,10 +41,10 @@ const AppMap = (() => {
       maxZoom: 19
     }).setView([37.4, -6.9], 9);
 
-    // 2. Añadir capa de mosaicos limpia (CartoDB Voyager)
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    // 2. Añadir capa de mosaicos de OpenStreetMap (sin API key requerida)
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; CARTO'
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
 
     // 3. Crear grupo de capas para los pines
