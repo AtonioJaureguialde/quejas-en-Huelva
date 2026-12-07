@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dtc-huelva-v6';
+const CACHE_NAME = 'dtc-huelva-v7';
 const ASSETS = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const ASSETS = [
   './js/ui.js',
   './js/map.js',
   './js/app.js',
+  './js/landing.js',
   './js/config.js',
   './municipalities.json',
   './manifest.json',

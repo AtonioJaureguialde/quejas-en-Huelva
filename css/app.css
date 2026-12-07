@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Lora:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 *, *::before, *::after {
   box-sizing: border-box;
@@ -8,10 +8,11 @@
 }
 
 :root {
-  --accent: #059669;
-  --accent-hover: #047857;
-  --accent-soft: rgba(5, 150, 105, 0.09);
-  --accent-border: rgba(5, 150, 105, 0.25);
+  --brand: #1a3a2a;
+  --accent: #f4650c;
+  --accent-hover: #d85608;
+  --accent-soft: rgba(244, 101, 12, 0.09);
+  --accent-border: rgba(244, 101, 12, 0.28);
 
   --bg: #f8fafc;
   --surface: #ffffff;
@@ -39,10 +40,10 @@
 }
 
 [data-theme="dark"] {
-  --accent: #10b981;
-  --accent-hover: #34d399;
-  --accent-soft: rgba(16, 185, 129, 0.12);
-  --accent-border: rgba(16, 185, 129, 0.28);
+  --accent: #ff7a2b;
+  --accent-hover: #ff9552;
+  --accent-soft: rgba(255, 122, 43, 0.13);
+  --accent-border: rgba(255, 122, 43, 0.3);
 
   --bg: #09090b;
   --surface: #121215;
@@ -69,7 +70,7 @@ html, body {
   height: 100%;
   overflow: hidden;
   background: var(--bg);
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
   font-size: 14px;
   color: var(--txt);
   -webkit-font-smoothing: antialiased;
@@ -122,7 +123,7 @@ button, input, select, textarea {
 .login-logo svg { width: 24px; height: 24px; }
 
 .login-brand {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -181,7 +182,7 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 14px;
   font-weight: 700;
   flex-shrink: 0;
@@ -267,7 +268,7 @@ button, input, select, textarea {
 .hdr-logo svg { width: 17px; height: 17px; }
 
 .hdr-brand {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 16px;
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -397,7 +398,7 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 10px;
   font-weight: 700;
 }
@@ -588,7 +589,7 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 12px;
   font-weight: 700;
   flex-shrink: 0;
@@ -653,7 +654,7 @@ button, input, select, textarea {
 }
 
 .post-title {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 15px;
   font-weight: 700;
   color: var(--txt);
@@ -892,7 +893,7 @@ button, input, select, textarea {
 
 /* ── STATS ───────────────────────────────── */
 .page-title {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -915,7 +916,7 @@ button, input, select, textarea {
 }
 .kpi-lbl { font-size: 12px; color: var(--txt2); font-weight: 500; margin-bottom: 6px; display: flex; align-items: center; gap: 5px; }
 .kpi-lbl svg { width: 14px; height: 14px; }
-.kpi-val { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 26px; font-weight: 800; color: var(--txt); line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi-val { font-family: 'Lora', Georgia, serif; font-size: 26px; font-weight: 800; color: var(--txt); line-height: 1; font-variant-numeric: tabular-nums; }
 .kpi-sub { font-size: 11px; color: var(--txt3); margin-top: 4px; }
 
 .sec-card {
@@ -945,7 +946,7 @@ button, input, select, textarea {
 
 .status-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .status-chip { border-radius: 12px; padding: 12px 8px; text-align: center; }
-.sc-n { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.sc-n { font-family: 'Lora', Georgia, serif; font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .sc-l { font-size: 11px; font-weight: 500; margin-top: 2px; }
 
 .prog-wrap { margin-top: 14px; }
@@ -977,14 +978,14 @@ button, input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 20px;
   font-weight: 800;
   flex-shrink: 0;
 }
 
 .perf-info { flex: 1; min-width: 0; }
-.perf-name { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 18px; font-weight: 800; color: var(--txt); }
+.perf-name { font-family: 'Lora', Georgia, serif; font-size: 18px; font-weight: 800; color: var(--txt); }
 .perf-handle { font-size: 12px; color: var(--txt3); margin-top: 1px; }
 .perf-bio { font-size: 13px; color: var(--txt2); margin-top: 8px; line-height: 1.45; }
 .perf-loc { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--txt2); margin-top: 6px; }
@@ -998,7 +999,7 @@ button, input, select, textarea {
   margin-top: 14px;
 }
 .pkpi { text-align: center; }
-.pkpi-n { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 20px; font-weight: 800; color: var(--txt); font-variant-numeric: tabular-nums; }
+.pkpi-n { font-family: 'Lora', Georgia, serif; font-size: 20px; font-weight: 800; color: var(--txt); font-variant-numeric: tabular-nums; }
 .pkpi-l { font-size: 11px; color: var(--txt2); margin-top: 2px; }
 
 .perf-tabs {
@@ -1055,7 +1056,7 @@ button, input, select, textarea {
   justify-content: space-between;
   gap: 12px;
 }
-.sheet-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 16px; font-weight: 700; color: var(--txt); }
+.sheet-title { font-family: 'Lora', Georgia, serif; font-size: 16px; font-weight: 700; color: var(--txt); }
 .sheet-sub { font-size: 12px; color: var(--txt2); margin-top: 2px; }
 
 .sheet-close {
@@ -1315,7 +1316,7 @@ button, input, select, textarea {
 .toast svg { width: 16px; height: 16px; color: var(--accent); flex-shrink: 0; }
 
 /* ── LEAFLET OVERRIDES ───────────────────── */
-#map-leaflet { font-family: 'Inter', sans-serif; }
+#map-leaflet { font-family: 'Manrope', sans-serif; }
 .leaflet-popup-content-wrapper {
   background: var(--surface) !important;
   border: 1px solid var(--border) !important;
@@ -1420,7 +1421,7 @@ button, input, select, textarea {
   gap: 10px;
 }
 .pulse-num {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 20px;
   font-weight: 800;
   color: var(--txt);
@@ -1454,7 +1455,7 @@ button, input, select, textarea {
   margin-bottom: 4px;
 }
 .section-title {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -1500,7 +1501,7 @@ button, input, select, textarea {
 }
 
 .side-card-title {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 14px;
   font-weight: 700;
   color: var(--txt);
@@ -1521,7 +1522,7 @@ button, input, select, textarea {
 .trend-row:last-child { border-bottom: none; padding-bottom: 0; }
 .trend-row:hover .trend-tit { color: var(--accent); }
 .trend-rank {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 13px;
   font-weight: 800;
   color: var(--txt3);
@@ -1575,7 +1576,7 @@ button, input, select, textarea {
   border-radius: 8px;
   background: var(--accent-soft);
   color: var(--accent);
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: 'Lora', Georgia, serif;
   font-size: 13px;
   font-weight: 800;
   display: flex;
@@ -1583,7 +1584,7 @@ button, input, select, textarea {
   justify-content: center;
   margin-bottom: 10px;
 }
-.step-title { font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px; font-weight: 700; color: var(--txt); margin-bottom: 4px; }
+.step-title { font-family: 'Lora', Georgia, serif; font-size: 15px; font-weight: 700; color: var(--txt); margin-bottom: 4px; }
 .step-desc { font-size: 13px; color: var(--txt2); line-height: 1.5; }
 
 /* ── FOOTER ──────────────────────────────── */
@@ -1677,3 +1678,38 @@ button, input, select, textarea {
   .toast { bottom: 24px; }
   .container-narrow { padding: 24px 16px 48px; }
 }
+
+
+/* ═══ Landing: manifiesto, impacto, categorías, testimonios, zona, CTA ═══ */
+.manifesto { background: var(--brand); color: #f3f7f4; border-radius: var(--radius); padding: 40px 28px; }
+.manifesto .section-kicker { color: var(--accent); }
+.manifesto-title { font-family: 'Lora', Georgia, serif; font-size: clamp(26px, 4vw, 40px); line-height: 1.15; margin: 6px 0 14px; }
+.manifesto-text { max-width: 62ch; font-size: 16px; line-height: 1.65; opacity: .92; }
+.manifesto-note { margin-top: 14px; font-size: 12px; opacity: .6; }
+.impact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.impact-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; text-align: center; }
+.impact-num { font-family: 'Lora', Georgia, serif; font-size: 34px; font-weight: 700; color: var(--brand); font-variant-numeric: tabular-nums; }
+[data-theme="dark"] .impact-num { color: var(--accent); }
+.impact-lbl { font-size: 13px; color: var(--txt2); margin-top: 4px; }
+.cat-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.cat-card { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--cat, var(--accent)); border-radius: 12px; padding: 14px; text-align: left; cursor: pointer; font: inherit; color: var(--txt); }
+.cat-card:hover { box-shadow: var(--shadow-md); }
+.cat-name { font-weight: 700; font-size: 14px; }
+.cat-count { font-size: 12px; color: var(--txt2); margin-top: 2px; }
+.testi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.testi-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+.testi-badges { display: flex; gap: 6px; margin-bottom: 8px; font-size: 11px; font-weight: 700; }
+.testi-badges span { padding: 3px 8px; border-radius: 99px; }
+.tb-antes { background: var(--rb); color: var(--rc); }
+.tb-despues { background: var(--gb); color: var(--gc); }
+.testi-title { font-weight: 700; margin-bottom: 4px; }
+.testi-meta { font-size: 12px; color: var(--txt2); }
+.testi-empty { color: var(--txt2); font-size: 14px; }
+.zone-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; background: var(--accent-soft); border: 1px solid var(--accent-border); border-radius: var(--radius); padding: 24px; }
+.zone-form { display: flex; gap: 8px; flex-wrap: wrap; }
+.zone-form select { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--txt); font: inherit; min-width: 200px; }
+.btn-accent { background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 11px 18px; font: inherit; font-weight: 700; cursor: pointer; }
+.btn-accent:hover { background: var(--accent-hover); }
+.cta-reg { background: var(--brand); color: #f3f7f4; border-radius: var(--radius); padding: 40px 28px; text-align: center; }
+.cta-reg h2 { font-family: 'Lora', Georgia, serif; font-size: clamp(24px, 3.5vw, 34px); margin-bottom: 10px; }
+.cta-reg p { max-width: 54ch; margin: 0 auto 20px; opacity: .9; line-height: 1.6; }

@@ -113,6 +113,20 @@
           <div class="pulse-strip-inner" id="pulse-strip"></div>
         </section>
 
+
+        <!-- 2b. MANIFIESTO -->
+        <section class="landing-section manifesto" id="sec-manifiesto" aria-label="Manifiesto">
+          <div class="section-kicker">Manifiesto</div>
+          <h2 class="manifesto-title">Tu calle también es tu derecho.</h2>
+          <p class="manifesto-text">Un bache sin reparar, una farola apagada o un vertido que nadie recoge no son "cosas pequeñas": son la forma en que una ciudad trata a quien la vive. Si lo señalamos juntos, con nombre, lugar y fecha, dejar de mirar hacia otro lado deja de ser una opción.</p>
+          <p class="manifesto-note">Las cifras de impacto que se publiquen en esta sección deben estar respaldadas por una fuente verificable antes de salir a producción.</p>
+        </section>
+
+        <!-- 2c. CONTADORES DE IMPACTO -->
+        <section class="landing-section" id="sec-impacto" aria-label="Impacto de la comunidad">
+          <div class="impact-grid" id="impact-grid"></div>
+        </section>
+
         <!-- 3. FEED SOCIAL + TENDENCIAS SIDEBAR -->
         <section class="landing-section" id="sec-feed" aria-label="Feed social ciudadano">
           <div class="section-hdr">
@@ -211,6 +225,47 @@
               <div class="step-desc">Consulta el cambio de estado desde nueva o pendiente hasta en proceso y resuelta con total transparencia.</div>
             </div>
           </div>
+        </section>
+
+
+        <!-- 5b. CATEGORÍAS -->
+        <section class="landing-section" id="sec-categorias" aria-label="Categorías de incidencias">
+          <div class="section-hdr"><div>
+            <div class="section-kicker">Explora</div>
+            <h2 class="section-title">Qué se denuncia</h2>
+            <p class="section-sub">Filtra el feed por tipo de problema</p>
+          </div></div>
+          <div class="cat-grid" id="cat-grid"></div>
+        </section>
+
+        <!-- 5c. TESTIMONIOS ANTES / DESPUÉS -->
+        <section class="landing-section" id="sec-testimonios" aria-label="Casos resueltos">
+          <div class="section-hdr"><div>
+            <div class="section-kicker">Resultados</div>
+            <h2 class="section-title">Antes y después</h2>
+            <p class="section-sub">Incidencias que la comunidad ha visto resueltas</p>
+          </div></div>
+          <div class="testi-grid" id="testi-grid"></div>
+        </section>
+
+        <!-- 5d. BANNER DEL MAPA POR ZONA -->
+        <section class="landing-section zone-banner" id="sec-zonas" aria-label="Mapa por zona">
+          <div>
+            <div class="section-kicker">Tu zona</div>
+            <h2 class="section-title">Mira lo que pasa en tu municipio</h2>
+            <p class="section-sub">Elige un municipio y te llevamos al mapa.</p>
+          </div>
+          <div class="zone-form">
+            <select id="zone-select" aria-label="Elegir municipio"><option value="">Elige municipio…</option></select>
+            <button type="button" class="btn-accent" onclick="Landing.goToZone()">Ver en el mapa</button>
+          </div>
+        </section>
+
+        <!-- 5e. CTA DE REGISTRO -->
+        <section class="landing-section cta-reg" id="sec-cta" aria-label="Crear cuenta">
+          <h2>Una denuncia sola se pierde. Cientos, no.</h2>
+          <p>Crea tu cuenta, elige si firmas en público o en anónimo y suma tu voz a la de tus vecinos.</p>
+          <button type="button" class="btn-accent" onclick="App.openAuthModal()">Crear cuenta o iniciar sesión</button>
         </section>
 
         <!-- 6. FOOTER -->
@@ -514,6 +569,7 @@
 <script src="js/ui.js"></script>
 <script src="js/map.js"></script>
 <script src="js/app.js"></script>
+<script src="js/landing.js"></script>
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
