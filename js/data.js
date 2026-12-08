@@ -21,7 +21,8 @@ const DEFAULT_USERS = {
     bg: '#e0f2fe',
     fg: '#0369a1',
     municipio: 'Huelva',
-    bio: 'Vecino comprometido con la mejora urbana y la movilidad en Huelva.',
+    munId: '21041',
+    bio: 'Vecino comprometido con la mejora urbana y la movilidad.',
     guardados: []
   }
 };
@@ -56,6 +57,7 @@ const SEED = [
     titulo: 'Bache en Av. Andalucía',
     cat: 'infraestructura',
     municipio: 'Huelva',
+    munId: '21041',
     dir: 'Av. Andalucía, 15',
     desc: 'Bache de gran tamaño en el carril derecho que lleva meses sin reparar. Varios vehículos han sufrido daños en los neumáticos.',
     status: 'proceso',
@@ -75,10 +77,11 @@ const SEED = [
     titulo: 'Vertido ilegal junto al río Odiel',
     cat: 'limpieza',
     municipio: 'Palos de la Frontera',
+    munId: '21055',
     dir: 'Paraje El Chorrito',
     desc: 'Escombros y restos de obra vertidos ilegalmente en zona protegida próxima al paraje natural.',
     status: 'pendiente',
-    urgencia: 'urgente',
+    urgencia: 'alta',
     fecha: '20/04/2025 14:32',
     createdAt: 1745152320000,
     anon: false,
@@ -94,6 +97,7 @@ const SEED = [
     titulo: 'Acera levantada por raíces',
     cat: 'infraestructura',
     municipio: 'Lepe',
+    munId: '21044',
     dir: 'C/ Real, 23',
     desc: 'Las raíces del arbolado han levantado las losetas generando riesgo de tropiezo para personas mayores y carritos.',
     status: 'proceso',
@@ -113,6 +117,7 @@ const SEED = [
     titulo: 'Ruidos nocturnos recurrentes',
     cat: 'ruidos',
     municipio: 'Nerva',
+    munId: '21052',
     dir: 'C/ Minas, 8',
     desc: 'Música elevada hasta altas horas de la madrugada durante los fines de semana junto a viviendas.',
     status: 'nueva',
@@ -206,7 +211,8 @@ function normalizeReport(r) {
   const apoyadosPor = Array.isArray(r.apoyadosPor) ? r.apoyadosPor : [];
   const comentarios = Array.isArray(r.comentarios) ? r.comentarios : [];
   return {
-    ...r,
+    ...(typeof GEO !== 'undefined' && GEO.ready ? GEO.resolveLegacy(r) : r),
+    urgencia: r.urgencia === 'urgente' ? 'alta' : r.urgencia,   // el estado "urgente" ya no existe
     aprobada: r.aprobada === true,
     apoyos: typeof r.apoyos === 'number' ? r.apoyos : apoyadosPor.length,
     apoyadosPor,
@@ -234,7 +240,7 @@ function computeInitials(name) {
 }
 
 function getUser(uid) {
-  if (!uid) return { id: 'anon', name: 'Ciudadano', handle: '@ciudadano', initials: 'CI', bg: '#e2e8f0', fg: '#334155', municipio: 'Huelva', bio: '', guardados: [] };
+  if (!uid) return { id: 'anon', name: 'Ciudadano', handle: '@ciudadano', initials: 'CI', bg: '#e2e8f0', fg: '#334155', municipio: '', bio: '', guardados: [] };
   if (USERS[uid]) return USERS[uid];
   return {
     id: uid,
@@ -243,8 +249,8 @@ function getUser(uid) {
     initials: computeInitials(uid),
     bg: '#e2e8f0',
     fg: '#334155',
-    municipio: 'Huelva',
-    bio: 'Ciudadano en Huelva',
+    municipio: '',
+    bio: 'Ciudadano activo',
     guardados: []
   };
 }
@@ -253,7 +259,7 @@ function getAllUsers() {
   return Object.values(USERS);
 }
 
-function registerUser({ name, municipio, bio, paletteIdx }) {
+function registerUser({ name, municipio, munId, bio, paletteIdx }) {
   const cleanName = (name || '').trim();
   if (!cleanName) return null;
   const slugBase = cleanName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
@@ -267,8 +273,9 @@ function registerUser({ name, municipio, bio, paletteIdx }) {
     initials: computeInitials(cleanName),
     bg: pal.bg,
     fg: pal.fg,
-    municipio: municipio || 'Huelva',
-    bio: (bio || '').trim() || 'Ciudadano activo en la provincia de Huelva.',
+    municipio: municipio || '',
+    munId: munId || null,
+    bio: (bio || '').trim() || 'Ciudadano activo.',
     guardados: [],
     createdAt: Date.now()
   };
@@ -464,6 +471,13 @@ function relativeTime(createdAt, fechaStr) {
   if (days === 1) return 'Ayer';
   if (days < 7) return `Hace ${days} d`;
   return (fechaStr || '').split(' ')[0] || new Date(ms).toLocaleDateString('es-ES');
+}
+
+/* Cuando carga la geografía, completa munId en datos antiguos (sólo traían nombre) */
+function backfillMunIds() {
+  if (typeof GEO === 'undefined' || !GEO.ready) return;
+  _reports = _reports.map(GEO.resolveLegacy);
+  saveLocalReports();
 }
 
 /* Borra en Firestore lo que quede de los usuarios eliminados (idempotente) */

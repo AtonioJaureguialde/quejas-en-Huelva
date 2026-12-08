@@ -32,7 +32,7 @@ const App = (() => {
     showView('landing');
     renderAll();
     updateNotifDot();
-    setTimeout(() => AppMap.init(), 40);
+    GEO.load().then(() => { backfillMunIds(); UI.populateMunicipioSelects(); renderAll(); AppMap.init(); });
   }
 
   /* ── Theme ── */
@@ -131,7 +131,7 @@ const App = (() => {
 
   function submitRegister() {
     const name = document.getElementById('reg-name').value.trim();
-    const municipio = document.getElementById('reg-mun').value;
+    const geo = GeoPicker.get('reg');
     const bio = document.getElementById('reg-bio').value.trim();
     const err = document.getElementById('reg-error');
 
@@ -141,7 +141,7 @@ const App = (() => {
       return;
     }
 
-    const user = registerUser({ name, municipio, bio, paletteIdx: regPaletteIdx });
+    const user = registerUser({ name, municipio: geo ? geo.municipio : '', munId: geo ? geo.munId : null, bio, paletteIdx: regPaletteIdx });
     if (user) {
       document.getElementById('reg-name').value = '';
       document.getElementById('reg-bio').value = '';
@@ -184,11 +184,13 @@ const App = (() => {
     document.querySelectorAll('.dn-item, .bn-item').forEach(b => b.classList.remove('active'));
 
     const navMap = {
-      'sec-mapa': ['dn-mapa', 'bn-mapa'],
-      'sec-feed': ['dn-feed', 'bn-feed'],
-      'sec-tendencias': ['dn-tendencias', 'bn-feed'],
+      'sec-mapa': ['dn-inicio', 'bn-mapa'],
+      'sec-feed': ['bn-feed'],
+      'sec-tendencias': ['bn-feed'],
       'sec-comunidad': ['dn-stats', 'bn-stats'],
-      'sec-como-funciona': ['dn-como', 'bn-feed']
+      'sec-sobre': ['dn-sobre', 'bn-feed'],
+      'sec-como-funciona': ['dn-como', 'bn-feed'],
+      'sec-faq': ['dn-faq', 'bn-feed']
     };
     (navMap[secId] || []).forEach(id => {
       const el = document.getElementById(id);
@@ -265,7 +267,7 @@ const App = (() => {
   function shareReport(id) {
     const r = getReportById(id);
     if (!r) return;
-    const text = `${r.titulo} (${r.municipio}) — DenunciaTuCalle Huelva`;
+    const text = `${r.titulo} (${r.municipio}) — DenunciaTuCalle`;
     const url = window.location.href.split('#')[0];
 
     if (navigator.share) {
@@ -362,13 +364,13 @@ const App = (() => {
   function saveEditedProfile() {
     if (!currentUser) return;
     const name = document.getElementById('ep-name').value.trim();
-    const municipio = document.getElementById('ep-mun').value;
+    const geo = GeoPicker.get('ep');
     const bio = document.getElementById('ep-bio').value.trim();
     if (name.length < 2) {
       showToast('El nombre debe tener al menos 2 caracteres');
       return;
     }
-    currentUser = updateUserProfile(currentUser.id, { name, municipio, bio });
+    currentUser = updateUserProfile(currentUser.id, { name, municipio: geo ? geo.municipio : '', munId: geo ? geo.munId : null, bio });
     UI.applyUser(currentUser);
     closeAllModals();
     renderAll();
@@ -423,6 +425,21 @@ const App = (() => {
     });
   }
 
+  /** Reporte rápido del hero: pasa título y categoría al formulario completo. */
+  function quickReport() {
+    const t = document.getElementById('qr-title').value.trim();
+    const c = document.getElementById('qr-cat').value;
+    requireAuth(() => {
+      const err = document.getElementById('form-error');
+      if (err) err.style.display = 'none';
+      openModal('sheet');
+      if (t) document.getElementById('f-tipo').value = t;
+      if (c) document.getElementById('f-cat').value = c;
+      document.getElementById('qr-title').value = '';
+      document.getElementById('qr-cat').value = '';
+    });
+  }
+
   function clearPendingCoords() {
     pendingCoords = null;
     const el = document.getElementById('f-coords-indicator');
@@ -441,7 +458,9 @@ const App = (() => {
         document.getElementById('f-coords-text').textContent =
           `Ubicación GPS: [${pendingCoords[0].toFixed(5)}, ${pendingCoords[1].toFixed(5)}]`;
         document.getElementById('f-coords-indicator').style.display = 'flex';
-        showToast('Ubicación GPS añadida');
+        const m = GEO.ready ? GEO.locate(pendingCoords[0], pendingCoords[1]) : null;
+        if (m) { GeoPicker.set('f', m.id); showToast('Ubicación GPS añadida · ' + m.name); }
+        else showToast('Ubicación GPS añadida');
       },
       () => {
         showToast('No se pudo obtener el GPS. Revisa los permisos.');
@@ -486,24 +505,10 @@ const App = (() => {
     if (wrap) wrap.classList.remove('on');
   }
 
-  function reportAtCoords(mun, coords) {
+  function reportAtCoords(munId, coords) {
     pendingCoords = coords || AppMap.getPendingCoords();
-    const resolvedMun = mun || AppMap.getPendingMun();
-
-    if (resolvedMun) {
-      const select = document.getElementById('f-mun');
-      let matchedOpt = '';
-      for (let i = 0; i < select.options.length; i++) {
-        const optText = select.options[i].text;
-        const a = (optText || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '');
-        const b = (resolvedMun || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z]/g, '');
-        if (a === b || a.includes(b) || b.includes(a)) {
-          matchedOpt = optText;
-          break;
-        }
-      }
-      if (matchedOpt) select.value = matchedOpt;
-    }
+    const id = munId || AppMap.getPendingMun();
+    if (id) GeoPicker.set('f', id);
 
     if (pendingCoords) {
       document.getElementById('f-coords-text').textContent =
@@ -527,13 +532,13 @@ const App = (() => {
     const tipo = document.getElementById('f-tipo').value.trim();
     const cat = document.getElementById('f-cat').value;
     const urg = document.getElementById('f-urg').value;
-    const mun = document.getElementById('f-mun').value;
+    const geo = GeoPicker.get('f');
     const dir = document.getElementById('f-dir').value.trim();
     const desc = document.getElementById('f-desc').value.trim();
     const err = document.getElementById('form-error');
 
-    if (!tipo || !cat || !urg || !mun) {
-      err.textContent = 'Completa los campos obligatorios (*): título, categoría, urgencia y municipio.';
+    if (!tipo || !cat || !urg || !geo) {
+      err.textContent = 'Completa los campos obligatorios (*): título, categoría, gravedad y municipio.';
       err.style.display = 'block';
       return;
     }
@@ -543,8 +548,10 @@ const App = (() => {
       id: 'u' + Date.now(),
       titulo: tipo,
       cat,
-      municipio: mun,
-      dir: dir || mun,
+      municipio: geo.municipio,
+      munId: geo.munId,
+      localidad: geo.localidad || '',
+      dir: dir || geo.localidad || geo.municipio,
       desc: desc || 'Sin descripción adicional.',
       status: 'nueva',
       urgencia: urg,
@@ -566,10 +573,11 @@ const App = (() => {
 
     createReport(report);
     closeAllModals();
-    ['f-tipo', 'f-cat', 'f-urg', 'f-mun', 'f-dir', 'f-desc'].forEach(id => {
+    ['f-tipo', 'f-cat', 'f-urg', 'f-dir', 'f-desc'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.value = '';
     });
+    GeoPicker.clear('f');
     clearPhoto();
     selPriv('pub');
     showToast('Incidencia enviada — pendiente de moderación');
@@ -624,6 +632,7 @@ const App = (() => {
     closeAllModals,
     closeSheet: closeAllModals,
     useGPS,
+    quickReport,
     handlePhotoSelect,
     clearPhoto,
     selPriv,
