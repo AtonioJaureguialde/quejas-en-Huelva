@@ -50,9 +50,9 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         <span class="notif-dot" id="notif-dot"></span>
       </button>
-      <button class="hdr-login-btn" type="button" id="hdr-login-btn" onclick="App.openAuthModal()">
+      <button class="hdr-login-btn" type="button" id="hdr-login-btn" onclick="App.openAuthModal()" aria-label="Acceder">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-        Acceder
+        <span class="login-lbl">Acceder</span>
       </button>
       <div class="hdr-user" id="hdr-user" onclick="App.showView('perfil')" role="button" tabindex="0" aria-label="Mi perfil" style="display:none;">
         <div class="hdr-av" id="hdr-av"></div>
@@ -119,7 +119,7 @@
           <div class="section-kicker">Manifiesto</div>
           <h2 class="manifesto-title">Tu calle también es tu derecho.</h2>
           <p class="manifesto-text">Un bache sin reparar, una farola apagada o un vertido que nadie recoge no son "cosas pequeñas": son la forma en que una ciudad trata a quien la vive. Si lo señalamos juntos, con nombre, lugar y fecha, dejar de mirar hacia otro lado deja de ser una opción.</p>
-          <p class="manifesto-note">Las cifras de impacto que se publiquen en esta sección deben estar respaldadas por una fuente verificable antes de salir a producción.</p>
+          <!-- TODO: cualquier cifra que se añada aquí debe tener fuente verificable antes de publicarse -->
         </section>
 
         <!-- 2c. CONTADORES DE IMPACTO -->

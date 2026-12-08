@@ -1,5 +1,8 @@
 /* data.js — state store, constants, Firebase Firestore real-time sync, localStorage fallback */
 
+/* Usuarios eliminados: sus datos no se muestran aunque sigan en Firestore o en localStorage */
+const REMOVED_UIDS = ['imanol'];
+
 const AVATAR_PALETTES = [
   { bg: '#e0f2fe', fg: '#0369a1' },
   { bg: '#dcfce7', fg: '#15803d' },
@@ -19,17 +22,6 @@ const DEFAULT_USERS = {
     fg: '#0369a1',
     municipio: 'Huelva',
     bio: 'Vecino comprometido con la mejora urbana y la movilidad en Huelva.',
-    guardados: []
-  },
-  imanol: {
-    id: 'imanol',
-    name: 'Imanol',
-    handle: '@imanol',
-    initials: 'IM',
-    bg: '#dcfce7',
-    fg: '#15803d',
-    municipio: 'Ayamonte',
-    bio: 'Colaborador ciudadano por espacios públicos más limpios y seguros.',
     guardados: []
   }
 };
@@ -74,19 +66,7 @@ const SEED = [
     uid: 'antonio',
     apoyos: 14,
     apoyadosPor: [],
-    comentarios: [
-      {
-        id: 'cm1',
-        uid: 'imanol',
-        authorName: 'Imanol',
-        authorInitials: 'IM',
-        authorBg: '#dcfce7',
-        authorFg: '#15803d',
-        text: 'Confirmo, ayer casi pincho pasando por ese tramo. Ojalá lo asfalten pronto.',
-        fecha: '24/04/2025 12:40',
-        createdAt: 1745491200000
-      }
-    ],
+    comentarios: [],
     coords: [-6.9504, 37.2614],
     aprobada: true
   },
@@ -110,44 +90,6 @@ const SEED = [
     aprobada: true
   },
   {
-    id: 's3',
-    titulo: 'Farolas apagadas en Parque Moret',
-    cat: 'luminaria',
-    municipio: 'Huelva',
-    dir: 'Parque Moret, acceso norte',
-    desc: 'Cuatro farolas consecutivas llevan semanas sin encenderse. El sendero queda completamente a oscuras al anochecer.',
-    status: 'pendiente',
-    urgencia: 'media',
-    fecha: '18/04/2025 21:08',
-    createdAt: 1745003280000,
-    anon: true,
-    uid: 'imanol',
-    apoyos: 21,
-    apoyadosPor: [],
-    comentarios: [],
-    coords: [-6.9389, 37.2911],
-    aprobada: true
-  },
-  {
-    id: 's4',
-    titulo: 'Contenedores desbordados',
-    cat: 'limpieza',
-    municipio: 'Ayamonte',
-    dir: 'Av. Libertad, 12',
-    desc: 'Contenedores de orgánica y envases llenos desde hace varios días con mal olor en la acera.',
-    status: 'resuelto',
-    urgencia: 'alta',
-    fecha: '10/04/2025 08:45',
-    createdAt: 1744267500000,
-    anon: false,
-    uid: 'imanol',
-    apoyos: 29,
-    apoyadosPor: [],
-    comentarios: [],
-    coords: [-7.4032, 37.2238],
-    aprobada: true
-  },
-  {
     id: 's5',
     titulo: 'Acera levantada por raíces',
     cat: 'infraestructura',
@@ -164,25 +106,6 @@ const SEED = [
     apoyadosPor: [],
     comentarios: [],
     coords: [-7.2023, 37.2541],
-    aprobada: true
-  },
-  {
-    id: 's6',
-    titulo: 'Columpios deteriorados en parque',
-    cat: 'zonas-verdes',
-    municipio: 'Isla Cristina',
-    dir: 'Parque Municipal',
-    desc: 'Dos columpios tienen las cadenas oxidadas y un asiento roto. Necesita revisión urgente para seguridad infantil.',
-    status: 'pendiente',
-    urgencia: 'urgente',
-    fecha: '12/04/2025 17:55',
-    createdAt: 1744473300000,
-    anon: false,
-    uid: 'imanol',
-    apoyos: 17,
-    apoyadosPor: [],
-    comentarios: [],
-    coords: [-7.3212, 37.2008],
     aprobada: true
   },
   {
@@ -203,25 +126,6 @@ const SEED = [
     comentarios: [],
     coords: [-6.5484, 37.6961],
     aprobada: true
-  },
-  {
-    id: 's8',
-    titulo: 'Señal de STOP derribada',
-    cat: 'seguridad',
-    municipio: 'Moguer',
-    dir: 'Cruce C/ Colón — Av. América',
-    desc: 'La señal lleva tres días en el suelo tras un golpe. Visibilidad reducida en el cruce.',
-    status: 'nueva',
-    urgencia: 'urgente',
-    fecha: '06/04/2025 10:33',
-    createdAt: 1743928380000,
-    anon: false,
-    uid: 'imanol',
-    apoyos: 32,
-    apoyadosPor: [],
-    comentarios: [],
-    coords: [-6.8532, 37.2721],
-    aprobada: true
   }
 ];
 
@@ -239,6 +143,7 @@ function loadLocalUsers() {
     const raw = localStorage.getItem('dtc_users');
     if (raw) {
       const parsed = JSON.parse(raw);
+      REMOVED_UIDS.forEach(u => delete parsed[u]);
       return { ...DEFAULT_USERS, ...parsed };
     }
   } catch (_) {}
@@ -256,17 +161,16 @@ function loadLocalReports() {
     const raw = localStorage.getItem('dtc_reports');
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed.map(normalizeReport);
+      if (Array.isArray(parsed) && parsed.length > 0) return stripRemovedUsers(parsed.map(normalizeReport));
     }
     // Migrate legacy keys if present
     const pub = JSON.parse(localStorage.getItem('dtc_pub') || '[]');
     const uAnt = JSON.parse(localStorage.getItem('dtc_u_antonio') || '[]');
-    const uIma = JSON.parse(localStorage.getItem('dtc_u_imanol') || '[]');
-    if (pub.length || uAnt.length || uIma.length) {
+    if (pub.length || uAnt.length) {
       const map = new Map();
       SEED.forEach(s => map.set(s.id, normalizeReport(s)));
       pub.forEach(r => map.set(r.id, normalizeReport({ ...r, aprobada: true })));
-      [...uAnt, ...uIma].forEach(r => map.set(r.id, normalizeReport({ ...r, aprobada: !!r.aprobada })));
+      uAnt.forEach(r => map.set(r.id, normalizeReport({ ...r, aprobada: !!r.aprobada })));
       return Array.from(map.values());
     }
   } catch (_) {}
@@ -284,6 +188,17 @@ function parseFechaMs(fechaStr) {
   const m = fechaStr.match(/^(\d{2})\/(\d{2})\/(\d{4})\s+(\d{2}):(\d{2})$/);
   if (!m) return 0;
   return new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]).getTime() || 0;
+}
+
+function stripRemovedUsers(list) {
+  return list
+    .filter(r => !REMOVED_UIDS.includes(r.uid))
+    .map(r => {
+      const comentarios = (r.comentarios || []).filter(c => !REMOVED_UIDS.includes(c.uid));
+      const apoyadosPor = (r.apoyadosPor || []).filter(u => !REMOVED_UIDS.includes(u));
+      const quitados = (r.apoyadosPor || []).length - apoyadosPor.length;
+      return { ...r, comentarios, apoyadosPor, apoyos: Math.max(0, (r.apoyos || 0) - quitados) };
+    });
 }
 
 function normalizeReport(r) {
@@ -551,6 +466,28 @@ function relativeTime(createdAt, fechaStr) {
   return (fechaStr || '').split(' ')[0] || new Date(ms).toLocaleDateString('es-ES');
 }
 
+/* Borra en Firestore lo que quede de los usuarios eliminados (idempotente) */
+let _purgeDone = false;
+function purgeRemovedUsers(docs) {
+  if (_purgeDone || !db) return;
+  _purgeDone = true;
+  REMOVED_UIDS.forEach(uid => {
+    db.collection('usuarios').doc(uid).delete().catch(() => {});
+    docs.forEach(r => {
+      if (r.uid === uid) {
+        db.collection('incidencias').doc(r.id).delete().catch(() => {});
+        return;
+      }
+      const comentarios = (r.comentarios || []).filter(c => c.uid !== uid);
+      const apoyadosPor = (r.apoyadosPor || []).filter(u => u !== uid);
+      if (comentarios.length !== (r.comentarios || []).length || apoyadosPor.length !== (r.apoyadosPor || []).length) {
+        const apoyos = Math.max(0, (r.apoyos || 0) - ((r.apoyadosPor || []).length - apoyadosPor.length));
+        db.collection('incidencias').doc(r.id).update({ comentarios, apoyadosPor, apoyos }).catch(() => {});
+      }
+    });
+  });
+}
+
 /* ════════════════════════════════════════
    FIREBASE FIRESTORE REAL-TIME SYNC
    ════════════════════════════════════════ */
@@ -575,6 +512,7 @@ function initFirebase() {
     db.collection('usuarios').onSnapshot((snap) => {
       snap.forEach(doc => {
         const data = doc.data();
+        if (REMOVED_UIDS.includes(doc.id)) { delete USERS[doc.id]; return; }
         if (data && doc.id) {
           USERS[doc.id] = { ...(USERS[doc.id] || {}), ...data, id: doc.id };
         }
@@ -597,8 +535,9 @@ function initFirebase() {
         incoming.push(normalizeReport({ id: doc.id, ...doc.data() }));
       });
 
-      _reports = incoming;
+      _reports = stripRemovedUsers(incoming);
       firestoreSynced = true;
+      purgeRemovedUsers(incoming);
       saveLocalReports();
 
       if (typeof App !== 'undefined' && App.renderAll) {

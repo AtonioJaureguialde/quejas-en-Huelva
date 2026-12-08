@@ -1469,7 +1469,7 @@ button, input, select, textarea {
 
 .feed-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 }
@@ -1645,10 +1645,13 @@ button, input, select, textarea {
 }
 
 /* ── RESPONSIVE DESKTOP ──────────────────── */
-@media (min-width: 768px) {
+@media (min-width: 1180px) {
   .dnav { display: flex; }
-  .hdr-new-btn .btn-lbl-full { display: inline; }
   .bnav-wrap { display: none; }
+}
+@media (min-width: 768px) {
+  .hdr-new-btn .btn-lbl-short { display: none; }
+  .hdr-new-btn .btn-lbl-full { display: inline; }
   .landing-hero-map { height: 500px; }
   .pulse-strip-inner { grid-template-columns: repeat(4, 1fr); }
   .feed-grid { grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr); gap: 24px; }
@@ -1685,7 +1688,6 @@ button, input, select, textarea {
 .manifesto .section-kicker { color: var(--accent); }
 .manifesto-title { font-family: 'Lora', Georgia, serif; font-size: clamp(26px, 4vw, 40px); line-height: 1.15; margin: 6px 0 14px; }
 .manifesto-text { max-width: 62ch; font-size: 16px; line-height: 1.65; opacity: .92; }
-.manifesto-note { margin-top: 14px; font-size: 12px; opacity: .6; }
 .impact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .impact-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px; text-align: center; }
 .impact-num { font-family: 'Lora', Georgia, serif; font-size: 34px; font-weight: 700; color: var(--brand); font-variant-numeric: tabular-nums; }
@@ -1713,3 +1715,37 @@ button, input, select, textarea {
 .cta-reg { background: var(--brand); color: #f3f7f4; border-radius: var(--radius); padding: 40px 28px; text-align: center; }
 .cta-reg h2 { font-family: 'Lora', Georgia, serif; font-size: clamp(24px, 3.5vw, 34px); margin-bottom: 10px; }
 .cta-reg p { max-width: 54ch; margin: 0 auto 20px; opacity: .9; line-height: 1.6; }
+
+
+/* ═══ Responsive: header sin desbordes ═══ */
+.app-hdr { min-width: 0; }
+.hdr-brand-wrap { min-width: 0; }
+.hdr-brand { white-space: nowrap; }
+@media (max-width: 767px) {
+  .app-hdr { padding-left: 12px; padding-right: 12px; gap: 8px; }
+  .hdr-brand { font-size: 15px; }
+  .hdr-right { gap: 6px; }
+  .hdr-new-btn { padding: 8px 11px; }
+  .hdr-login-btn { padding: 8px; }
+  .hdr-login-btn .login-lbl, .hdr-uname { display: none; }
+}
+@media (max-width: 359px) {
+  .hdr-brand { display: none; }
+}
+/* Secciones nuevas: que nada fuerce ancho en pantallas estrechas */
+.landing-section, .manifesto, .cta-reg, .zone-banner { max-width: 100%; box-sizing: border-box; }
+@media (max-width: 480px) {
+  .manifesto, .cta-reg { padding: 28px 18px; }
+  .zone-form, .zone-form select, .zone-form .btn-accent { width: 100%; min-width: 0; }
+}
+
+/* Rejillas y flex: que el contenido largo no ensanche la columna */
+.feed-grid > *, .feed-toolbar-card, .feed-search-row, .post-card, .post-body, .post-hdr { min-width: 0; max-width: 100%; }
+.filtros, .cat-chips-wrap, .post-meta-tags { max-width: 100%; }
+.filtros { overflow-x: auto; flex-wrap: nowrap; scrollbar-width: none; }
+.filtros::-webkit-scrollbar { display: none; }
+.post-title, .post-desc { overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+  .feed-search-row { flex-wrap: wrap; }
+  .feed-search-row .sort-select { flex: 1 1 100%; }
+}
