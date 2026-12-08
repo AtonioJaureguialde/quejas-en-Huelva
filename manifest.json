@@ -4,8 +4,8 @@
   "description": "Plataforma ciudadana de incidencias de la provincia de Huelva",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0a1a0a",
-  "theme_color": "#0a1a0a",
+  "background_color": "#1a3a2a",
+  "theme_color": "#1a3a2a",
   "orientation": "portrait-primary",
   "icons": [
     {

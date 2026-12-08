@@ -1,676 +1,516 @@
-/* map.js — Leaflet.js + OpenStreetMap, Huelva municipal interactive map
+/* map.js — Leaflet + OpenStreetMap, mapa de España con navegación por niveles
  *
- * DISEÑO:
- *  - Mapa interactivo de Leaflet sobre OpenStreetMap.
- *  - Capas GeoJSON transparentes para municipios de Huelva.
- *  - Clic en municipio → hace zoom y filtra/muestra incidencias en panel lateral.
- *  - Agrupado de pines por gravedad/volumen en zoom <= 12.
- *  - Pines individuales detallados con popovers premium en zoom > 12.
- *  - Pulsación larga (1.5 segundos) a zoom de calle para reportar incidencia exacta.
+ * NIVELES:  España (comunidades) > comunidad (provincias) > provincia (municipios) > municipio.
+ *  - Sólo se dibujan los polígonos del nivel actual: la capa de 8.000+ municipios no se carga entera.
+ *  - Pines agrupados por zona del nivel actual; pines individuales a zoom > 12 o con municipio elegido.
+ *  - Pulsación larga (1,5 s) a zoom de calle para reportar en el punto exacto.
+ *  - Migas de pan, buscador de cualquier lugar y URL con hash (#/andalucia/huelva/lepe) con título y
+ *    descripción dinámicos por zona.
  */
-
 const AppMap = (() => {
+  const SPAIN_BOUNDS = [[35.7, -9.7], [43.9, 4.6]];        // península + Baleares
+  const BASE_TITLE = 'DenunciaTuCalle · Denuncias ciudadanas en toda España';
+  const BASE_DESC = 'Plataforma ciudadana para denunciar problemas urbanos en toda España: baches, alumbrado, vertidos y más.';
+
   let map = null;
-  let geoJsonLayer = null;
+  let layer = null;
   let pinsLayerGroup = null;
-  let storedFeatures = null;
-  let selectedMun = null;
-  let isZoomedIn = false;
+  let level = 'es';            // 'es' | 'ccaa' | 'prov'
+  let curId = null;            // id de CCAA (nivel ccaa) o de provincia (nivel prov)
+  let selectedMun = null;      // id INE del municipio elegido
   let currentFilter = 'todas';
-  const CENTROIDS = {};
+  let pendingGo = null;
+  const INITIAL_HASH = location.hash;   // se lee antes de que updateSeo() reescriba la URL
+  const centroidCache = {};
 
   let pressTimer = null;
   let pressStartCoords = null;
   let lastPressedMun = null;
   let lastPressedCoords = null;
 
+  const esc = s => (typeof escapeHTML === 'function' ? escapeHTML(String(s ?? '')) : String(s ?? ''));
+
   /* ════════════════════════════════════════
-     INIT — Inicializa el mapa y carga datos
+     INIT
   ════════════════════════════════════════ */
   function init() {
+    if (!GEO.ready) { GEO.load().then(init); return; }
     if (map) {
       map.invalidateSize();
-      renderPins();
-      refreshColors();
+      draw(false);
       return;
     }
-    // 1. Inicializar el mapa de Leaflet enfocado en la provincia de Huelva
-    map = L.map('map-leaflet', {
-      zoomControl: true,
-      minZoom: 8,
-      maxZoom: 19
-    }).setView([37.4, -6.9], 9);
+    map = L.map('map-leaflet', { zoomControl: false, minZoom: 4, maxZoom: 19, preferCanvas: true });
+    L.control.zoom({ position: 'bottomleft' }).addTo(map);
+    map.fitBounds(SPAIN_BOUNDS);
 
-    // 2. Añadir capa de mosaicos de OpenStreetMap (sin API key requerida)
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }).addTo(map);
 
-    // 3. Crear grupo de capas para los pines
     pinsLayerGroup = L.layerGroup().addTo(map);
 
-    // 4. Configurar eventos del mapa
-    map.on('click', (e) => {
-      deselectAll();
-      hidePullPanel();
-    });
-
-    map.on('zoomend', () => {
-      checkZoomState();
-    });
-
-    // 5. Configurar pulsación larga
+    map.on('click', () => { hidePullPanel(); hideMapPopup(); closeResults(); });
+    map.on('zoomend', () => { toggleHint(); renderPins(); });
     setupLongPress(map);
 
-    // 6. Cargar datos geográficos locales (TopoJSON)
-    fetch('municipalities.json')
-      .then(res => res.json())
-      .then(es => handleGeoData(es))
-      .catch((err) => {
-        console.warn("No se pudo cargar municipalities.json localmente, intentando CDN...", err);
-        fetch('https://cdn.jsdelivr.net/npm/es-atlas@0.6.0/es/municipalities.json')
-          .then(res => res.json())
-          .then(es => handleGeoData(es))
-          .catch(() => fallback());
-      });
-  }
-
-  function handleGeoData(es) {
-    const all = topojson.feature(es, es.objects.municipalities).features;
-    const huelva = all.filter(f => String(f.id || '').startsWith('21'));
-    if (!huelva.length) { fallback(); return; }
-    storedFeatures = huelva;
-    drawFeatures(huelva);
+    draw(true);
+    routeFromHash();
   }
 
   /* ════════════════════════════════════════
-     DRAW — Polígonos municipales
+     AGREGADOS por zona
   ════════════════════════════════════════ */
-  function drawFeatures(features) {
-    if (geoJsonLayer) {
-      map.removeLayer(geoJsonLayer);
-    }
+  function visibleReports() {
+    return getAll(App.currentUser?.id || null).filter(d => d.munId);
+  }
 
-    geoJsonLayer = L.geoJSON(features, {
-      style: (feature) => {
-        const nm = feature.properties?.name || feature.properties?.NAME || '';
+  function aggregate() {
+    const agg = { es: {}, ccaa: {}, prov: {}, mun: {} };
+    visibleReports().forEach(r => {
+      const ch = GEO.chainOf(r.munId);
+      if (!ch) return;
+      [['ccaa', ch.ccaa && ch.ccaa.id], ['prov', ch.prov && ch.prov.id], ['mun', ch.mun.id]].forEach(([k, id]) => {
+        if (!id) return;
+        (agg[k][id] = agg[k][id] || []).push(r);
+      });
+    });
+    return agg;
+  }
+
+  function statusColor(items) {
+    if (!items || !items.length) return '#cbd5e1';
+    if (items.some(i => i.status === 'pendiente' || i.status === 'nueva')) return '#fca5a5';
+    if (items.some(i => i.status === 'proceso')) return '#93c5fd';
+    return '#6ee7b7';
+  }
+
+  function severityColor(items) {
+    let score = 0, alta = 0, media = 0;
+    items.forEach(i => {
+      if (i.urgencia === 'alta') { score += 3; alta++; }
+      else if (i.urgencia === 'media') { score += 2; media++; }
+      else score += 1;
+    });
+    if (score >= 8) return '#ef4444';
+    if (score >= 4 || alta >= 1) return '#f97316';
+    if (score >= 2 || media >= 1) return '#f59e0b';
+    return '#86efac';
+  }
+
+  function centroid(lvl, id) {
+    const key = lvl + id;
+    if (!centroidCache[key]) {
+      const f = GEO.featureOf(lvl, id);
+      if (!f) return null;
+      centroidCache[key] = L.geoJSON(f).getBounds().getCenter();
+    }
+    return centroidCache[key];
+  }
+
+  /* ════════════════════════════════════════
+     DIBUJO de polígonos del nivel actual
+  ════════════════════════════════════════ */
+  function currentFeatures() {
+    if (level === 'es') return GEO.ccaaFeatures();
+    if (level === 'ccaa') return GEO.provFeatures(curId);
+    return GEO.munFeatures(curId);
+  }
+
+  function featLevel() { return level === 'es' ? 'ccaa' : level === 'ccaa' ? 'prov' : 'mun'; }
+
+  function draw(fit) {
+    if (!map) return;
+    if (layer) map.removeLayer(layer);
+    const agg = aggregate();
+    const fl = featLevel();
+
+    layer = L.geoJSON(currentFeatures(), {
+      style: f => {
+        const id = String(f.id);
         return {
-          fillColor: munColor(nm),
-          weight: 0.8,
+          fillColor: statusColor(agg[fl][id]),
+          weight: level === 'prov' ? 0.8 : 1.2,
           opacity: 1,
           color: '#ffffff',
-          fillOpacity: selectedMun === nm ? 0.65 : 0.35
+          fillOpacity: selectedMun && fl === 'mun' ? (selectedMun === id ? 0.65 : 0.15) : 0.4
         };
       },
-      onEachFeature: (feature, layer) => {
-        const nm = feature.properties?.name || feature.properties?.NAME || '';
-        
-        // Guardar centroides
-        const center = layer.getBounds().getCenter();
-        CENTROIDS[nm] = center;
-        CENTROIDS[normalise(nm)] = center;
-
-        layer.on({
-          mouseover: () => {
-            if (selectedMun !== nm) {
-              layer.setStyle({
-                fillColor: '#8fc87a',
-                fillOpacity: 0.5
-              });
-            }
-          },
-          mouseout: () => {
-            if (selectedMun !== nm) {
-              geoJsonLayer.resetStyle(layer);
-            }
-          },
-          click: (e) => {
+      onEachFeature: (f, l) => {
+        const id = String(f.id);
+        const name = f.properties?.name || '';
+        l.bindTooltip(name, { sticky: true, direction: 'top', className: 'geo-tip' });
+        l.on({
+          mouseover: () => { if (selectedMun !== id) l.setStyle({ fillColor: '#8fc87a', fillOpacity: 0.55 }); },
+          mouseout: () => { layer.resetStyle(l); if (selectedMun === id) l.setStyle({ fillOpacity: 0.65 }); },
+          click: e => {
             L.DomEvent.stopPropagation(e);
-            selectMunicipality(nm, layer);
+            if (fl === 'ccaa') drillCcaa(id);
+            else if (fl === 'prov') drillProv(id);
+            else selectMun(id);
           }
         });
       }
     }).addTo(map);
 
-    // Ajustar vista inicial a los límites de la provincia
-    map.fitBounds(geoJsonLayer.getBounds(), { padding: [10, 10] });
-
+    if (fit) fitCurrent();
+    renderCrumbs();
     renderPins();
+    updateSeo();
+  }
+
+  function fitCurrent() {
+    if (level === 'es') map.fitBounds(SPAIN_BOUNDS);
+    else map.fitBounds(layer.getBounds(), { padding: [16, 16] });
   }
 
   /* ════════════════════════════════════════
-     SELECCIÓN de municipio
+     NAVEGACIÓN
   ════════════════════════════════════════ */
-  function selectMunicipality(nm, layer) {
-    deselectAllSmooth();
-    selectedMun = nm;
-
-    // Resaltar seleccionado y atenuar otros
-    if (geoJsonLayer) {
-      geoJsonLayer.eachLayer(l => {
-        const lName = l.feature.properties?.name || l.feature.properties?.NAME || '';
-        if (lName === nm) {
-          l.setStyle({
-            fillColor: '#22c55e',
-            fillOpacity: 0.65
-          });
-        } else {
-          l.setStyle({
-            fillOpacity: 0.15
-          });
-        }
-      });
-    }
-
-    // Obtener incidencias
-    const uid = App.currentUser?.id;
-    const inc = uid ? getAll(uid).filter(i => munMatch(i.municipio, nm)) : [];
-
-    // Mostrar panel lateral
-    showMunPanel(nm, inc);
-
-    // Zoom a municipio
-    let bounds = null;
-    if (layer) {
-      bounds = layer.getBounds();
-    } else if (geoJsonLayer) {
-      geoJsonLayer.eachLayer(l => {
-        const lName = l.feature.properties?.name || l.feature.properties?.NAME || '';
-        if (lName === nm || normalise(lName) === normalise(nm) || munMatch(lName, nm)) {
-          bounds = l.getBounds();
-        }
-      });
-    }
-
-    if (bounds) {
-      map.fitBounds(bounds, { padding: [20, 20] });
-    }
-
-    checkZoomState();
+  function drillCcaa(cid, fit = true) {
+    const provs = GEO.provsOfCcaa(cid);
+    if (provs.length === 1) { drillProv(provs[0].id, fit); return; }
+    level = 'ccaa'; curId = cid; selectedMun = null;
+    hidePullPanel();
+    draw(fit);
   }
 
-  function deselectAll() {
-    selectedMun = null;
-
-    if (geoJsonLayer) {
-      geoJsonLayer.eachLayer(l => {
-        geoJsonLayer.resetStyle(l);
-      });
-    }
-
-    if (geoJsonLayer) {
-      map.fitBounds(geoJsonLayer.getBounds(), { padding: [10, 10] });
-    } else {
-      map.setView([37.4, -6.9], 9);
-    }
-
-    checkZoomState();
-    hideMapPopup();
+  function drillProv(pid, fit = true) {
+    level = 'prov'; curId = pid; selectedMun = null;
+    hidePullPanel();
+    draw(fit);
   }
 
-  function deselectAllSmooth() {
-    selectedMun = null;
-    if (geoJsonLayer) {
-      geoJsonLayer.eachLayer(l => {
-        geoJsonLayer.resetStyle(l);
-      });
+  function goEs() {
+    level = 'es'; curId = null; selectedMun = null;
+    hidePullPanel();
+    draw(true);
+  }
+
+  function selectMun(munId, fit = true) {
+    const m = GEO.munById(munId);
+    if (!m) return;
+    level = 'prov'; curId = m.prov; selectedMun = munId;
+    draw(false);
+    const f = GEO.featureOf('mun', munId);
+    if (fit && f) map.fitBounds(L.geoJSON(f).getBounds(), { padding: [20, 20] });
+    const inc = visibleReports().filter(i => i.munId === munId);
+    showMunPanel(m, inc);
+    renderPins();
+    updateSeo();
+  }
+
+  /** Va a un lugar concreto: type = 'ccaa' | 'prov' | 'mun'. */
+  function goTo(type, id) {
+    if (!GEO.ready || !map) { pendingGo = [type, id]; GEO.load().then(() => { if (map) goTo(type, id); else init(); }); return; }
+    closeResults();
+    const input = document.getElementById('mapa-q');
+    if (input) input.value = '';
+    if (type === 'ccaa') drillCcaa(id);
+    else if (type === 'prov') drillProv(id);
+    else selectMun(id);
+  }
+
+  /** Sube un nivel (migas de pan). */
+  function up(target) {
+    if (target === 'es') return goEs();
+    if (target === 'ccaa') {
+      const p = GEO.provById(curId);
+      const cid = level === 'prov' && p ? p.ccaa : curId;
+      return drillCcaa(cid);
+    }
+    if (target === 'prov') {
+      const m = selectedMun ? GEO.munById(selectedMun) : null;
+      return drillProv(m ? m.prov : curId);
     }
   }
 
-  function munColor(nm) {
-    if (!nm) return '#cbd5e1';
-    const uid = App.currentUser?.id || null;
-    const inc = getAll(uid).filter(i => munMatch(i.municipio, nm));
-    if (!inc.length) return '#cbd5e1';
-    if (inc.some(i => i.urgencia === 'urgente')) return '#fbbf24';
-    if (inc.some(i => i.status  === 'pendiente')) return '#fca5a5';
-    if (inc.some(i => i.status  === 'proceso'))   return '#93c5fd';
-    return '#6ee7b7';
+  function renderCrumbs() {
+    const el = document.getElementById('mapa-crumbs');
+    if (!el) return;
+    const parts = [`<button type="button" class="crumb" onclick="AppMap.up('es')">España</button>`];
+    let cid = null, pid = null;
+    if (level === 'ccaa') cid = curId;
+    if (level === 'prov') { pid = curId; cid = GEO.provById(curId)?.ccaa; }
+    if (cid) parts.push(`<button type="button" class="crumb" onclick="AppMap.up('ccaa')">${esc(GEO.ccaaById(cid).name)}</button>`);
+    if (pid && GEO.provsOfCcaa(cid).length > 1) parts.push(`<button type="button" class="crumb" onclick="AppMap.up('prov')">${esc(GEO.provById(pid).name)}</button>`);
+    else if (pid) parts[parts.length - 1] = `<button type="button" class="crumb" onclick="AppMap.up('prov')">${esc(GEO.provById(pid).name)}</button>`;
+    if (selectedMun) parts.push(`<span class="crumb cur">${esc(GEO.munById(selectedMun).name)}</span>`);
+    if (level === 'es') parts.push(`<button type="button" class="crumb alt" onclick="AppMap.goTo('ccaa','05')">Canarias</button>`);
+    el.innerHTML = parts.join('<span class="crumb-sep">›</span>');
   }
 
   /* ════════════════════════════════════════
-     PANEL DE MUNICIPIO
+     PANEL de municipio
   ════════════════════════════════════════ */
-  function showMunPanel(nm, inc) {
+  function showMunPanel(m, inc) {
     const panel = document.getElementById('pull-panel');
     const title = document.getElementById('pull-count');
-    const body  = document.getElementById('pull-body');
-
-    title.textContent = `${nm} · ${inc.length} incidencia${inc.length !== 1 ? 's' : ''}`;
-
-    if (!inc.length) {
-      body.innerHTML = `<div style="padding:12px 4px;font-size:13px;color:var(--txt2)">
-        Sin incidencias registradas en <strong>${escapeHTML(nm)}</strong>.<br>
-        <span style="font-size:12px;color:var(--txt3)">Pulsa + para reportar una.</span>
-      </div>`;
-    } else {
-      body.innerHTML = inc.map(d => UI.cardHTML(d, true)).join('');
-    }
-
+    const body = document.getElementById('pull-body');
+    const prov = GEO.provById(m.prov);
+    title.textContent = `${m.name} (${prov ? prov.name : ''}) · ${inc.length} incidencia${inc.length !== 1 ? 's' : ''}`;
+    body.innerHTML = inc.length
+      ? inc.map(d => UI.cardHTML(d, true)).join('')
+      : `<div style="padding:12px 4px;font-size:13px;color:var(--txt2)">
+          Sin incidencias registradas en <strong>${esc(m.name)}</strong>.<br>
+          <span style="font-size:12px;color:var(--txt3)">Pulsa + para reportar una.</span></div>`;
     panel.classList.add('open');
-    document.getElementById('pull-panel').querySelector('.pull-header')
-      .setAttribute('aria-expanded', 'true');
+    panel.querySelector('.pull-header').setAttribute('aria-expanded', 'true');
   }
 
   function hidePullPanel() {
-    document.getElementById('pull-panel').classList.remove('open');
+    const p = document.getElementById('pull-panel');
+    if (p) p.classList.remove('open');
   }
 
   /* ════════════════════════════════════════
-     PINES — Renderizado según zoom / filtro
+     PINES
   ════════════════════════════════════════ */
-  function renderPins() {
-    if (!map) return;
+  function pinIcon(col, r, label, fs) {
+    return L.divIcon({
+      html: `<div class="custom-pin">
+        <div class="custom-pin-halo" style="background:${col}; width:${2*r+12}px; height:${2*r+12}px; margin-left:${-r-6}px; margin-top:${-r-6}px;"></div>
+        <div class="custom-pin-circle" style="background:${col}; width:${2*r}px; height:${2*r}px; line-height:${2*r}px; font-size:${fs}px;">${label}</div>
+      </div>`,
+      className: '', iconSize: [2*r, 2*r], iconAnchor: [r, r]
+    });
+  }
 
-    map.invalidateSize();
+  function inScope(r) {
+    const ch = GEO.chainOf(r.munId);
+    if (!ch) return false;
+    if (level === 'es') return true;
+    if (level === 'ccaa') return ch.ccaa && ch.ccaa.id === curId;
+    return ch.prov && ch.prov.id === curId;
+  }
+
+  function renderPins() {
+    if (!map || !pinsLayerGroup || !GEO.ready) return;
     pinsLayerGroup.clearLayers();
 
-    const all = getAll(App.currentUser?.id || null);
-    const filtered = all.filter(d => currentFilter === 'todas' || d.status === currentFilter);
-
+    const filtered = visibleReports().filter(d => currentFilter === 'todas' || d.status === currentFilter);
     const zoom = map.getZoom();
-    const showDetailed = zoom > 12 || selectedMun !== null;
+    const detailed = zoom > 12 || selectedMun !== null;
 
-    if (!showDetailed) {
-      // ── MODO AGRUPADO POR MUNICIPIO ──
+    if (!detailed) {
       const groups = {};
-      filtered.forEach(d => {
-        const k = d.municipio || 'Huelva';
-        if (!groups[k]) groups[k] = [];
-        groups[k].push(d);
+      filtered.filter(inScope).forEach(d => {
+        const ch = GEO.chainOf(d.munId);
+        const gid = level === 'es' ? ch.ccaa.id : level === 'ccaa' ? ch.prov.id : ch.mun.id;
+        (groups[gid] = groups[gid] || []).push(d);
       });
-
-      Object.entries(groups).forEach(([mun, items]) => {
-        let pos = CENTROIDS[mun] || CENTROIDS[normalise(mun)];
-        if (!pos) {
-          const match = Object.keys(CENTROIDS).find(k => munMatch(mun, k));
-          if (match) pos = CENTROIDS[match];
-        }
+      const gl = featLevel();
+      Object.entries(groups).forEach(([gid, items]) => {
+        const pos = centroid(gl, gid);
         if (!pos) return;
-
         const n = items.length;
-        if (n === 0) return;
-
-        // Calcular peso de gravedad
-        let score = 0;
-        let urgenteCount = 0;
-        let altaCount = 0;
-        let mediaCount = 0;
-        items.forEach(item => {
-          if (item.urgencia === 'urgente') { score += 4; urgenteCount++; }
-          else if (item.urgencia === 'alta') { score += 3; altaCount++; }
-          else if (item.urgencia === 'media') { score += 2; mediaCount++; }
-          else { score += 1; }
-        });
-
-        let col = '#86efac'; // Verde claro
-        if (score >= 8 || (urgenteCount >= 1 && n >= 2)) {
-          col = '#ef4444'; // Rojo
-        } else if (score >= 4 || urgenteCount >= 1 || altaCount >= 1) {
-          col = '#f97316'; // Naranja
-        } else if (score >= 2 || mediaCount >= 1) {
-          col = '#f59e0b'; // Amarillo
-        }
-
+        const col = severityColor(items);
         const r = Math.min(10 + n * 1.5, 18);
-
-        const iconHtml = `
-          <div class="custom-pin">
-            <div class="custom-pin-halo" style="background:${col}; width:${2*r+12}px; height:${2*r+12}px; margin-left:${-r-6}px; margin-top:${-r-6}px;"></div>
-            <div class="custom-pin-circle" style="background:${col}; width:${2*r}px; height:${2*r}px; line-height:${2*r}px; font-size:${r>12?'11':'10'}px;">
-              ${n > 1 ? n : '!'}
-            </div>
-          </div>
-        `;
-
-        const markerIcon = L.divIcon({
-          html: iconHtml,
-          className: '',
-          iconSize: [2*r, 2*r],
-          iconAnchor: [r, r]
-        });
-
-        const marker = L.marker(pos, { icon: markerIcon });
-        marker.on('click', (e) => {
+        const marker = L.marker(pos, { icon: pinIcon(col, r, n > 1 ? n : '!', r > 12 ? 11 : 10) });
+        marker.on('click', e => {
           L.DomEvent.stopPropagation(e);
-          selectMunicipality(mun, null);
+          if (gl === 'ccaa') drillCcaa(gid);
+          else if (gl === 'prov') drillProv(gid);
+          else selectMun(gid);
         });
         marker.addTo(pinsLayerGroup);
       });
-    } else {
-      // ── MODO DETALLADO ──
-      const munGroups = {};
-      filtered.forEach(d => {
-        const k = d.municipio || 'Huelva';
-        if (!munGroups[k]) munGroups[k] = [];
-        munGroups[k].push(d);
-      });
-
-      filtered.forEach(d => {
-        const mun = d.municipio || 'Huelva';
-        let pos = null;
-
-        if (d.coords && d.coords.length === 2 && !isNaN(d.coords[0])) {
-          pos = [d.coords[1], d.coords[0]];
-        }
-
-        // Jitter si no tiene coordenadas
-        if (!pos || isNaN(pos[0]) || isNaN(pos[1])) {
-          const centroid = CENTROIDS[mun] || CENTROIDS[normalise(mun)];
-          if (centroid) {
-            const idx = munGroups[mun].indexOf(d);
-            const n = munGroups[mun].length;
-            if (idx > 0 && n > 1) {
-              const angle = (idx * 2 * Math.PI) / n;
-              const dist = 0.0006 + idx * 0.0003;
-              pos = [centroid.lat + Math.sin(angle) * dist, centroid.lng + Math.cos(angle) * dist];
-            } else {
-              pos = [centroid.lat, centroid.lng];
-            }
-          }
-        }
-
-        if (!pos || isNaN(pos[0]) || isNaN(pos[1])) return;
-
-        let col = '#10b981'; // Verde
-        if (d.urgencia === 'urgente') col = '#ef4444';
-        else if (d.urgencia === 'alta') col = '#f97316';
-        else if (d.urgencia === 'media') col = '#f59e0b';
-
-        const r = 8;
-        const iconHtml = `
-          <div class="custom-pin">
-            <div class="custom-pin-halo" style="background:${col}; width:${2*r+10}px; height:${2*r+10}px; margin-left:${-r-5}px; margin-top:${-r-5}px;"></div>
-            <div class="custom-pin-circle" style="background:${col}; width:${2*r}px; height:${2*r}px; line-height:${2*r}px; font-size:9px;">
-              !
-            </div>
-          </div>
-        `;
-
-        const markerIcon = L.divIcon({
-          html: iconHtml,
-          className: '',
-          iconSize: [2*r, 2*r],
-          iconAnchor: [r, r]
-        });
-
-        const marker = L.marker(pos, { icon: markerIcon });
-
-        const cat = getCat(d.cat);
-        const popupHtml = `
-          <div class="popover-premium">
-            <div class="popover-hdr">
-              <span class="popover-cat" style="color: ${cat.color}">
-                ${UI.ICONS[cat.icon] || ''} ${escapeHTML(cat.label)}
-              </span>
-              <span class="badge ${escapeHTML(d.status)}">${STATUS_LABELS[d.status] || escapeHTML(d.status)}</span>
-            </div>
-            <div class="popover-tit">${escapeHTML(d.titulo)}</div>
-            <div class="popover-desc">${escapeHTML(d.desc)}</div>
-            <button class="popover-btn" onclick="App.openDetail('${escapeHTML(d.id)}')">Ver detalles y comentarios</button>
-          </div>
-        `;
-
-        marker.bindPopup(popupHtml, {
-          closeButton: true,
-          className: 'leaflet-popup-premium'
-        });
-
-        marker.on('mouseover', (e) => {
-          showTooltip(e, d);
-        });
-        marker.on('mouseout', () => {
-          hideTooltip();
-        });
-
-        marker.addTo(pinsLayerGroup);
-      });
+      return;
     }
+
+    // ── Detallado ──
+    const bounds = map.getBounds();
+    const perMun = {};
+    const list = selectedMun ? filtered.filter(d => d.munId === selectedMun) : filtered;
+    list.forEach(d => { (perMun[d.munId] = perMun[d.munId] || []).push(d); });
+
+    list.forEach(d => {
+      let pos = null;
+      if (d.coords && d.coords.length === 2 && !isNaN(d.coords[0])) pos = [d.coords[1], d.coords[0]];
+      if (!pos) {
+        const c = centroid('mun', d.munId);
+        if (c) {
+          const arr = perMun[d.munId], idx = arr.indexOf(d), n = arr.length;
+          if (idx > 0 && n > 1) {
+            const angle = (idx * 2 * Math.PI) / n, dist = 0.0006 + idx * 0.0003;
+            pos = [c.lat + Math.sin(angle) * dist, c.lng + Math.cos(angle) * dist];
+          } else pos = [c.lat, c.lng];
+        }
+      }
+      if (!pos || isNaN(pos[0]) || isNaN(pos[1])) return;
+      if (!selectedMun && !bounds.contains(pos)) return;
+
+      let col = '#10b981';
+      if (d.urgencia === 'alta') col = '#f97316';
+      else if (d.urgencia === 'media') col = '#f59e0b';
+
+      const marker = L.marker(pos, { icon: pinIcon(col, 8, '!', 9) });
+      const cat = getCat(d.cat);
+      marker.bindPopup(`
+        <div class="popover-premium">
+          <div class="popover-hdr">
+            <span class="popover-cat" style="color: ${cat.color}">${UI.ICONS[cat.icon] || ''} ${esc(cat.label)}</span>
+            <span class="badge ${esc(d.status)}">${STATUS_LABELS[d.status] || esc(d.status)}</span>
+          </div>
+          <div class="popover-tit">${esc(d.titulo)}</div>
+          <div class="popover-desc">${esc(d.desc)}</div>
+          <button class="popover-btn" onclick="App.openDetail('${esc(d.id)}')">Ver detalles y comentarios</button>
+        </div>`, { closeButton: true, className: 'leaflet-popup-premium' });
+      marker.on('mouseover', e => showTooltip(e, d));
+      marker.on('mouseout', hideTooltip);
+      marker.addTo(pinsLayerGroup);
+    });
   }
 
   /* ════════════════════════════════════════
-     BÚSQUEDA
+     BÚSQUEDA de cualquier lugar
   ════════════════════════════════════════ */
   function search(q) {
-    if (!geoJsonLayer) return;
-
-    let matchedLayer = null;
-    let matchCount = 0;
-
-    geoJsonLayer.eachLayer(l => {
-      const dName = l.feature.properties?.name || l.feature.properties?.NAME || '';
-      if (!q) {
-        geoJsonLayer.resetStyle(l);
-        return;
-      }
-
-      const nm = dName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-      const qn = q.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-
-      if (nm.includes(qn)) {
-        l.setStyle({
-          fillColor: '#22c55e',
-          fillOpacity: 0.65
-        });
-        matchedLayer = l;
-        matchCount++;
-      } else {
-        l.setStyle({
-          fillColor: '#d4e8c4',
-          fillOpacity: 0.15
-        });
-      }
-    });
-
-    if (q && matchCount === 1 && matchedLayer) {
-      const dName = matchedLayer.feature.properties?.name || matchedLayer.feature.properties?.NAME || '';
-      selectMunicipality(dName, matchedLayer);
-    }
-
-    if (!q) deselectAll();
+    const box = document.getElementById('mapa-results');
+    if (!box) return;
+    if (!GEO.ready) { GEO.load().then(() => search(q)); return; }
+    const res = GEO.search(q, 10);
+    if (!res.length) { box.innerHTML = q && q.length > 1 ? '<div class="mr-empty">Sin resultados</div>' : ''; box.classList.toggle('open', !!(q && q.length > 1)); return; }
+    box.innerHTML = res.map(r => `<button type="button" class="mr-item" onclick="AppMap.goTo('${r.type}','${r.id}')">
+        <span class="mr-name">${esc(r.name)}</span><span class="mr-sub">${esc(r.sub)}</span></button>`).join('');
+    box.classList.add('open');
+  }
+  function closeResults() {
+    const box = document.getElementById('mapa-results');
+    if (box) box.classList.remove('open');
   }
 
   /* ════════════════════════════════════════
-     FALLBACK
+     SEO dinámico por zona + URL con hash
   ════════════════════════════════════════ */
-  function fallback() {
-    console.warn("Usando polígono de respaldo debido al fallo de municipalities.json");
-    const coords = [
-      [37.17, -7.34], [37.11, -7.24], [37.09, -7.00], [37.13, -6.80],
-      [37.14, -6.62], [37.29, -6.50], [37.55, -6.40], [37.80, -6.50],
-      [37.95, -6.59], [37.93, -6.85], [37.83, -7.10], [37.64, -7.22],
-      [37.43, -7.28], [37.32, -7.34]
-    ];
-    L.polygon(coords, { color: '#8ab88a', fillColor: '#b2d4a0', fillOpacity: 0.5 }).addTo(map);
+  function slugPath() {
+    const parts = [];
+    let cid = null, pid = null;
+    if (level === 'ccaa') cid = curId;
+    if (level === 'prov') { pid = curId; cid = GEO.provById(curId)?.ccaa; }
+    if (cid) parts.push(GEO.ccaaById(cid).slug);
+    if (pid) parts.push(GEO.provById(pid).slug);
+    if (selectedMun) parts.push(GEO.slug(GEO.munById(selectedMun).name));
+    return parts;
+  }
+
+  function updateSeo() {
+    const parts = slugPath();
+    let place = null;
+    if (selectedMun) { const m = GEO.munById(selectedMun); place = `${m.name} (${GEO.provById(m.prov).name})`; }
+    else if (level === 'prov') place = GEO.provById(curId).name;
+    else if (level === 'ccaa') place = GEO.ccaaById(curId).name;
+
+    document.title = place ? `Denuncias ciudadanas en ${place} · DenunciaTuCalle` : BASE_TITLE;
+    const desc = place
+      ? `Incidencias urbanas denunciadas por vecinos en ${place}: baches, alumbrado, limpieza y más. Apoya las denuncias y sigue su estado.`
+      : BASE_DESC;
+    let meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute('content', desc);
+    try {
+      history.replaceState(null, '', parts.length ? '#/' + parts.join('/') : location.pathname + location.search);
+    } catch (_) {}
+  }
+
+  function routeFromHash() {
+    const m = INITIAL_HASH.match(/^#\/(.+)$/);
+    if (!m) return;
+    const [cs, ps, ms] = m[1].split('/');
+    const c = GEO.ccaa.find(x => x.slug === cs);
+    if (!c) return;
+    if (!ps) return drillCcaa(c.id);
+    const p = GEO.provsOfCcaa(c.id).find(x => x.slug === ps);
+    if (!p) return drillCcaa(c.id);
+    if (!ms) return drillProv(p.id);
+    const mun = GEO.munsOfProv(p.id).find(x => GEO.slug(x.name) === ms);
+    if (mun) selectMun(mun.id); else drillProv(p.id);
   }
 
   /* ════════════════════════════════════════
-     HELPERS & ZOOM / LONG PRESS
+     ZOOM / PULSACIÓN LARGA / TOOLTIP
   ════════════════════════════════════════ */
-  function normalise(s) {
-    return (s || '').toLowerCase()
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-      .replace(/\s+/g, '');
-  }
-
-  function munMatch(inc, geo) {
-    const a = normalise(inc).replace(/[^a-z]/g, '');
-    const b = normalise(geo).replace(/[^a-z]/g, '');
-    if (!a || !b) return false;
-    return a.includes(b.slice(0, 6)) || b.includes(a.slice(0, 6));
-  }
-
-  function checkZoomState() {
-    if (!map) return;
-    const zoom = map.getZoom();
-    const threshold = 12;
-    const nextZoomedIn = zoom > threshold || selectedMun !== null;
-    if (nextZoomedIn !== isZoomedIn) {
-      isZoomedIn = nextZoomedIn;
-    }
+  function toggleHint() {
     const hint = document.getElementById('mapa-hint');
-    if (hint) hint.classList.toggle('visible', zoom >= 13);
-    renderPins();
-  }
-
-  // Comprobar punto en polígono (Ray Casting)
-  function isPointInFeature(lng, lat, feature) {
-    const geom = feature.geometry;
-    if (!geom) return false;
-    if (geom.type === 'Polygon') {
-      return isPointInPolygon([lng, lat], geom.coordinates);
-    } else if (geom.type === 'MultiPolygon') {
-      return geom.coordinates.some(polygonCoords => isPointInPolygon([lng, lat], polygonCoords));
-    }
-    return false;
-  }
-
-  function isPointInPolygon(point, polygonCoords) {
-    const outerRing = polygonCoords[0];
-    if (!pointInRing(point, outerRing)) return false;
-    for (let i = 1; i < polygonCoords.length; i++) {
-      if (pointInRing(point, polygonCoords[i])) return false;
-    }
-    return true;
-  }
-
-  function pointInRing(point, ring) {
-    const x = point[0], y = point[1];
-    let inside = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-      const xi = ring[i][0], yi = ring[i][1];
-      const xj = ring[j][0], yj = ring[j][1];
-      const intersect = ((yi > y) !== (yj > y))
-          && (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
-      if (intersect) inside = !inside;
-    }
-    return inside;
-  }
-
-  function findMunicipalityAt(latlng) {
-    if (!storedFeatures) return null;
-    const lng = latlng.lng;
-    const lat = latlng.lat;
-    const match = storedFeatures.find(f => isPointInFeature(lng, lat, f));
-    if (match) {
-      return match.properties?.name || match.properties?.NAME || null;
-    }
-    return null;
+    if (hint && map) hint.classList.toggle('visible', map.getZoom() >= 13);
   }
 
   function setupLongPress(m) {
-    m.on('mousedown touchstart', (e) => {
+    m.on('mousedown touchstart', e => {
       hideMapPopup();
-
       if (m.getZoom() < 13) return;
-
-      const origEvent = e.originalEvent;
-      const clientX = origEvent.touches ? origEvent.touches[0].clientX : origEvent.clientX;
-      const clientY = origEvent.touches ? origEvent.touches[0].clientY : origEvent.clientY;
-
-      pressStartCoords = [clientX, clientY];
-      lastPressedCoords = [e.latlng.lng, e.latlng.lat]; // [lon, lat]
-      lastPressedMun = findMunicipalityAt(e.latlng) || 'Huelva';
+      const o = e.originalEvent;
+      const cx = o.touches ? o.touches[0].clientX : o.clientX;
+      const cy = o.touches ? o.touches[0].clientY : o.clientY;
+      pressStartCoords = [cx, cy];
+      lastPressedCoords = [e.latlng.lng, e.latlng.lat];
+      const hit = GEO.locate(e.latlng.lng, e.latlng.lat);
+      lastPressedMun = hit ? hit.id : null;
 
       if (pressTimer) clearTimeout(pressTimer);
       pressTimer = setTimeout(() => {
-        const popupHtml = `
+        const label = hit ? `¿Reportar en ${esc(hit.name)}?` : '¿Reportar incidencia aquí?';
+        L.popup().setLatLng(e.latlng).setContent(`
           <div class="leaflet-report-popup">
-            <span>¿Reportar incidencia aquí?</span>
-            <button onclick="App.reportAtCoords('${lastPressedMun.replace(/'/g, "\\'")}', [${lastPressedCoords[0]}, ${lastPressedCoords[1]}])">Sí, reportar</button>
-          </div>
-        `;
-
-        L.popup()
-          .setLatLng(e.latlng)
-          .setContent(popupHtml)
-          .openOn(m);
-
+            <span>${label}</span>
+            <button onclick="App.reportAtCoords(${lastPressedMun ? `'${lastPressedMun}'` : 'null'}, [${lastPressedCoords[0]}, ${lastPressedCoords[1]}])">Sí, reportar</button>
+          </div>`).openOn(m);
         pressTimer = null;
-      }, 1500); // 1.5 segundos
+      }, 1500);
     });
 
-    const cancelPress = () => {
-      if (pressTimer) {
-        clearTimeout(pressTimer);
-        pressTimer = null;
-      }
-    };
-
-    m.on('mouseup touchend dragstart zoomstart', cancelPress);
-
-    m.on('mousemove touchmove', (e) => {
-      if (pressStartCoords) {
-        const origEvent = e.originalEvent;
-        const clientX = origEvent.touches ? origEvent.touches[0].clientX : origEvent.clientX;
-        const clientY = origEvent.touches ? origEvent.touches[0].clientY : origEvent.clientY;
-        if (clientX !== undefined && clientY !== undefined) {
-          const dist = Math.hypot(clientX - pressStartCoords[0], clientY - pressStartCoords[1]);
-          if (dist > 10) {
-            cancelPress();
-          }
-        }
-      }
+    const cancel = () => { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } };
+    m.on('mouseup touchend dragstart zoomstart', cancel);
+    m.on('mousemove touchmove', e => {
+      if (!pressStartCoords) return;
+      const o = e.originalEvent;
+      const cx = o.touches ? o.touches[0].clientX : o.clientX;
+      const cy = o.touches ? o.touches[0].clientY : o.clientY;
+      if (cx !== undefined && Math.hypot(cx - pressStartCoords[0], cy - pressStartCoords[1]) > 10) cancel();
     });
   }
 
-  function hideMapPopup() {
-    map.closePopup();
-  }
+  function hideMapPopup() { if (map) map.closePopup(); }
 
   function showTooltip(event, d) {
     const tt = document.getElementById('pin-tooltip');
-    const originalEvent = event?.originalEvent;
-    if (!tt || !originalEvent || originalEvent.clientX === undefined) return;
-
+    const o = event?.originalEvent;
+    if (!tt || !o || o.clientX === undefined) return;
     const cat = getCat(d.cat);
-    tt.innerHTML = `<strong>${escapeHTML(d.titulo)}</strong>
-                    <span>${escapeHTML(cat.label)} · ${STATUS_LABELS[d.status] || escapeHTML(d.status)}</span>`;
-
+    tt.innerHTML = `<strong>${esc(d.titulo)}</strong><span>${esc(cat.label)} · ${STATUS_LABELS[d.status] || esc(d.status)}</span>`;
     const container = document.querySelector('.mapa-container');
     if (!container) return;
     const rect = container.getBoundingClientRect();
-    const x = originalEvent.clientX - rect.left + 12;
-    const y = originalEvent.clientY - rect.top - 46;
-
-    tt.style.left = `${x}px`;
-    tt.style.top = `${y}px`;
+    tt.style.left = `${o.clientX - rect.left + 12}px`;
+    tt.style.top = `${o.clientY - rect.top - 46}px`;
     tt.style.display = 'block';
   }
-
   function hideTooltip() {
     const tt = document.getElementById('pin-tooltip');
     if (tt) tt.style.display = 'none';
   }
 
   /* ════════════════════════════════════════
-     PUBLIC API
+     API PÚBLICA
   ════════════════════════════════════════ */
   return {
     init,
     renderPins,
     search,
-    refreshColors: () => {
-      if (geoJsonLayer) {
-        geoJsonLayer.eachLayer(l => {
-          const nm = l.feature.properties?.name || l.feature.properties?.NAME || '';
-          l.setStyle({ fillColor: munColor(nm) });
-        });
-      }
-    },
-    setFilter: (f) => {
-      currentFilter = f;
-      renderPins();
-    },
-    focusIncidence: (d) => {
+    goTo,
+    up,
+    refreshColors: () => { if (map && GEO.ready) draw(false); },
+    setFilter: f => { currentFilter = f; renderPins(); },
+    focusIncidence: d => {
       if (!map || !d) return;
-      if (d.coords && d.coords.length === 2 && !isNaN(d.coords[0])) {
-        selectedMun = d.municipio || null;
-        map.setView([d.coords[1], d.coords[0]], 16);
-        checkZoomState();
-      } else if (d.municipio) {
-        selectMunicipality(d.municipio, null);
+      if (d.munId && GEO.munById(d.munId)) {
+        const m = GEO.munById(d.munId);
+        level = 'prov'; curId = m.prov; selectedMun = d.munId;
+        draw(false);
+        const inc = visibleReports().filter(i => i.munId === d.munId);
+        showMunPanel(m, inc);
+        if (d.coords && d.coords.length === 2 && !isNaN(d.coords[0])) map.setView([d.coords[1], d.coords[0]], 16);
+        else selectMun(d.munId);
       }
     },
     getPendingCoords: () => lastPressedCoords,

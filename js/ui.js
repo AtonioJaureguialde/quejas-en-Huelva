@@ -1,26 +1,5 @@
 /* ui.js — minimalist social network rendering functions */
 
-const MUNICIPIOS_HUELVA = [
-  'Alájar','Aljaraque','Almonaster la Real','Almonte','Alosno','Aracena','Aroche',
-  'Arroyomolinos de León','Ayamonte','Beas','Berrocal','Bollullos Par del Condado',
-  'Bonares','Cabezas Rubias','Cala','Calañas','Campofrío','Cañaveral de León',
-  'Cartaya','Castaño del Robledo','Chucena','Corteconcepción','Cortegana','Cortelazor',
-  'Cumbres de Enmedio','Cumbres de San Bartolomé','Cumbres Mayores','El Almendro',
-  'El Campillo','El Cerro de Andévalo','El Granado','Encinasola','Escacena del Campo',
-  'Fuenteheridos','Galaroza','Gibraleón','Higuera de la Sierra','Hinojales','Hinojos',
-  'Huelva','Isla Cristina','Jabugo','La Granada de Río-Tinto','La Nava',
-  'La Palma del Condado','La Zarza-Perrunal','Lepe','Linares de la Sierra',
-  'Los Marines','Lucena del Puerto','Manzanilla','Minas de Riotinto','Moguer',
-  'Nerva','Niebla','Palos de la Frontera','Paterna del Campo','Paymogo',
-  'Puebla de Guzmán','Puerto Moral','Punta Umbría','Rociana del Condado',
-  'Rosal de la Frontera','San Bartolomé de la Torre','San Juan del Puerto',
-  'San Silvestre de Guzmán','Sanlúcar de Guadiana','Santa Ana la Real',
-  'Santa Bárbara de Casa','Santa Olalla del Cala','Trigueros','Valdelarco',
-  'Valverde del Camino','Villablanca','Villalba del Alcor',
-  'Villanueva de las Cruces','Villanueva de los Castillejos','Villarrasa',
-  'Zalamea la Real','Zufre','Otros municipios'
-];
-
 const UI = (() => {
 
   const ICONS = {
@@ -50,13 +29,14 @@ const UI = (() => {
   }
 
   function populateMunicipioSelects() {
-    ['f-mun', 'reg-mun'].forEach(selId => {
-      const sel = document.getElementById(selId);
-      if (!sel) return;
-      const placeholder = selId === 'f-mun' ? '<option value="">Selecciona municipio…</option>' : '';
-      sel.innerHTML = placeholder + MUNICIPIOS_HUELVA.map(m => `<option value="${escapeHTML(m)}">${escapeHTML(m)}</option>`).join('');
-      if (selId === 'reg-mun') sel.value = 'Huelva';
-    });
+    GeoPicker.mount('f-geo', 'f');
+    GeoPicker.mount('reg-geo', 'reg', { withLocalidad: false });
+  }
+
+  /** Texto de ubicación de una incidencia: "Calle · Localidad · Municipio (Provincia)". */
+  function placeLabel(d) {
+    const base = (typeof GEO !== 'undefined' && GEO.ready) ? GEO.labelOf(d) : (d.municipio || '');
+    return d.localidad ? `${d.localidad} · ${base}` : base;
   }
 
   function renderLoginProfiles() {
@@ -68,7 +48,7 @@ const UI = (() => {
         <div class="p-av" style="background:${u.bg};color:${u.fg}">${escapeHTML(u.initials)}</div>
         <div class="p-info">
           <div class="p-name">${escapeHTML(u.name)}</div>
-          <div class="p-meta">${escapeHTML(u.handle || '@' + u.id)} · ${escapeHTML(u.municipio || 'Huelva')}</div>
+          <div class="p-meta">${escapeHTML(u.handle || '@' + u.id)} · ${escapeHTML(u.municipio || 'España')}</div>
         </div>
         <span class="p-arrow">${ICONS.chevR}</span>
       </button>
@@ -140,7 +120,7 @@ const UI = (() => {
         </span>
         ${d.urgencia ? `<span class="badge ${escapeHTML(d.urgencia)}">${urgLabel(d.urgencia)}</span>` : ''}
         <button type="button" class="meta-chip clickable" onclick="App.focusOnMap('${escapeHTML(d.id)}')">
-          ${ICONS.pin} ${escapeHTML(d.municipio)}${d.dir && d.dir !== d.municipio ? ' · ' + escapeHTML(d.dir) : ''}
+          ${ICONS.pin} ${escapeHTML(placeLabel(d))}${d.dir && d.dir !== d.municipio ? ' · ' + escapeHTML(d.dir) : ''}
         </button>
       </div>
 
@@ -187,7 +167,7 @@ const UI = (() => {
     if (q) {
       items = items.filter(x => {
         const author = x.anon ? 'anonimo' : getUser(x.uid).name;
-        const hay = `${x.titulo} ${x.desc} ${x.municipio} ${x.dir || ''} ${author}`
+        const hay = `${x.titulo} ${x.desc} ${placeLabel(x)} ${x.dir || ''} ${author}`
           .toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
         return hay.includes(q);
       });
@@ -197,8 +177,8 @@ const UI = (() => {
       items.sort((a, b) => (b.apoyos || 0) - (a.apoyos || 0));
     } else if (sort === 'comentarios') {
       items.sort((a, b) => (b.comentarios?.length || 0) - (a.comentarios?.length || 0));
-    } else if (sort === 'urgentes') {
-      const rank = { urgente: 4, alta: 3, media: 2, baja: 1 };
+    } else if (sort === 'gravedad') {
+      const rank = { alta: 3, media: 2, baja: 1 };
       items.sort((a, b) => (rank[b.urgencia] || 0) - (rank[a.urgencia] || 0));
     } else {
       items.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -220,7 +200,7 @@ const UI = (() => {
     const apoyos = all.reduce((s, r) => s + (r.apoyos || 0), 0);
     const res = all.filter(r => r.status === 'resuelto').length;
     const pct = total > 0 ? Math.round((res / total) * 100) : 0;
-    const muns = new Set(all.map(r => r.municipio).filter(Boolean)).size;
+    const muns = new Set(all.map(r => r.munId || r.municipio).filter(Boolean)).size;
 
     el.innerHTML = `
       <div class="pulse-stat">
@@ -250,7 +230,7 @@ const UI = (() => {
           <div class="trend-rank">#${idx + 1}</div>
           <div style="min-width:0;flex:1;">
             <div class="trend-tit">${escapeHTML(d.titulo)}</div>
-            <div class="trend-meta">${escapeHTML(d.municipio)} · ${d.apoyos || 0} apoyos · ${(d.comentarios?.length || 0)} comentarios</div>
+            <div class="trend-meta">${escapeHTML(placeLabel(d))} · ${d.apoyos || 0} apoyos · ${(d.comentarios?.length || 0)} comentarios</div>
           </div>
         </div>
       `).join('') : '<div style="font-size:12px;color:var(--txt3);">Sin tendencias aún</div>';
@@ -310,7 +290,7 @@ const UI = (() => {
     const pct = total > 0 ? Math.round((res / total) * 100) : 0;
     const totalApoyos = all.reduce((sum, x) => sum + (x.apoyos || 0), 0);
 
-    const uCnt = { urgente: 0, alta: 0, media: 0, baja: 0 };
+    const uCnt = { alta: 0, media: 0, baja: 0 };
     all.forEach(x => { if (uCnt[x.urgencia] !== undefined) uCnt[x.urgencia]++; });
 
     const cCnt = {};
@@ -322,7 +302,7 @@ const UI = (() => {
     const el = document.getElementById('stats-content');
     if (!el) return;
     el.innerHTML = `
-      <div class="page-title">Estadísticas · Huelva</div>
+      <div class="page-title">Estadísticas · España</div>
       <div class="page-sub">Resumen en tiempo real de la actividad ciudadana</div>
 
       <div class="kpi-grid">
@@ -342,8 +322,8 @@ const UI = (() => {
           <div class="kpi-sub">Intervenciones activas</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-lbl" style="color:var(--r)">${ic('warn')} Urgentes</div>
-          <div class="kpi-val" style="color:var(--r)">${uCnt.urgente}</div>
+          <div class="kpi-lbl" style="color:var(--r)">${ic('warn')} Gravedad alta</div>
+          <div class="kpi-val" style="color:var(--r)">${uCnt.alta}</div>
           <div class="kpi-sub">Prioridad alta</div>
         </div>
       </div>
@@ -378,7 +358,7 @@ const UI = (() => {
           <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border-subtle);cursor:pointer;" onclick="App.openDetail('${escapeHTML(d.id)}')">
             <div style="min-width:0;padding-right:10px;">
               <div style="font-size:13px;font-weight:600;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHTML(d.titulo)}</div>
-              <div style="font-size:11px;color:var(--txt2);">${escapeHTML(d.municipio)} · ${d.apoyos || 0} apoyos</div>
+              <div style="font-size:11px;color:var(--txt2);">${escapeHTML(placeLabel(d))} · ${d.apoyos || 0} apoyos</div>
             </div>
             <span class="badge ${escapeHTML(d.status)}">${STATUS_LABELS[d.status] || d.status}</span>
           </div>
@@ -411,8 +391,8 @@ const UI = (() => {
           <div class="perf-info">
             <div class="perf-name">${escapeHTML(u.name)}</div>
             <div class="perf-handle">${escapeHTML(u.handle || '@' + u.id)}</div>
-            <div class="perf-loc">${ICONS.pin} ${escapeHTML(u.municipio || 'Huelva')}</div>
-            <div class="perf-bio">${escapeHTML(u.bio || 'Ciudadano activo en Huelva')}</div>
+            <div class="perf-loc">${ICONS.pin} ${escapeHTML(u.municipio || 'España')}</div>
+            <div class="perf-bio">${escapeHTML(u.bio || 'Ciudadano activo')}</div>
           </div>
         </div>
         <div class="perf-actions-row">
@@ -456,7 +436,7 @@ const UI = (() => {
     const comments = Array.isArray(d.comentarios) ? [...d.comentarios].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)) : [];
 
     document.getElementById('detail-title').textContent = d.titulo;
-    document.getElementById('detail-sub').textContent = `${d.municipio} · ${relativeTime(d.createdAt, d.fecha)}`;
+    document.getElementById('detail-sub').textContent = `${placeLabel(d)} · ${relativeTime(d.createdAt, d.fecha)}`;
 
     document.getElementById('detail-body').innerHTML = `
       <div class="post-hdr">
@@ -482,7 +462,7 @@ const UI = (() => {
         <span class="meta-chip" style="color:${cat.color}">${ICONS[cat.icon] || ''} ${escapeHTML(cat.label)}</span>
         ${d.urgencia ? `<span class="badge ${escapeHTML(d.urgencia)}">${urgLabel(d.urgencia)}</span>` : ''}
         <button type="button" class="meta-chip clickable" onclick="App.closeAllModals();App.focusOnMap('${escapeHTML(d.id)}')">
-          ${ICONS.pin} Ver en mapa · ${escapeHTML(d.dir || d.municipio)}
+          ${ICONS.pin} Ver en mapa · ${escapeHTML(d.dir || placeLabel(d))}
         </button>
       </div>
 
@@ -535,8 +515,8 @@ const UI = (() => {
         <div class="perf-info">
           <div class="perf-name">${escapeHTML(u.name)}</div>
           <div class="perf-handle">${escapeHTML(u.handle || '@' + u.id)}</div>
-          <div class="perf-loc">${ICONS.pin} ${escapeHTML(u.municipio || 'Huelva')}</div>
-          <div class="perf-bio">${escapeHTML(u.bio || 'Ciudadano activo en Huelva')}</div>
+          <div class="perf-loc">${ICONS.pin} ${escapeHTML(u.municipio || 'España')}</div>
+          <div class="perf-bio">${escapeHTML(u.bio || 'Ciudadano activo')}</div>
         </div>
       </div>
       <div class="perf-kpis" style="margin-bottom:16px;">
@@ -559,10 +539,8 @@ const UI = (() => {
         <input type="text" id="ep-name" value="${escapeHTML(u.name)}" maxlength="40"/>
       </div>
       <div class="sfield">
-        <label for="ep-mun">Municipio</label>
-        <select id="ep-mun">
-          ${MUNICIPIOS_HUELVA.map(m => `<option value="${escapeHTML(m)}"${m === u.municipio ? ' selected' : ''}>${escapeHTML(m)}</option>`).join('')}
-        </select>
+        <label>Municipio</label>
+        <div id="ep-geo" class="geo-picker"></div>
       </div>
       <div class="sfield">
         <label for="ep-bio">Biografía</label>
@@ -570,6 +548,7 @@ const UI = (() => {
       </div>
       <button type="button" class="btn-send" onclick="App.saveEditedProfile()">Guardar cambios</button>
     `;
+    GeoPicker.mount('ep-geo', 'ep', { withLocalidad: false, value: u.munId || null });
   }
 
   /* ── Notifications / Activity Modal ── */
@@ -613,7 +592,24 @@ const UI = (() => {
       : `<div class="empty-state">${ICONS.info}<p>No tienes notificaciones nuevas</p></div>`;
   }
 
+  /** Menú superior según haya sesión o no. */
+  function renderHeaderNav(u) {
+    const nav = document.getElementById('dnav');
+    if (!nav) return;
+    const items = u
+      ? [['dn-inicio', 'Inicio', "App.goToSection('sec-mapa')"],
+         ['dn-mis', 'Mis incidencias', "App.showView('perfil')"],
+         ['dn-stats', 'Estadísticas', "App.goToSection('sec-comunidad')"]]
+      : [['dn-inicio', 'Inicio', "App.goToSection('sec-mapa')"],
+         ['dn-sobre', 'Sobre nosotros', "App.goToSection('sec-sobre')"],
+         ['dn-como', 'Cómo funciona', "App.goToSection('sec-como-funciona')"],
+         ['dn-faq', 'FAQs', "App.goToSection('sec-faq')"]];
+    nav.innerHTML = items.map(([id, label, fn], i) =>
+      `<button type="button" class="dn-item${i === 0 ? ' active' : ''}" id="${id}" onclick="${fn}">${label}</button>`).join('');
+  }
+
   function applyUser(u) {
+    renderHeaderNav(u);
     const loginBtn = document.getElementById('hdr-login-btn');
     const userPill = document.getElementById('hdr-user');
     const notifsBtn = document.getElementById('btn-notifs');
@@ -635,6 +631,7 @@ const UI = (() => {
   return {
     ICONS,
     populateMunicipioSelects,
+    placeLabel,
     renderLoginProfiles,
     cardHTML,
     renderLista,

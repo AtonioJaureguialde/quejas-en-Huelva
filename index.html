@@ -6,8 +6,8 @@
   <meta name="theme-color" content="#f8fafc"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
-  <meta name="description" content="Red social ciudadana de incidencias — Provincia de Huelva"/>
-  <title>DenunciaTuCalle · Huelva</title>
+  <meta name="description" content="Plataforma ciudadana para denunciar problemas urbanos en toda España: baches, alumbrado, vertidos y más"/>
+  <title>DenunciaTuCalle · Denuncias ciudadanas en toda España</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='12' fill='%23059669'/><path d='M24 10C18.48 10 14 14.48 14 20c0 8 10 18 10 18s10-10 10-18c0-5.52-4.48-10-10-10z' fill='%23ffffff'/><circle cx='24' cy='20' r='3.5' fill='%23059669'/></svg>"/>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
   <link rel="stylesheet" href="css/app.css"/>
@@ -29,19 +29,13 @@
       <div class="hdr-brand">Denuncia<span>TuCalle</span></div>
     </div>
 
-    <nav class="dnav" aria-label="Secciones de portada">
-      <button type="button" class="dn-item active" id="dn-mapa" onclick="App.goToSection('sec-mapa')">Mapa</button>
-      <button type="button" class="dn-item" id="dn-feed" onclick="App.goToSection('sec-feed')">Feed social</button>
-      <button type="button" class="dn-item" id="dn-tendencias" onclick="App.goToSection('sec-tendencias')">Tendencias</button>
-      <button type="button" class="dn-item" id="dn-stats" onclick="App.goToSection('sec-comunidad')">Estadísticas</button>
-      <button type="button" class="dn-item" id="dn-como" onclick="App.goToSection('sec-como-funciona')">Cómo funciona</button>
-    </nav>
+    <nav class="dnav" id="dnav" aria-label="Navegación principal"></nav>
 
     <div class="hdr-right">
       <button class="hdr-new-btn" type="button" onclick="App.openSheet()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-        <span class="btn-lbl-short">Denunciar</span>
-        <span class="btn-lbl-full">Denuncia rápida</span>
+        <span class="btn-lbl-short">Reportar</span>
+        <span class="btn-lbl-full">Reportar</span>
       </button>
       <button class="icon-btn" type="button" id="btn-theme" onclick="App.toggleTheme()" aria-label="Cambiar tema">
         <svg id="theme-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -50,9 +44,9 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         <span class="notif-dot" id="notif-dot"></span>
       </button>
-      <button class="hdr-login-btn" type="button" id="hdr-login-btn" onclick="App.openAuthModal()">
+      <button class="hdr-login-btn" type="button" id="hdr-login-btn" onclick="App.openAuthModal()" aria-label="Acceder">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-        Acceder
+        <span class="login-lbl">Iniciar sesión</span>
       </button>
       <div class="hdr-user" id="hdr-user" onclick="App.showView('perfil')" role="button" tabindex="0" aria-label="Mi perfil" style="display:none;">
         <div class="hdr-av" id="hdr-av"></div>
@@ -69,25 +63,32 @@
       <div class="scroll-area" id="landing-scroll">
 
         <!-- 1. MAPA ARRIBA DEL TODO -->
-        <section id="sec-mapa" aria-label="Mapa interactivo de denuncias de Huelva">
+        <section id="sec-mapa" aria-label="Mapa interactivo de denuncias de España">
+          <div class="hero-grid">
+          <aside class="hero-col hero-recent" aria-label="Incidencias recientes">
+            <div class="hero-col-hdr"><span>Incidencias recientes</span>
+              <span class="hero-nav"><button type="button" aria-label="Anterior" onclick="Landing.heroMove(-1)">‹</button><button type="button" aria-label="Siguiente" onclick="Landing.heroMove(1)">›</button></span></div>
+            <div class="hero-carousel" id="hero-carousel"></div>
+            <div class="hero-dots" id="hero-dots"></div>
+          </aside>
           <div class="landing-hero-map">
             <div class="mapa-container">
               <div id="map-leaflet"></div>
               <div class="mapa-topbar">
                 <div class="mapa-pill">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
-                  Huelva · 80 municipios
+                  <span id="mapa-crumbs">España</span>
                 </div>
                 <div class="mapa-search">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                  <input type="text" placeholder="Buscar municipio…" id="mapa-q" oninput="App.mapaSearch(this.value)" aria-label="Buscar municipio en el mapa"/>
+                  <input type="text" placeholder="Buscar lugar…" id="mapa-q" oninput="App.mapaSearch(this.value)" aria-label="Buscar lugar en el mapa" autocomplete="off"/>
+                  <div class="mapa-results" id="mapa-results" role="listbox"></div>
                 </div>
               </div>
 
               <div class="mapa-hint" id="mapa-hint">Mantén pulsado en el mapa para reportar aquí</div>
 
               <div class="mapa-legend" aria-label="Leyenda del mapa">
-                <div class="leg-row"><div class="leg-dot" style="background:#f59e0b"></div>Urgentes</div>
                 <div class="leg-row"><div class="leg-dot" style="background:#ef4444"></div>Pendientes</div>
                 <div class="leg-row"><div class="leg-dot" style="background:#3b82f6"></div>En proceso</div>
                 <div class="leg-row"><div class="leg-dot" style="background:#10b981"></div>Resueltas</div>
@@ -95,6 +96,23 @@
               </div>
               <div class="pin-tooltip" id="pin-tooltip" role="tooltip" aria-live="polite"></div>
             </div>
+          </div>
+          <aside class="hero-col hero-quick" aria-label="Reporte rápido">
+            <div class="hero-col-hdr"><span>Reporta en 1 minuto</span></div>
+            <input type="text" id="qr-title" maxlength="100" placeholder="¿Qué ocurre? Ej: Bache en la entrada del colegio" aria-label="Título"/>
+            <select id="qr-cat" aria-label="Categoría">
+              <option value="">Categoría…</option>
+              <option value="infraestructura">Infraestructura</option>
+              <option value="luminaria">Luminaria</option>
+              <option value="limpieza">Limpieza</option>
+              <option value="seguridad">Seguridad vial</option>
+              <option value="zonas-verdes">Zonas verdes</option>
+              <option value="ruidos">Ruidos / molestias</option>
+              <option value="otros">Otros</option>
+            </select>
+            <button type="button" class="btn-accent" onclick="App.quickReport()">Continuar con el reporte</button>
+            <p class="hero-quick-note">Necesitas una cuenta. Elegirás si tu denuncia es pública o anónima y pasa por moderación antes de publicarse.</p>
+          </aside>
           </div>
 
           <div class="pull-panel" id="pull-panel">
@@ -113,13 +131,27 @@
           <div class="pulse-strip-inner" id="pulse-strip"></div>
         </section>
 
+
+        <!-- 2b. MANIFIESTO -->
+        <section class="landing-section manifesto" id="sec-manifiesto" aria-label="Manifiesto">
+          <div class="section-kicker">Manifiesto</div>
+          <h2 class="manifesto-title">Tu calle también es tu derecho.</h2>
+          <p class="manifesto-text">Un bache sin reparar, una farola apagada o un vertido que nadie recoge no son "cosas pequeñas": son la forma en que una ciudad trata a quien la vive. Si lo señalamos juntos, con nombre, lugar y fecha, dejar de mirar hacia otro lado deja de ser una opción.</p>
+          <!-- TODO: cualquier cifra que se añada aquí debe tener fuente verificable antes de publicarse -->
+        </section>
+
+        <!-- 2c. CONTADORES DE IMPACTO -->
+        <section class="landing-section" id="sec-impacto" aria-label="Impacto de la comunidad">
+          <div class="impact-grid" id="impact-grid"></div>
+        </section>
+
         <!-- 3. FEED SOCIAL + TENDENCIAS SIDEBAR -->
         <section class="landing-section" id="sec-feed" aria-label="Feed social ciudadano">
           <div class="section-hdr">
             <div>
               <div class="section-kicker">Red ciudadana</div>
-              <h1 class="section-title">Feed de incidencias en Huelva</h1>
-              <p class="section-sub">Apoya, comenta y sigue el estado de los reportes de tu municipio</p>
+              <h1 class="section-title">Feed de incidencias</h1>
+              <p class="section-sub">Apoya, comenta y sigue el estado de los reportes de tu zona</p>
             </div>
             <button type="button" class="hdr-new-btn" onclick="App.openSheet()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -139,7 +171,7 @@
                     <option value="recientes">Recientes</option>
                     <option value="apoyos">Más apoyadas</option>
                     <option value="comentarios">Más debatidas</option>
-                    <option value="urgentes">Más urgentes</option>
+                    <option value="gravedad">Mayor gravedad</option>
                   </select>
                 </div>
                 <div class="filtros" role="group" aria-label="Filtrar por estado">
@@ -213,6 +245,70 @@
           </div>
         </section>
 
+
+        <!-- 5b. CATEGORÍAS -->
+        <section class="landing-section" id="sec-categorias" aria-label="Categorías de incidencias">
+          <div class="section-hdr"><div>
+            <div class="section-kicker">Explora</div>
+            <h2 class="section-title">Qué se denuncia</h2>
+            <p class="section-sub">Filtra el feed por tipo de problema</p>
+          </div></div>
+          <div class="cat-grid" id="cat-grid"></div>
+        </section>
+
+        <!-- 5c. TESTIMONIOS ANTES / DESPUÉS -->
+        <section class="landing-section" id="sec-testimonios" aria-label="Casos resueltos">
+          <div class="section-hdr"><div>
+            <div class="section-kicker">Resultados</div>
+            <h2 class="section-title">Antes y después</h2>
+            <p class="section-sub">Incidencias que la comunidad ha visto resueltas</p>
+          </div></div>
+          <div class="testi-grid" id="testi-grid"></div>
+        </section>
+
+        <!-- 5d. BANNER DEL MAPA POR ZONA -->
+        <section class="landing-section zone-banner" id="sec-zonas" aria-label="Mapa por zona">
+          <div>
+            <div class="section-kicker">Tu zona</div>
+            <h2 class="section-title">Mira lo que pasa en tu zona</h2>
+            <p class="section-sub">Busca tu comunidad, provincia o municipio y te llevamos al mapa.</p>
+          </div>
+          <div class="zone-form">
+            <input type="search" id="zone-q" list="zone-list" placeholder="Municipio, provincia o comunidad…" aria-label="Buscar zona" autocomplete="off" oninput="Landing.zoneSuggest(this.value)"/><datalist id="zone-list"></datalist>
+            <button type="button" class="btn-accent" onclick="Landing.goToZone()">Ver en el mapa</button>
+          </div>
+        </section>
+
+        <!-- 5d2. SOBRE NOSOTROS -->
+        <section class="landing-section" id="sec-sobre" aria-label="Sobre nosotros">
+          <div class="section-hdr"><div>
+            <div class="section-kicker">Sobre nosotros</div>
+            <h2 class="section-title">Una plataforma ciudadana, sin ánimo de lucro</h2>
+          </div></div>
+          <p class="about-text">DenunciaTuCalle nace para que los problemas de nuestras calles —baches, farolas apagadas, vertidos, ruidos— dejen de perderse en un cajón. Cualquier vecino puede documentar una incidencia con su ubicación, y otros vecinos pueden sumarse con su apoyo para hacer visible cuánta gente está afectada.</p>
+        </section>
+
+        <!-- 5d3. FAQS -->
+        <section class="landing-section" id="sec-faq" aria-label="Preguntas frecuentes">
+          <div class="section-hdr"><div>
+            <div class="section-kicker">Ayuda</div>
+            <h2 class="section-title">Preguntas frecuentes</h2>
+          </div></div>
+          <div class="faq-list">
+            <details><summary>¿Necesito una cuenta para denunciar?</summary><p>Sí. Al reportar eliges si tu denuncia se muestra con tu nombre o de forma anónima.</p></details>
+            <details><summary>¿Se publica mi denuncia al instante?</summary><p>No. Toda denuncia pasa por moderación antes de aparecer en el mapa y en el feed.</p></details>
+            <details><summary>¿Qué significa «Apoyo esta causa»?</summary><p>Es un voto que suma al contador de ciudadanos afectados por esa incidencia.</p></details>
+            <details><summary>¿Puedo denunciar en cualquier lugar de España?</summary><p>Sí. Elige comunidad, provincia y municipio, y si quieres indica la pedanía, aldea o barrio. También puedes usar tu ubicación GPS o mantener pulsado sobre el mapa.</p></details>
+          </div>
+        </section>
+
+        <!-- 5e. CTA DE REGISTRO -->
+        <section class="landing-section cta-reg" id="sec-cta" aria-label="Crear cuenta">
+          <h2>Una denuncia sola se pierde. Cientos, no.</h2>
+          <p>Crea tu cuenta, elige si firmas en público o en anónimo y suma tu voz a la de tus vecinos.</p>
+          <button type="button" class="btn-accent" onclick="App.openAuthModal()">Crear cuenta o iniciar sesión</button>
+        </section>
+
         <!-- 6. FOOTER -->
         <footer class="site-footer">
           <div class="footer-inner">
@@ -225,7 +321,7 @@
                 </div>
                 <div class="hdr-brand">Denuncia<span>TuCalle</span></div>
               </div>
-              <p class="footer-brand-desc">Red social ciudadana independiente para reportar, visibilizar y dar seguimiento a incidencias urbanas en los 80 municipios de Huelva.</p>
+              <p class="footer-brand-desc">Red social ciudadana independiente para reportar, visibilizar y dar seguimiento a incidencias urbanas en toda España.</p>
             </div>
 
             <div>
@@ -249,7 +345,7 @@
             </div>
           </div>
           <div class="footer-bottom">
-            <span>© 2026 DenunciaTuCalle · Provincia de Huelva</span>
+            <span>© 2026 DenunciaTuCalle · España</span>
             <span>Datos sincronizados en tiempo real · PWA</span>
           </div>
         </footer>
@@ -335,12 +431,12 @@
         <input type="text" id="reg-name" placeholder="Ej: Lucía Fernández" maxlength="40"/>
       </div>
       <div class="sfield">
-        <label for="reg-mun">Municipio habitual</label>
-        <select id="reg-mun"></select>
+        <label>Municipio habitual</label>
+        <div id="reg-geo" class="geo-picker"></div>
       </div>
       <div class="sfield">
         <label for="reg-bio">Bio breve</label>
-        <input type="text" id="reg-bio" placeholder="Vecina de Huelva interesada en…" maxlength="120"/>
+        <input type="text" id="reg-bio" placeholder="Vecina interesada en…" maxlength="120"/>
       </div>
       <div class="sfield">
         <label>Color de avatar</label>
@@ -385,10 +481,9 @@
         </select>
       </div>
       <div class="sfield">
-        <label for="f-urg">Urgencia *</label>
+        <label for="f-urg">Gravedad *</label>
         <select id="f-urg">
           <option value="">Selecciona…</option>
-          <option value="urgente">Urgente</option>
           <option value="alta">Alta</option>
           <option value="media">Media</option>
           <option value="baja">Baja</option>
@@ -396,8 +491,8 @@
       </div>
     </div>
     <div class="sfield">
-      <label for="f-mun">Municipio *</label>
-      <select id="f-mun"></select>
+      <label>Ubicación *</label>
+      <div id="f-geo" class="geo-picker"></div>
       <div class="loc-tools">
         <button type="button" class="chip-btn" onclick="App.useGPS()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
@@ -510,10 +605,12 @@
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
 <script src="js/config.js"></script>
+<script src="js/geo.js"></script>
 <script src="js/data.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/map.js"></script>
 <script src="js/app.js"></script>
+<script src="js/landing.js"></script>
 <script>
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
