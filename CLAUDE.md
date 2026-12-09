@@ -2,9 +2,11 @@
 
 Plataforma ciudadana sin ánimo de lucro para denunciar problemas urbanos en toda España, con mapa.
 
+**Estado: BORRADOR en desarrollo.** HTML/CSS/JS con datos locales (localStorage). No hay backend conectado: el código de Firebase de `config.js`/`data.js` es un resto del prototipo y no se usa. El objetivo de esta fase es pulir diseño, UX, accesibilidad, textos y modelo de datos antes de migrar.
+
 ## Stack actual
 HTML/CSS/JS vanilla (sin build), PWA (`sw.js`, `manifest.json`), Leaflet + OpenStreetMap, TopoJSON (`municipalities.json`, ids INE), Firebase Firestore (colecciones `usuarios`, `incidencias`) con fallback a localStorage. Despliegue: Netlify (rama de producción = `main`).
-Futuro previsto: Astro + WordPress headless en Banahosting.
+Destino previsto: Astro (front) + backend por decidir; recomendación actual Supabase (Postgres + PostGIS, Auth, Storage, RLS, región UE). WordPress, si se usa, solo para blog/páginas. Banahosting solo sirve para Astro estático.
 
 ## Decisiones de producto
 - Cuenta obligatoria para denunciar; público o anónimo a elección; moderación previa de todo.
@@ -15,6 +17,8 @@ Futuro previsto: Astro + WordPress headless en Banahosting.
 - Paleta: #1a3a2a (marca) y #f4650c (acento). Fuentes: Lora (títulos) + Manrope.
 
 ## Flujo de trabajo
+- Desarrollo en local: doble clic en `iniciar.bat` (o `npx serve -l 3000 .`) y abrir http://localhost:3000. Primera instalación en Windows: `scripts/instalar.ps1`.
+- GitHub es la fuente de verdad; Netlify solo para revisar un deploy antes de fusionar.
 - Una rama y un PR por tarea pequeña. Probar en el deploy de rama de Netlify antes de fusionar.
 - Tags de versión para poder volver atrás: `v0-huelva-main`, `v1-huelva-landing`, `v2-espana`.
 - Cambiar `sw.js` (CACHE_NAME) cuando cambien los assets.
