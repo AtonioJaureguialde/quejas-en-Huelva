@@ -1,0 +1,816 @@
+/* views.js — pantallas. Cada vista devuelve { title, desc, html, mount? }.
+ * Solo construye HTML y engancha eventos; las acciones (apoyar, comentar, denunciar…) viven en App.
+ */
+const esc = s => escapeHTML(String(s ?? ''));
+const SOCIAL = [];   // [{ label: 'X', icon: 'x', url: 'https://…' }] — se muestran en el pie cuando existan cuentas reales
+
+/* ════════ Fragmentos ════════ */
+const UI = {
+  badge(status) {
+    const e = ESTADOS[status] || ESTADOS.revision;
+    return `<span class="badge ${esc(status)}">${icon('s-' + status)}${esc(e.label)}</span>`;
+  },
+  media(r, cls = 'card-media') {
+    return `<div class="${cls}">${r.foto ? `<img src="${esc(r.foto)}" alt="" loading="lazy">` : icon('image')}</div>`;
+  },
+  place(r) { return esc(r.localidad ? `${r.localidad}, ${r.municipio}` : r.municipio); },
+  card(r) {
+    const cat = getCat(r.cat);
+    return `<a class="card" href="#/incidencia/${esc(r.id)}">
+      ${r.foto ? UI.media(r) : `<div class="card-cat-ico" aria-hidden="true">${icon(cat.icon)}</div>`}
+      <div class="card-body">
+        <div class="card-top">${UI.badge(r.status)}<span class="card-cat">${esc(cat.label)}</span></div>
+        <h3 class="card-title">${esc(r.titulo)}</h3>
+        <div class="card-meta">${UI.place(r)} · ${esc(relativeTime(r.createdAt))} · <strong>${r.apoyos || 0} apoyos</strong></div>
+      </div></a>`;
+  },
+  rowCard(r, extra = '') {
+    return `<a class="row-card" href="#/incidencia/${esc(r.id)}">
+      <div class="thumb">${r.foto ? `<img src="${esc(r.foto)}" alt="">` : icon(getCat(r.cat).icon)}</div>
+      <div class="col">${UI.badge(r.status)}<h3>${esc(r.titulo)}</h3>
+      <div class="meta">${UI.place(r)} · ${r.apoyos || 0} apoyos${extra}</div></div></a>`;
+  },
+  listItem(r) {
+    const cat = getCat(r.cat);
+    return `<li><a class="list-item" href="#/incidencia/${esc(r.id)}">
+      <span class="dot ${esc(r.status)}" aria-hidden="true"></span>
+      <span><strong>${esc(r.titulo)}</strong>
+      <span class="meta">${esc(ESTADOS[r.status]?.label)} · ${esc(cat.label)} · ${UI.place(r)} · ${r.apoyos || 0} apoyos</span></span></a></li>`;
+  },
+  legend() {
+    return ['abierta', 'proceso', 'resuelta'].map(s => `<span>${legendDot(s)}${ESTADOS[s].label}</span>`).join('');
+  },
+  avatar(u, cls = '') {
+    return `<span class="avatar ${cls}" style="background:${esc(u.bg)};color:${esc(u.fg)}" aria-hidden="true">${esc(u.initials)}</span>`;
+  },
+  empty(title, text, action = '') {
+    return `<div class="empty">${icon('info', ' style="width:32px;height:32px"')}<h3>${esc(title)}</h3><p>${text}</p>${action}</div>`;
+  },
+  searchbox(id, placeholder, label) {
+    return `<div class="searchbox">${icon('search')}
+      <label class="sr-only" for="${id}">${esc(label)}</label>
+      <input id="${id}" type="search" role="combobox" aria-autocomplete="list" autocomplete="off" placeholder="${esc(placeholder)}" aria-controls="${id}-list" aria-expanded="false">
+      <div class="suggest" id="${id}-list" role="listbox" aria-label="Sugerencias"></div></div>`;
+  },
+  statusChips(sel) {
+    const opts = [['todas', 'Todas'], ['abierta', 'Abiertas'], ['proceso', 'En proceso'], ['resuelta', 'Resueltas']];
+    return `<div class="chips" role="group" aria-label="Filtrar por estado">${opts.map(([v, l]) =>
+      `<button type="button" class="chip" data-estado="${v}" aria-pressed="${sel === v}">${v !== 'todas' ? icon('s-' + v, ' style="width:14px;height:14px"') : ''}${l}</button>`).join('')}</div>`;
+  },
+  catSelect(id, sel) {
+    return `<select class="select" id="${id}"><option value="">Todas</option>${CATEGORIAS.map(c =>
+      `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`;
+  },
+  sortSelect(id, sel) {
+    return `<select class="select" id="${id}">${[['recientes', 'Más recientes'], ['apoyos', 'Más apoyos'], ['gravedad', 'Más graves']].map(([v, l]) =>
+      `<option value="${v}"${v === sel ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
+  },
+  crumbsHTML(items) {
+    return items.map((it, i) => i === items.length - 1
+      ? `<span aria-current="page">${esc(it.label)}</span>`
+      : `${it.href ? `<a href="${it.href}">${esc(it.label)}</a>` : `<button type="button" data-up="${it.up}">${esc(it.label)}</button>`}<span class="sep" aria-hidden="true">›</span>`).join('');
+  }
+};
+
+/* Ordena y filtra listas de incidencias. */
+function sortReports(list, orden) {
+  const rank = { alta: 3, media: 2, baja: 1 };
+  const out = [...list];
+  if (orden === 'apoyos') out.sort((a, b) => (b.apoyos || 0) - (a.apoyos || 0));
+  else if (orden === 'gravedad') out.sort((a, b) => (rank[b.urgencia] || 0) - (rank[a.urgencia] || 0) || (b.createdAt - a.createdAt));
+  else out.sort((a, b) => b.createdAt - a.createdAt);
+  return out;
+}
+function inZone(r, zona) {
+  if (!zona) return true;
+  const [t, id] = zona.split(':'), ch = GEO.chainOf(r.munId);
+  if (!ch) return false;
+  return t === 'ccaa' ? ch.ccaa.id === id : t === 'prov' ? ch.prov.id === id : r.munId === id;
+}
+function zoneName(zona) {
+  if (!zona) return '';
+  const [t, id] = zona.split(':');
+  const o = t === 'ccaa' ? GEO.ccaaById(id) : t === 'prov' ? GEO.provById(id) : GEO.munById(id);
+  return o ? o.name : '';
+}
+function zoneSlugPath(type, id) {
+  if (type === 'ccaa') return GEO.ccaaById(id).slug;
+  if (type === 'prov') { const p = GEO.provById(id); return GEO.ccaaById(p.ccaa).slug + '/' + p.slug; }
+  const m = GEO.munById(id), p = GEO.provById(m.prov);
+  return GEO.ccaaById(p.ccaa).slug + '/' + p.slug + '/' + GEO.slug(m.name);
+}
+
+/* Buscador de lugares con sugerencias (teclado: ↑ ↓ Enter Esc). */
+function bindPlaceSearch(id, onPick) {
+  const input = document.getElementById(id), list = document.getElementById(id + '-list');
+  if (!input) return;
+  let items = [], idx = -1;
+  const close = () => { list.classList.remove('open'); input.setAttribute('aria-expanded', 'false'); idx = -1; };
+  const render = () => {
+    items = GEO.search(input.value, 8);
+    list.innerHTML = items.length ? items.map((r, i) => `<button type="button" role="option" data-i="${i}" tabindex="-1"><span>${esc(r.name)}</span><span class="sub">${esc(r.sub)}</span></button>`).join('')
+      : (input.value.trim().length > 1 ? '<div class="muted" style="padding:10px 12px">Sin resultados</div>' : '');
+    const open = input.value.trim().length > 1;
+    list.classList.toggle('open', open);
+    input.setAttribute('aria-expanded', String(open));
+  };
+  input.addEventListener('input', render);
+  input.addEventListener('keydown', e => {
+    const btns = list.querySelectorAll('button');
+    if (e.key === 'ArrowDown' && btns.length) { e.preventDefault(); idx = Math.min(idx + 1, btns.length - 1); btns[idx].focus(); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (items[0]) { onPick(items[0]); close(); } }
+    else if (e.key === 'Escape') close();
+  });
+  list.addEventListener('keydown', e => {
+    const btns = list.querySelectorAll('button');
+    if (e.key === 'ArrowDown') { e.preventDefault(); idx = Math.min(idx + 1, btns.length - 1); btns[idx].focus(); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); idx -= 1; idx < 0 ? input.focus() : btns[idx].focus(); }
+    else if (e.key === 'Escape') { close(); input.focus(); }
+  });
+  list.addEventListener('click', e => {
+    const b = e.target.closest('button[data-i]');
+    if (b) { onPick(items[+b.dataset.i]); input.value = items[+b.dataset.i].name; close(); }
+  });
+}
+
+/* ════════ Vistas ════════ */
+const Views = {};
+
+/* ── Inicio ── */
+Views.home = () => {
+  const all = getPublicReports();
+  const u = App.user;
+  const munCount = new Set(all.map(r => r.munId)).size;
+  const stats = [
+    [all.length, 'incidencias publicadas'],
+    [all.reduce((s, r) => s + (r.apoyos || 0), 0), 'apoyos de vecinos'],
+    [all.filter(r => r.status === 'resuelta').length, 'resueltas'],
+    [munCount, 'municipios con actividad']
+  ].filter(([n]) => n > 0);
+  let near = [], nearLabel = 'Recientes en toda España';
+  if (u && u.munId) {
+    const prov = u.munId.slice(0, 2);
+    near = all.filter(r => r.munId && r.munId.slice(0, 2) === prov);
+    if (near.length) nearLabel = `Recientes en ${GEO.provById(prov)?.name || u.municipio}`;
+  }
+  if (!near.length) near = all;
+  near = near.slice(0, 3);
+  const solved = all.filter(r => r.status === 'resuelta').slice(0, 3);
+
+  return {
+    title: 'DenunciaTuCalle · Denuncias ciudadanas en toda España',
+    html: `
+    <div class="wrap">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <span class="eyebrow">Plataforma ciudadana sin ánimo de lucro</span>
+          <h1 id="hero-title">Lo que falla en tu calle, a la vista de todos.</h1>
+          <p class="hero-lead">Denuncia baches, farolas apagadas o basura acumulada en cualquier municipio de España. Tus vecinos lo apoyan y el ayuntamiento lo ve.</p>
+          <div class="field">
+            <label class="label" for="home-q">¿Dónde está el problema?</label>
+            <div class="hero-search">
+              ${UI.searchbox('home-q', 'Municipio o provincia', 'Buscar zona').replace('<label class="sr-only" for="home-q">Buscar zona</label>', '')}
+              <button type="button" class="btn btn-dark btn-lg" id="home-locate">${icon('locate')}Usar mi ubicación</button>
+            </div>
+          </div>
+          <div class="hero-links">
+            <a class="link-strong" href="#/denunciar" style="color:var(--accent)">Denunciar un problema →</a>
+            <span class="muted">Gratis · Tarda un minuto</span>
+          </div>
+        </div>
+        <div class="hero-map">
+          <div class="mini-map" id="home-map" role="img" aria-label="Mapa de España con las incidencias publicadas. Pulsa una comunidad para verla."></div>
+          <div class="legend">${UI.legend()}<a class="link-strong" href="#/mapa" style="margin-left:auto">Abrir el mapa →</a></div>
+        </div>
+      </section>
+    </div>
+
+    ${stats.length ? `<section class="stats-band" aria-label="La comunidad en cifras">
+      <div class="wrap" style="--n:${stats.length}">${stats.map(([n, l]) =>
+        `<div><div class="stat-n">${n.toLocaleString('es-ES')}</div><div class="stat-l">${l}</div></div>`).join('')}</div>
+    </section>` : ''}
+
+    <div class="wrap">
+      <section class="section" aria-labelledby="como-title">
+        <div class="section-head"><h2 id="como-title">Así funciona</h2><a class="link-strong" href="#/como-funciona">Cómo funciona en detalle →</a></div>
+        <ol class="steps">
+          <li><span class="step-n">1</span><div class="stack" style="gap:8px"><h3>Denuncia</h3><p>Marca el punto en el mapa, elige la categoría y añade una foto. Puedes publicar con tu nombre o de forma anónima.</p></div></li>
+          <li><span class="step-n">2</span><div class="stack" style="gap:8px"><h3>Revisamos y publicamos</h3><p>Cada denuncia pasa por moderación antes de hacerse pública, para evitar datos personales y contenido falso.</p></div></li>
+          <li><span class="step-n">3</span><div class="stack" style="gap:8px"><h3>Los vecinos la apoyan</h3><p>Cuantos más apoyos, más visible. Te avisamos cuando cambie de estado hasta que quede resuelta.</p></div></li>
+        </ol>
+      </section>
+
+      <section class="section" aria-labelledby="near-title">
+        <div class="section-head"><div><h2 id="near-title">${esc(nearLabel)}</h2></div><a class="link-strong" href="#/incidencias">Ver todas las incidencias →</a></div>
+        ${near.length ? `<div class="cards">${near.map(UI.card).join('')}</div>` : UI.empty('Aún no hay incidencias', 'Sé la primera persona en denunciar un problema.', '<a class="btn btn-primary" href="#/denunciar">Denunciar</a>')}
+      </section>
+
+      ${solved.length ? `<section class="section" aria-labelledby="solved-title">
+        <div class="section-head"><h2 id="solved-title">Resueltas gracias a los vecinos</h2><a class="link-strong" href="#/incidencias?estado=resuelta">Ver resueltas →</a></div>
+        <div class="cards">${solved.map(UI.card).join('')}</div>
+      </section>` : ''}
+
+      <section class="section" aria-labelledby="cta-title">
+        <div class="cta-box">
+          <div><h2 id="cta-title">Tu calle también es tu derecho.</h2>
+          <p>${u ? 'Denuncia lo que veas, apoya las causas de tus vecinos y recibe avisos cuando algo cambie.' : 'Crea tu cuenta gratis para denunciar, apoyar las causas de tus vecinos y recibir avisos cuando algo cambie.'}</p></div>
+          <div class="stack">${u
+            ? `<a class="btn btn-primary btn-lg" href="#/denunciar">${icon('plus')}Denunciar</a><a class="btn btn-secondary btn-lg" href="#/mi-cuenta">Ver mis denuncias</a>`
+            : `<a class="btn btn-primary btn-lg" href="#/entrar?crear=1">Crear cuenta</a><a class="btn btn-secondary btn-lg" href="#/entrar">Ya tengo cuenta</a>`}</div>
+        </div>
+      </section>
+    </div>`,
+    mount() {
+      const m = MapView.mini(document.getElementById('home-map'), {
+        reports: getPublicReports,
+        onZone: (t, id) => App.go('#/mapa/' + zoneSlugPath(t, id))
+      });
+      App.track(m);
+      bindPlaceSearch('home-q', r => App.go('#/mapa/' + zoneSlugPath(r.type, r.id)));
+      document.getElementById('home-locate').onclick = () => App.locateAndGo();
+    }
+  };
+};
+
+/* ── Mapa ── */
+Views.mapa = (params) => {
+  const f = { estado: 'todas', cat: '', orden: 'recientes' };
+  let mv = null;
+  const reports = () => getAll(App.user?.id).filter(r => isPublic(r) || r.uid === App.user?.id)
+    .filter(r => (f.estado === 'todas' || r.status === f.estado) && (!f.cat || r.cat === f.cat));
+
+  function sync(s) {
+    const crumbs = [{ label: 'España', up: 'es' }];
+    let place = 'España', path = [];
+    if (s.ccaa) { crumbs.push({ label: s.ccaa.name, up: 'ccaa' }); place = s.ccaa.name; path.push(s.ccaa.slug); }
+    if (s.prov) {
+      if (GEO.provsOfCcaa(s.ccaa.id).length > 1) crumbs.push({ label: s.prov.name, up: 'prov' });
+      place = s.prov.name; path.push(s.prov.slug);
+    }
+    if (s.munObj) { crumbs.push({ label: s.munObj.name }); place = s.munObj.name; path.push(GEO.slug(s.munObj.name)); }
+    document.getElementById('map-crumbs').innerHTML = UI.crumbsHTML(crumbs);
+    document.getElementById('map-title').textContent = `Incidencias en ${place}`;
+    const list = sortReports(mv ? mv.scopeList() : [], f.orden);
+    document.getElementById('map-list').innerHTML = `<li class="count" aria-live="polite">${list.length} incidencia${list.length !== 1 ? 's' : ''}</li>`
+      + (list.length ? list.map(UI.listItem).join('') : `<li class="count">No hay incidencias con estos filtros. Mantén pulsado en el mapa, acercándote a la calle, para denunciar.</li>`);
+    App.setMeta(place === 'España' ? 'Mapa de incidencias · DenunciaTuCalle' : `Incidencias en ${place} · DenunciaTuCalle`,
+      `Incidencias urbanas denunciadas por vecinos en ${place}: baches, alumbrado, limpieza y más.`);
+    App.replaceHash('#/mapa' + (path.length ? '/' + path.join('/') : ''));
+  }
+
+  return {
+    title: 'Mapa de incidencias · DenunciaTuCalle',
+    bodyClass: 'no-footer',
+    html: `<div class="map-page">
+      <aside class="map-side" aria-label="Zona, filtros e incidencias">
+        <div class="map-side-head">
+          <nav class="crumbs" id="map-crumbs" aria-label="Ubicación"></nav>
+          <h1 id="map-title">Incidencias en España</h1>
+          ${UI.searchbox('map-q', 'Buscar municipio, provincia…', 'Buscar zona')}
+          ${UI.statusChips('todas')}
+          <div class="filters-row">
+            <div class="field"><label class="label" for="map-cat">Categoría</label>${UI.catSelect('map-cat', '')}</div>
+            <div class="field"><label class="label" for="map-sort">Ordenar por</label>${UI.sortSelect('map-sort', 'recientes')}</div>
+          </div>
+        </div>
+        <ul class="map-side-list" id="map-list"></ul>
+      </aside>
+      <section class="map-main" aria-label="Mapa">
+        <div class="map-canvas" id="map-canvas"></div>
+        <div class="map-overlay map-tip only-desktop"><span class="pill">${icon('info')}Acércate a la calle y mantén pulsado para denunciar en ese punto</span></div>
+        <div class="map-overlay map-locate"><button type="button" class="float-btn" id="map-locate">${icon('locate')}<span class="only-desktop">Mi ubicación</span><span class="sr-only">Centrar en mi ubicación</span></button></div>
+        <div class="map-overlay map-legend"><div class="legend">${UI.legend()}<button type="button" class="link-strong" id="map-canarias" style="background:none;border:0;padding:0;color:var(--heading)">Canarias</button></div></div>
+        <div class="map-overlay map-zoom"><button type="button" id="map-zin" aria-label="Acercar">+</button><button type="button" id="map-zout" aria-label="Alejar">−</button></div>
+      </section>
+    </div>`,
+    mount() {
+      mv = MapView.explore(document.getElementById('map-canvas'), {
+        reports, onChange: sync,
+        onReportAt: coords => App.startReport(coords)
+      });
+      App.track(mv);
+      // Zona desde la URL: #/mapa/andalucia/huelva/lepe
+      const [cs, ps, ms] = params;
+      const c = cs && GEO.ccaa.find(x => x.slug === cs);
+      if (c) {
+        const p = ps && GEO.provsOfCcaa(c.id).find(x => x.slug === ps);
+        const m = p && ms && GEO.munsOfProv(p.id).find(x => GEO.slug(x.name) === ms);
+        m ? mv.goTo('mun', m.id) : p ? mv.goTo('prov', p.id) : mv.goTo('ccaa', c.id);
+      } else sync(mv.state());
+      document.getElementById('map-crumbs').addEventListener('click', e => { const b = e.target.closest('[data-up]'); if (b) mv.up(b.dataset.up); });
+      bindPlaceSearch('map-q', r => mv.goTo(r.type, r.id));
+      document.querySelectorAll('[data-estado]').forEach(b => b.onclick = () => {
+        f.estado = b.dataset.estado;
+        document.querySelectorAll('[data-estado]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        mv.refresh();
+      });
+      document.getElementById('map-cat').onchange = e => { f.cat = e.target.value; mv.refresh(); };
+      document.getElementById('map-sort').onchange = e => { f.orden = e.target.value; sync(mv.state()); };
+      document.getElementById('map-zin').onclick = mv.zoomIn;
+      document.getElementById('map-zout').onclick = mv.zoomOut;
+      document.getElementById('map-canarias').onclick = mv.canarias;
+      document.getElementById('map-locate').onclick = () => mv.locate(() => App.toast('No hemos podido obtener tu ubicación. Revisa los permisos del navegador.', 'alert'));
+    }
+  };
+};
+
+/* ── Listado ── */
+Views.incidencias = (params, query) => {
+  const f = { estado: query.estado || 'todas', cat: query.cat || '', orden: query.orden || 'recientes', zona: query.zona || '' };
+  function results() {
+    return sortReports(getPublicReports().filter(r => (f.estado === 'todas' || r.status === f.estado) && (!f.cat || r.cat === f.cat) && inZone(r, f.zona)), f.orden);
+  }
+  function render() {
+    const list = results();
+    document.getElementById('inc-count').textContent = `${list.length} incidencia${list.length !== 1 ? 's' : ''}${f.zona ? ' en ' + zoneName(f.zona) : ''}`;
+    document.getElementById('inc-results').innerHTML = list.length ? `<div class="cards">${list.map(UI.card).join('')}</div>`
+      : UI.empty('No hay incidencias con estos filtros', 'Prueba con otra zona o categoría.');
+    document.getElementById('inc-zone').innerHTML = f.zona ? `<button type="button" class="chip" aria-pressed="true" id="inc-zone-clear">${esc(zoneName(f.zona))} ${icon('close', ' style="width:14px;height:14px"')}<span class="sr-only">Quitar filtro de zona</span></button>` : '';
+    const z = document.getElementById('inc-zone-clear');
+    if (z) z.onclick = () => { f.zona = ''; document.getElementById('inc-q').value = ''; update(); };
+    const q = Object.entries(f).filter(([k, v]) => v && !(k === 'estado' && v === 'todas') && !(k === 'orden' && v === 'recientes')).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+    App.replaceHash('#/incidencias' + (q ? '?' + q : ''));
+  }
+  const update = render;
+  return {
+    title: 'Incidencias · DenunciaTuCalle',
+    desc: 'Todas las incidencias urbanas denunciadas por vecinos en España, con su estado y apoyos.',
+    html: `<div class="wrap page">
+      <header class="page-head"><h1>Incidencias</h1><p>Lo que han denunciado los vecinos, revisado y publicado. Filtra por zona, estado o categoría.</p></header>
+      <div class="stack" style="gap:14px;margin-bottom:24px">
+        <div style="max-width:520px">${UI.searchbox('inc-q', 'Filtrar por municipio, provincia o comunidad', 'Filtrar por zona')}</div>
+        <div class="row">${UI.statusChips(f.estado)}<span id="inc-zone"></span></div>
+        <div class="row" style="gap:16px">
+          <div class="field" style="min-width:220px"><label class="label" for="inc-cat">Categoría</label>${UI.catSelect('inc-cat', f.cat)}</div>
+          <div class="field" style="min-width:200px"><label class="label" for="inc-sort">Ordenar por</label>${UI.sortSelect('inc-sort', f.orden)}</div>
+        </div>
+      </div>
+      <p class="muted" id="inc-count" aria-live="polite" style="font-weight:700;margin-bottom:14px"></p>
+      <div id="inc-results"></div>
+    </div>`,
+    mount() {
+      bindPlaceSearch('inc-q', r => { f.zona = `${r.type}:${r.id}`; update(); });
+      document.querySelectorAll('[data-estado]').forEach(b => b.onclick = () => {
+        f.estado = b.dataset.estado;
+        document.querySelectorAll('[data-estado]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+        update();
+      });
+      document.getElementById('inc-cat').onchange = e => { f.cat = e.target.value; update(); };
+      document.getElementById('inc-sort').onchange = e => { f.orden = e.target.value; update(); };
+      render();
+    }
+  };
+};
+
+/* ── Detalle ── */
+Views.incidencia = ([id]) => {
+  const r = getReportById(id);
+  const u = App.user;
+  if (!r || (!isPublic(r) && (!u || r.uid !== u.id))) return Views.notFound();
+  const cat = getCat(r.cat), mine = u && r.uid === u.id;
+  const author = r.anon ? 'Vecino anónimo' : getUser(r.uid).name.replace(/^(\S+)\s+(\S).*$/, '$1 $2.');
+  const supported = u && hasUserSupported(r, u.id);
+  const saved = u && isBookmarked(u.id, r.id);
+  const ch = GEO.chainOf(r.munId);
+  const flow = ['abierta', 'proceso', 'resuelta'];
+  const hist = {}; (r.historial || []).forEach(h => { hist[h.status] = h.at; });
+  const timeline = r.status === 'revision' || r.status === 'rechazada'
+    ? `<li><div class="rail"><span class="node done revision"></span></div><div class="txt"><strong>${esc(ESTADOS[r.status].label)}</strong><span class="muted">Enviada el ${esc(fmtDate(r.createdAt))}. ${r.status === 'revision' ? 'La revisaremos antes de publicarla.' : esc(r.motivo || 'No cumple las normas de publicación.')}</span></div></li>`
+    : flow.map((s, i) => {
+        const done = !!hist[s] || flow.indexOf(r.status) >= i;
+        return `<li><div class="rail"><span class="node ${done ? 'done ' + s : ''}"></span>${i < 2 ? '<span class="line"></span>' : ''}</div>
+          <div class="txt ${done ? '' : 'todo'}"><strong>${s === 'abierta' ? 'Publicada y abierta' : ESTADOS[s].label}</strong>${done ? esc(fmtDate(hist[s] || r.createdAt)) : 'Pendiente'}</div></li>`;
+      }).join('');
+  const comments = r.comentarios || [];
+  return {
+    title: `${r.titulo} · ${r.municipio} · DenunciaTuCalle`,
+    desc: `${cat.label} en ${r.municipio}: ${r.desc || r.titulo}`.slice(0, 160),
+    html: `<div class="wrap page">
+      <nav class="crumbs" aria-label="Ruta" style="padding-top:20px">${UI.crumbsHTML([{ label: 'Incidencias', href: '#/incidencias' },
+        ...(ch ? [{ label: r.municipio, href: '#/mapa/' + zoneSlugPath('mun', r.munId) }] : []), { label: r.titulo }])}</nav>
+      ${mine && !isPublic(r) ? `<div class="notice" style="margin-top:16px">${icon('info')}<span>Solo tú ves esta denuncia mientras está ${r.status === 'revision' ? 'en revisión' : 'sin publicar'}.</span></div>` : ''}
+      <div class="detail">
+        <article class="stack" style="gap:20px">
+          ${r.foto ? UI.media(r, 'detail-media') : ''}
+          <div class="row" style="gap:10px;font-size:14px">${UI.badge(r.status)}<span class="muted" style="font-weight:700">${esc(cat.label)} · Gravedad ${esc((GRAVEDAD[r.urgencia] || '').toLowerCase())}</span></div>
+          <h1>${esc(r.titulo)}</h1>
+          <p class="detail-meta">${esc([r.dir, r.localidad, ch ? GEO.labelOf(r) : r.municipio].filter(Boolean).join(' · '))}<br>Publicada el ${esc(fmtDate(r.createdAt))} por <strong style="color:var(--ink)">${esc(author)}</strong></p>
+          ${isPublic(r) ? `<div class="support-box">
+            <div style="flex:1;min-width:140px"><div class="support-n" id="sup-n">${r.apoyos || 0}</div><div class="muted" style="font-size:14px">vecinos apoyan esta causa</div></div>
+            <button type="button" class="btn btn-primary btn-lg btn-support" id="btn-support" aria-pressed="${!!supported}">${icon(supported ? 'check' : 'support')}<span>${supported ? 'Apoyas esta causa' : 'Apoyo esta causa'}</span></button>
+            <div class="row" style="width:100%;gap:8px">
+              <button type="button" class="btn btn-ghost" id="btn-save" aria-pressed="${!!saved}">${icon('bookmark')}${saved ? 'Guardada' : 'Guardar'}</button>
+              <button type="button" class="btn btn-ghost" id="btn-share">${icon('share')}Compartir</button>
+            </div>
+          </div>` : ''}
+          ${r.desc ? `<section class="stack" style="gap:8px"><h2 style="font-family:var(--font);font-size:18px;color:var(--ink)">Descripción</h2><p>${esc(r.desc)}</p></section>` : ''}
+          <section class="stack" style="gap:12px"><h2 style="font-family:var(--font);font-size:18px;color:var(--ink)">Seguimiento</h2><ol class="timeline">${timeline}</ol></section>
+        </article>
+        <aside class="stack" style="gap:20px">
+          <section class="side-card"><h2>Ubicación</h2><div class="detail-map" id="detail-map"></div>
+            ${ch ? `<a class="link-strong" href="#/mapa/${zoneSlugPath('mun', r.munId)}">Ver en el mapa →</a>` : ''}</section>
+          ${isPublic(r) ? `<section class="side-card" aria-labelledby="com-title"><h2 id="com-title">Comentarios · ${comments.length}</h2>
+            <div class="comments">${comments.length ? comments.map(c => `<div class="comment">
+              <span class="avatar sm" style="background:${esc(c.authorBg)};color:${esc(c.authorFg)}" aria-hidden="true">${esc(c.authorInitials)}</span>
+              <div><div style="font-size:14px"><strong>${esc(c.authorName)}</strong> <span class="muted">· ${esc(relativeTime(c.createdAt))}</span></div><p>${esc(c.text)}</p></div></div>`).join('')
+              : '<p class="muted">Todavía no hay comentarios.</p>'}</div>
+            ${u ? `<form class="comment-form" id="com-form"><label class="sr-only" for="com-text">Escribe un comentario</label>
+              <input class="input" id="com-text" maxlength="500" placeholder="Escribe un comentario" required><button class="btn btn-dark" type="submit">Enviar</button></form>`
+              : `<a class="btn btn-secondary" href="#/entrar?next=${encodeURIComponent('#/incidencia/' + r.id)}">Entra para comentar</a>`}
+          </section>` : ''}
+          ${mine ? `<section class="side-card"><h2>Tu denuncia</h2>
+            ${r.status === 'revision' ? `<button type="button" class="btn btn-secondary" id="btn-demo-publish">Publicar ahora (solo en la demo)</button>` : ''}
+            <button type="button" class="btn btn-ghost" id="btn-delete" style="color:var(--danger)">${icon('trash2')}Retirar denuncia</button></section>` : ''}
+        </aside>
+      </div>
+    </div>`,
+    mount() {
+      App.track(MapView.single(document.getElementById('detail-map'), r));
+      const sb = document.getElementById('btn-support'); if (sb) sb.onclick = () => App.support(r.id);
+      const sv = document.getElementById('btn-save'); if (sv) sv.onclick = () => App.bookmark(r.id);
+      const sh = document.getElementById('btn-share'); if (sh) sh.onclick = () => App.share(r);
+      const fm = document.getElementById('com-form');
+      if (fm) fm.onsubmit = e => { e.preventDefault(); App.comment(r.id, document.getElementById('com-text').value); };
+      const dp = document.getElementById('btn-demo-publish'); if (dp) dp.onclick = () => { setStatus(r.id, 'abierta'); App.toast('Publicada (simulación de moderación).'); App.render(); };
+      const dl = document.getElementById('btn-delete'); if (dl) dl.onclick = () => App.withdraw(r.id);
+    }
+  };
+};
+
+/* ── Denunciar ── */
+Views.denunciar = () => {
+  if (!App.user) { App.go('#/entrar?next=' + encodeURIComponent('#/denunciar')); return null; }
+  const d = App.draft;
+  const steps = ['Ubicación', 'Qué ocurre', 'Publicar'];
+  const s = d.step || 1;
+  const head = `<div class="flow-head">
+      <h1 id="flow-title">${d.done ? 'Denuncia enviada' : 'Denunciar'}</h1>
+      ${d.done ? '' : `<div><div class="progress-text"><span>Paso ${s} de 3 · ${steps[s - 1]}</span>${s < 3 ? `<span class="muted">Luego: ${steps[s].toLowerCase()}</span>` : ''}</div>
+      <div class="progress" role="progressbar" aria-label="Progreso" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${s}"><div style="width:${s * 33.4}%"></div></div></div>`}
+    </div>`;
+
+  if (d.done) {
+    return {
+      title: 'Denuncia enviada · DenunciaTuCalle',
+      html: `<div class="wrap"><div class="flow">${head}<div class="done-box">
+        <div class="done-ico">${icon('check')}</div>
+        <h2>Gracias. La revisaremos antes de publicarla.</h2>
+        <p class="muted" style="max-width:460px">Mientras está en revisión solo tú puedes verla. Te avisaremos cuando se publique y cada vez que cambie de estado.</p>
+        <div class="row" style="justify-content:center"><a class="btn btn-primary" href="#/incidencia/${esc(d.done)}">Ver mi denuncia</a><a class="btn btn-secondary" href="#/">Volver al inicio</a></div>
+      </div></div></div>`,
+      mount() { App.draft = {}; }
+    };
+  }
+
+  if (s === 1) {
+    const mun = d.munId ? GEO.munById(d.munId) : null;
+    return {
+      title: 'Denunciar · ubicación · DenunciaTuCalle',
+      html: `<div class="wrap"><form class="flow" id="flow" novalidate>${head}
+        <p class="muted">Mueve el mapa para colocar el pin justo donde está el problema. Necesitamos el punto exacto para que se pueda localizar.</p>
+        <div class="row" style="gap:8px">
+          <div style="flex:1;min-width:220px">${UI.searchbox('pk-q', 'Ir a un municipio', 'Buscar municipio')}</div>
+          <button type="button" class="btn btn-dark" id="pk-gps" style="min-height:52px">${icon('locate')}Usar mi ubicación</button>
+        </div>
+        <div class="picker-map" id="pk-map" aria-label="Mapa para elegir el punto. Arrástralo para mover el pin."></div>
+        <div class="place-card" id="pk-place" aria-live="polite"></div>
+        <div class="field"><label class="label" for="f-dir">Dirección o referencia <span class="hint">(opcional)</span></label>
+          <input class="input" id="f-dir" maxlength="120" value="${esc(d.dir || '')}" placeholder="Ej.: Calle Rábida, 12, frente a la farmacia" autocomplete="street-address"></div>
+        <div class="field"><label class="label" for="f-loc">Barrio, pedanía o aldea <span class="hint">(opcional)</span></label>
+          <input class="input" id="f-loc" maxlength="80" value="${esc(d.localidad || '')}" list="f-loc-list" placeholder="Ej.: El Torrejón"><datalist id="f-loc-list"></datalist></div>
+        <p class="error" id="pk-err" role="alert" hidden></p>
+        <div class="flow-actions"><a class="btn btn-secondary btn-lg" href="#/">Cancelar</a><button class="btn btn-primary btn-lg" type="submit">Continuar</button></div>
+      </form></div>`,
+      mount() {
+        let pick = { coords: d.coords, mun: mun, zoom: d.coords ? 17 : 6 };
+        const place = document.getElementById('pk-place');
+        const showPlace = () => {
+          const m = pick.mun, ch = m && GEO.chainOf(m.id);
+          place.innerHTML = `<span class="ico">${icon('pin')}</span><div>${m
+            ? `<div style="font-weight:800">${esc(m.name)}</div><div class="muted" style="font-size:14px">${esc(ch.prov.name)} · ${esc(ch.ccaa.name)}${pick.zoom < 15 ? ' · acerca más el mapa para marcar la calle' : ''}</div>`
+            : `<div style="font-weight:800">Elige el punto en el mapa</div><div class="muted" style="font-size:14px">Busca tu municipio o usa tu ubicación.</div>`}</div>`;
+          document.getElementById('f-loc-list').innerHTML = m ? GEO.localidadesDe(m.id).map(l => `<option value="${esc(l)}"></option>`).join('') : '';
+        };
+        const pk = MapView.picker(document.getElementById('pk-map'), { center: d.coords, onPick: p => { pick = p; showPlace(); } });
+        App.track(pk);
+        showPlace();
+        bindPlaceSearch('pk-q', r => {
+          if (r.type === 'mun') pk.fitMun(r.id);
+          else { const f = GEO.featureOf(r.type, r.id); if (f) pk.map.fitBounds(L.geoJSON(f).getBounds()); }
+        });
+        document.getElementById('pk-gps').onclick = () => {
+          if (!navigator.geolocation) return App.toast('Tu navegador no permite obtener la ubicación.', 'alert');
+          navigator.geolocation.getCurrentPosition(p => pk.setCenter([p.coords.longitude, p.coords.latitude], 18),
+            () => App.toast('No hemos podido obtener tu ubicación. Revisa los permisos o busca tu municipio.', 'alert'), { enableHighAccuracy: true, timeout: 10000 });
+        };
+        document.getElementById('flow').onsubmit = e => {
+          e.preventDefault();
+          const err = document.getElementById('pk-err');
+          if (!pick.mun) { err.textContent = 'Coloca el pin dentro de un municipio de España.'; err.hidden = false; return; }
+          if (pick.zoom < 15) { err.textContent = 'Acerca más el mapa hasta ver las calles y coloca el pin en el punto exacto.'; err.hidden = false; return; }
+          Object.assign(d, { coords: pick.coords, munId: pick.mun.id, municipio: pick.mun.name,
+            dir: document.getElementById('f-dir').value.trim(), localidad: document.getElementById('f-loc').value.trim(), step: 2 });
+          App.render();
+        };
+      }
+    };
+  }
+
+  if (s === 2) {
+    return {
+      title: 'Denunciar · qué ocurre · DenunciaTuCalle',
+      html: `<div class="wrap"><form class="flow" id="flow" novalidate>${head}
+        <fieldset class="field" style="border:0;padding:0;margin:0" aria-describedby="e-cat">
+          <legend class="label" style="margin-bottom:10px">Categoría</legend>
+          <div class="choice-grid">${CATEGORIAS.map(c => `<label class="choice"><input type="radio" name="cat" value="${c.id}"${d.cat === c.id ? ' checked' : ''}>${icon(c.icon)}${esc(c.label)}</label>`).join('')}</div>
+          <p class="error" id="e-cat" hidden></p>
+        </fieldset>
+        <div class="field"><label class="label" for="f-tit">Título</label>
+          <input class="input" id="f-tit" maxlength="100" value="${esc(d.titulo || '')}" aria-describedby="h-tit e-tit" placeholder="Ej.: Bache profundo junto al paso de peatones">
+          <span class="hint" id="h-tit">Una frase que se entienda sin ver la foto.</span><p class="error" id="e-tit" hidden></p></div>
+        <fieldset class="field" style="border:0;padding:0;margin:0" aria-describedby="e-urg">
+          <legend class="label" style="margin-bottom:10px">Gravedad</legend>
+          <div class="seg">${Object.entries(GRAVEDAD).map(([v, l]) => `<label><input type="radio" name="urg" value="${v}"${d.urgencia === v ? ' checked' : ''}>${l}</label>`).join('')}</div>
+          <span class="hint">Alta: hay riesgo para personas. Media: molesta o empeora. Baja: mejora deseable.</span>
+          <p class="error" id="e-urg" hidden></p>
+        </fieldset>
+        <div class="field"><span class="label">Foto <span class="hint">(opcional)</span></span>
+          <div id="photo-box">${d.foto ? `<div class="photo-preview"><img src="${esc(d.foto)}" alt="Foto seleccionada"><button type="button" class="btn btn-secondary" id="photo-del">Quitar</button></div>`
+            : `<label class="photo-drop" for="f-photo">${icon('camera')}Añadir foto</label>`}</div>
+          <input type="file" id="f-photo" accept="image/*" class="sr-only">
+          <span class="hint">Quitamos la ubicación y otros datos ocultos de la foto antes de guardarla. Evita que se vean caras o matrículas.</span></div>
+        <div class="field"><label class="label" for="f-desc">Descripción <span class="hint">(opcional)</span></label>
+          <textarea class="input" id="f-desc" maxlength="600" placeholder="Desde cuándo pasa, a quién afecta…">${esc(d.desc || '')}</textarea></div>
+        <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit">Continuar</button></div>
+      </form></div>`,
+      mount() {
+        const save = () => Object.assign(d, {
+          cat: (document.querySelector('input[name=cat]:checked') || {}).value || d.cat,
+          urgencia: (document.querySelector('input[name=urg]:checked') || {}).value || d.urgencia,
+          titulo: document.getElementById('f-tit').value.trim(), desc: document.getElementById('f-desc').value.trim()
+        });
+        document.getElementById('f-photo').onchange = async e => {
+          const file = e.target.files && e.target.files[0];
+          if (!file) return;
+          try { save(); d.foto = await App.cleanPhoto(file); App.render(); }
+          catch (_) { App.toast('No hemos podido leer esa imagen. Prueba con otra.', 'alert'); }
+        };
+        const del = document.getElementById('photo-del'); if (del) del.onclick = () => { save(); d.foto = null; App.render(); };
+        document.getElementById('btn-back').onclick = () => { save(); d.step = 1; App.render(); };
+        document.getElementById('flow').onsubmit = e => {
+          e.preventDefault(); save();
+          const errs = [];
+          const setErr = (id, msg, field) => { const el = document.getElementById(id); el.textContent = msg || ''; el.hidden = !msg; if (field) field.setAttribute('aria-invalid', msg ? 'true' : 'false'); if (msg) errs.push(field || el); };
+          setErr('e-cat', d.cat ? '' : 'Elige una categoría.', document.querySelector('input[name=cat]'));
+          setErr('e-tit', d.titulo.length >= 8 ? '' : 'Escribe un título de al menos 8 caracteres.', document.getElementById('f-tit'));
+          setErr('e-urg', d.urgencia ? '' : 'Indica la gravedad.', document.querySelector('input[name=urg]'));
+          if (errs.length) { errs[0].focus(); return; }
+          d.step = 3; App.render();
+        };
+      }
+    };
+  }
+
+  // Paso 3
+  const u = App.user, cat = getCat(d.cat), ch = GEO.chainOf(d.munId);
+  return {
+    title: 'Denunciar · publicar · DenunciaTuCalle',
+    html: `<div class="wrap"><form class="flow" id="flow">${head}
+      <fieldset class="field" style="border:0;padding:0;margin:0">
+        <legend class="label" style="margin-bottom:10px">¿Cómo quieres aparecer?</legend>
+        <div class="stack" style="gap:8px">
+          <label class="choice"><input type="radio" name="anon" value="0"${!d.anon ? ' checked' : ''}>${icon('user')}<span>Con mi nombre<span class="choice-sub">Se verá «${esc(u.name.replace(/^(\S+)\s+(\S).*$/, '$1 $2.'))}»</span></span></label>
+          <label class="choice"><input type="radio" name="anon" value="1"${d.anon ? ' checked' : ''}>${icon('help')}<span>De forma anónima<span class="choice-sub">Se verá «Vecino anónimo». El equipo de moderación sí sabe quién la envía.</span></span></label>
+        </div>
+      </fieldset>
+      <dl class="review">
+        <dt>Dónde</dt><dd>${esc([d.dir, d.localidad, d.municipio].filter(Boolean).join(' · '))}${ch ? `<br><span class="muted" style="font-weight:500">${esc(ch.prov.name)} · ${esc(ch.ccaa.name)}</span>` : ''}</dd>
+        <dt>Qué</dt><dd>${esc(d.titulo)}</dd>
+        <dt>Categoría</dt><dd>${esc(cat.label)}</dd>
+        <dt>Gravedad</dt><dd>${esc(GRAVEDAD[d.urgencia])}</dd>
+        <dt>Foto</dt><dd>${d.foto ? 'Sí' : 'No'}</dd>
+      </dl>
+      <div class="notice">${icon('info')}<span>Antes de publicarla, el equipo revisa que no haya datos personales ni contenido falso u ofensivo. Una denuncia aquí no sustituye a una denuncia formal ante el ayuntamiento o la policía.</span></div>
+      <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit">Enviar denuncia</button></div>
+    </form></div>`,
+    mount() {
+      const save = () => { d.anon = (document.querySelector('input[name=anon]:checked') || {}).value === '1'; };
+      document.getElementById('btn-back').onclick = () => { save(); d.step = 2; App.render(); };
+      document.getElementById('flow').onsubmit = e => { e.preventDefault(); save(); App.submitReport(); };
+    }
+  };
+};
+
+/* ── Entrar ── */
+Views.entrar = (params, query) => {
+  if (App.user) { App.go(query.next || '#/mi-cuenta'); return null; }
+  const next = query.next || '#/';
+  const users = getAllUsers();
+  return {
+    title: 'Entrar · DenunciaTuCalle',
+    html: `<div class="wrap"><div class="auth">
+      <header class="stack" style="gap:8px"><h1 style="font-size:34px">Entrar</h1>
+        <p class="muted">Necesitas una cuenta para denunciar, apoyar y comentar.</p></header>
+      <div class="notice">${icon('info')}<span>Versión de prueba: todavía no hay contraseñas. Elige un perfil de ejemplo o crea uno; se guarda solo en este navegador.</span></div>
+      ${users.length ? `<div class="profile-list" role="list">${users.map(x => `<button type="button" class="profile-btn" role="listitem" data-uid="${esc(x.id)}">${UI.avatar(x)}<span><strong>${esc(x.name)}</strong><br><span class="muted" style="font-size:14px">${esc(x.municipio || '')}</span></span></button>`).join('')}</div>
+      <div class="divider">o crea una cuenta</div>` : ''}
+      <form class="stack" id="reg" novalidate>
+        <div class="field"><label class="label" for="r-name">Nombre</label>
+          <input class="input" id="r-name" maxlength="40" autocomplete="name" placeholder="Ej.: Lucía Fernández" aria-describedby="r-name-e"><p class="error" id="r-name-e" hidden></p></div>
+        <div class="field"><span class="label" id="r-geo-l">Tu municipio <span class="hint">(para mostrarte lo que pasa cerca)</span></span><div class="geo-picker" id="r-geo" role="group" aria-labelledby="r-geo-l"></div></div>
+        <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label" style="margin-bottom:8px">Color de tu avatar</legend>
+          <div class="swatches">${AVATAR_PALETTES.map((p, i) => `<label class="swatch" style="background:${p.bg};color:${p.fg}"><input type="radio" name="pal" value="${i}"${i === 0 ? ' checked' : ''}><span class="sr-only">Color ${i + 1}</span>Aa</label>`).join('')}</div>
+        </fieldset>
+        <button class="btn btn-primary btn-lg" type="submit">Crear cuenta y entrar</button>
+      </form>
+    </div></div>`,
+    mount() {
+      GeoPicker.mount('r-geo', 'r', { withLocalidad: false });
+      document.querySelectorAll('[data-uid]').forEach(b => b.onclick = () => App.login(b.dataset.uid, next));
+      if (query.crear) setTimeout(() => document.getElementById('r-name').focus(), 50);
+      document.getElementById('reg').onsubmit = e => {
+        e.preventDefault();
+        const name = document.getElementById('r-name').value.trim();
+        const err = document.getElementById('r-name-e');
+        if (name.length < 2) { err.textContent = 'Escribe tu nombre (al menos 2 letras).'; err.hidden = false; document.getElementById('r-name').setAttribute('aria-invalid', 'true'); document.getElementById('r-name').focus(); return; }
+        const g = GeoPicker.get('r') || {};
+        const u = registerUser({ name, municipio: g.municipio, munId: g.munId, paletteIdx: +(document.querySelector('input[name=pal]:checked') || {}).value || 0 });
+        App.login(u.id, next, `Bienvenida, ${u.name.split(' ')[0]}.`);
+      };
+    }
+  };
+};
+
+/* ── Mi cuenta ── */
+Views.cuenta = ([tab = 'denuncias']) => {
+  const u = App.user;
+  if (!u) { App.go('#/entrar?next=' + encodeURIComponent('#/mi-cuenta/' + tab)); return null; }
+  const mine = _reports.filter(r => r.uid === u.id).sort((a, b) => b.createdAt - a.createdAt);
+  const supported = getPublicReports().filter(r => hasUserSupported(r, u.id));
+  const saved = getPublicReports().filter(r => isBookmarked(u.id, r.id));
+  const notifs = App.notifications();
+  const tabs = [['denuncias', 'Mis denuncias', mine.length], ['apoyadas', 'Apoyadas', supported.length], ['guardadas', 'Guardadas', saved.length], ['avisos', 'Avisos', notifs.length], ['perfil', 'Perfil', null]];
+  let body = '';
+  if (tab === 'denuncias') body = mine.length ? `<div class="stack" style="gap:12px">${mine.map(r => UI.rowCard(r, ` · ${esc(relativeTime(r.createdAt))}`)).join('')}</div>`
+    : UI.empty('Aún no has denunciado nada', 'Cuando envíes una denuncia, aquí verás su estado.', '<a class="btn btn-primary" href="#/denunciar">Denunciar</a>');
+  if (tab === 'apoyadas') body = supported.length ? `<div class="cards">${supported.map(UI.card).join('')}</div>` : UI.empty('No apoyas ninguna causa todavía', 'Pulsa «Apoyo esta causa» en una incidencia para seguirla.', '<a class="btn btn-secondary" href="#/incidencias">Ver incidencias</a>');
+  if (tab === 'guardadas') body = saved.length ? `<div class="cards">${saved.map(UI.card).join('')}</div>` : UI.empty('No tienes incidencias guardadas', 'Usa «Guardar» para tenerlas a mano.');
+  if (tab === 'avisos') body = notifs.length ? `<div>${notifs.map(n => `<a class="notif" href="#/incidencia/${esc(n.id)}"><span class="ico">${icon(n.icon)}</span><span><strong>${esc(n.text)}</strong><br><span class="muted" style="font-size:14px">${esc(n.title)} · ${esc(relativeTime(n.at))}</span></span></a>`).join('')}</div>`
+    : UI.empty('No tienes avisos', 'Te avisaremos cuando tus denuncias cambien de estado o reciban comentarios.');
+  if (tab === 'perfil') body = `<form class="stack" id="prof" style="max-width:520px">
+      <div class="field"><label class="label" for="p-name">Nombre</label><input class="input" id="p-name" maxlength="40" value="${esc(u.name)}" autocomplete="name"></div>
+      <div class="field"><span class="label" id="p-geo-l">Tu municipio</span><div class="geo-picker" id="p-geo" role="group" aria-labelledby="p-geo-l"></div></div>
+      <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label" style="margin-bottom:8px">Tema</legend>
+        <div class="seg">${[['', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}"${(App.theme() || '') === v ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+      <div class="row"><button class="btn btn-primary" type="submit">Guardar cambios</button><button class="btn btn-ghost" type="button" id="btn-logout">${icon('logout')}Cerrar sesión</button></div>
+    </form>`;
+  return {
+    title: 'Mi cuenta · DenunciaTuCalle',
+    html: `<div class="wrap page">
+      <header class="account-head">${UI.avatar(u, 'lg')}<div><h1>${esc(u.name)}</h1><p class="muted">${esc(u.municipio || 'Sin municipio')}</p></div>
+        <a class="btn btn-primary only-desktop" style="margin-left:auto" href="#/denunciar">${icon('plus')}Denunciar</a></header>
+      <nav class="tabs" aria-label="Secciones de tu cuenta">${tabs.map(([id, l, n]) => `<a href="#/mi-cuenta/${id}"${id === tab ? ' aria-current="page"' : ''}>${l}${n !== null ? `<span class="count">${n}</span>` : ''}</a>`).join('')}</nav>
+      <div style="padding-top:24px">${body}</div>
+    </div>`,
+    mount() {
+      if (tab === 'avisos') App.markNotificationsSeen();
+      if (tab !== 'perfil') return;
+      GeoPicker.mount('p-geo', 'p', { withLocalidad: false, value: u.munId });
+      document.querySelectorAll('input[name=theme]').forEach(r => r.onchange = () => App.setTheme(r.value));
+      document.getElementById('btn-logout').onclick = App.logout;
+      document.getElementById('prof').onsubmit = e => {
+        e.preventDefault();
+        const g = GeoPicker.get('p');
+        App.user = updateUserProfile(u.id, { name: document.getElementById('p-name').value.trim() || u.name, ...(g ? { munId: g.munId, municipio: g.municipio } : {}) });
+        App.toast('Cambios guardados.'); App.render();
+      };
+    }
+  };
+};
+
+/* ── Estadísticas ── */
+Views.estadisticas = () => {
+  const all = getPublicReports();
+  const by = (key, vals) => vals.map(v => [v, all.filter(r => r[key] === v.id || r[key] === v).length]);
+  const max = arr => Math.max(1, ...arr.map(x => x[1]));
+  const st = ['abierta', 'proceso', 'resuelta'].map(s => [ESTADOS[s].plural, all.filter(r => r.status === s).length]);
+  const cats = CATEGORIAS.map(c => [c.label, all.filter(r => r.cat === c.id).length]).sort((a, b) => b[1] - a[1]);
+  const munMap = {}; all.forEach(r => { const k = GEO.labelOf(r); munMap[k] = (munMap[k] || 0) + 1; });
+  const muns = Object.entries(munMap).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const resolved = all.filter(r => r.status === 'resuelta').length;
+  const bars = rows => `<div class="bars">${rows.map(([l, n]) => `<div class="bar-row"><span>${esc(l)}</span><div class="bar" aria-hidden="true"><div style="width:${(n / max(rows)) * 100}%"></div></div><span class="v">${n}</span></div>`).join('')}</div>`;
+  return {
+    title: 'Estadísticas · DenunciaTuCalle',
+    desc: 'Cifras de las incidencias urbanas denunciadas en DenunciaTuCalle: estado, categorías y municipios.',
+    html: `<div class="wrap page">
+      <header class="page-head"><h1>Estadísticas</h1><p>Cifras de las incidencias publicadas en toda España. No incluyen las denuncias en revisión.</p></header>
+      ${all.length ? `<div class="kpis">
+        <div class="kpi"><div class="n">${all.length}</div><div class="l">incidencias publicadas</div></div>
+        <div class="kpi"><div class="n">${all.reduce((s, r) => s + (r.apoyos || 0), 0)}</div><div class="l">apoyos de vecinos</div></div>
+        <div class="kpi"><div class="n">${Math.round((resolved / all.length) * 100)} %</div><div class="l">resueltas</div></div>
+        <div class="kpi"><div class="n">${Object.keys(munMap).length}</div><div class="l">municipios con actividad</div></div>
+      </div>
+      <div class="two-col" style="margin-top:24px">
+        <section class="side-card"><h2>Por estado</h2>${bars(st)}</section>
+        <section class="side-card"><h2>Por categoría</h2>${bars(cats)}</section>
+        <section class="side-card"><h2>Municipios con más incidencias</h2>${bars(muns)}</section>
+      </div>` : UI.empty('Todavía no hay datos', 'Las cifras aparecerán cuando se publiquen las primeras incidencias.')}
+    </div>`
+  };
+};
+
+/* ── Páginas de texto ── */
+Views.comoFunciona = () => ({
+  title: 'Cómo funciona · DenunciaTuCalle',
+  desc: 'Cómo denunciar un problema en tu calle, cómo se modera y qué significa cada estado.',
+  html: `<div class="wrap page">
+    <header class="page-head"><h1>Cómo funciona</h1><p>De ver un problema en tu calle a que quede resuelto, en cuatro pasos.</p></header>
+    <ol class="steps" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+      <li><span class="step-n">1</span><div class="stack" style="gap:8px"><h3>Crea tu cuenta</h3><p>Es gratis. La usamos para que puedas seguir tus denuncias y para evitar abusos.</p></div></li>
+      <li><span class="step-n">2</span><div class="stack" style="gap:8px"><h3>Denuncia con ubicación exacta</h3><p>Coloca el pin en el mapa, elige la categoría y la gravedad, y añade una foto si puedes. Puedes publicar con tu nombre o de forma anónima.</p></div></li>
+      <li><span class="step-n">3</span><div class="stack" style="gap:8px"><h3>Moderación</h3><p>Revisamos cada denuncia antes de publicarla: que sea un problema real del espacio público, sin datos personales, insultos ni contenido falso.</p></div></li>
+      <li><span class="step-n">4</span><div class="stack" style="gap:8px"><h3>Apoyos y seguimiento</h3><p>Los vecinos apoyan la causa para darle visibilidad. Te avisamos cada vez que cambia de estado.</p></div></li>
+    </ol>
+    <section class="section prose" style="padding-top:48px">
+      <h2>Qué significa cada estado</h2>
+      <ul class="state-list">
+        <li>${UI.badge('revision')}<span>La has enviado y la estamos revisando. Solo la ves tú.</span></li>
+        <li>${UI.badge('abierta')}<span>Publicada. El problema sigue sin solucionar.</span></li>
+        <li>${UI.badge('proceso')}<span>Hay constancia de que se está trabajando en ello.</span></li>
+        <li>${UI.badge('resuelta')}<span>El problema ya está solucionado.</span></li>
+        <li>${UI.badge('rechazada')}<span>No cumple las normas de publicación. Te explicamos el motivo.</span></li>
+      </ul>
+      <h2>Gravedad</h2>
+      <ul><li><strong>Alta:</strong> hay riesgo para la seguridad de las personas.</li><li><strong>Media:</strong> causa molestias o puede empeorar.</li><li><strong>Baja:</strong> es una mejora deseable.</li></ul>
+      <h2>Qué no publicamos</h2>
+      <ul><li>Caras, matrículas o datos que identifiquen a alguien.</li><li>Conflictos entre particulares o dentro de una vivienda.</li><li>Insultos, acusaciones o contenido falso.</li><li>Emergencias: si hay peligro inmediato, llama al 112.</li></ul>
+      <p><a class="btn btn-primary btn-lg" href="#/denunciar">${icon('plus')}Denunciar un problema</a></p>
+    </section>
+  </div>`
+});
+
+Views.sobre = () => ({
+  title: 'Sobre nosotros · DenunciaTuCalle',
+  desc: 'DenunciaTuCalle es un proyecto ciudadano sin ánimo de lucro para dar visibilidad a los problemas del espacio público.',
+  html: `<div class="wrap page">
+    <header class="page-head"><h1>Sobre nosotros</h1><p>Un proyecto ciudadano, independiente y sin ánimo de lucro.</p></header>
+    <div class="prose">
+      <p>DenunciaTuCalle nace de una idea sencilla: los problemas de la calle se resuelven antes cuando están a la vista de todos. Un bache, una farola apagada o un vertido dejan de ser una queja aislada cuando los vecinos pueden verlos en un mapa, apoyarlos y seguir su estado.</p>
+      <h2>Qué queremos</h2>
+      <ul><li>Que cualquier persona pueda denunciar un problema del espacio público en un minuto.</li><li>Que los ayuntamientos tengan una foto clara de lo que preocupa a sus vecinos.</li><li>Que el seguimiento sea público y transparente.</li></ul>
+      <h2>Cómo nos financiamos</h2>
+      <p>No vendemos datos ni ponemos muros de pago. [Pendiente: explicar las fuentes de financiación cuando estén definidas.]</p>
+      <h2>Contacto</h2>
+      <p>No tenemos formulario de contacto: escríbenos a través de nuestras redes sociales, enlazadas en el pie de la página.</p>
+    </div>
+  </div>`
+});
+
+Views.faq = () => {
+  const qa = [
+    ['¿Necesito una cuenta para denunciar?', 'Sí. La cuenta es gratis y nos permite avisarte de los cambios y evitar abusos. Para ver el mapa y las incidencias no hace falta.'],
+    ['¿Puedo denunciar de forma anónima?', 'Sí. Al publicar eliges si aparece tu nombre o «Vecino anónimo». El equipo de moderación sí sabe quién la envía.'],
+    ['¿Por qué mi denuncia no aparece todavía?', 'Todas las denuncias pasan por moderación antes de publicarse. Mientras tanto la ves en «Mis denuncias» con el estado «En revisión».'],
+    ['¿Esto sustituye a avisar al ayuntamiento?', 'No. Una denuncia aquí no es una denuncia formal ante el ayuntamiento ni la policía. Sirve para dar visibilidad y sumar apoyos.'],
+    ['¿Qué significa «Apoyo esta causa»?', 'Que también te afecta o te parece importante. Cuantos más apoyos, más visible es la incidencia.'],
+    ['¿En qué zonas funciona?', 'En toda España: cualquier comunidad, provincia y municipio, y también barrios, pedanías y aldeas.'],
+    ['¿Qué hacéis con mis fotos?', 'Quitamos la ubicación y los datos ocultos del archivo antes de guardarlo. Te pedimos que no se vean caras ni matrículas.'],
+    ['¿Es una emergencia?', 'Si hay peligro inmediato para alguien, llama al 112.']
+  ];
+  return {
+    title: 'Preguntas frecuentes · DenunciaTuCalle',
+    desc: 'Respuestas sobre cuentas, anonimato, moderación y cómo funciona DenunciaTuCalle.',
+    html: `<div class="wrap page"><header class="page-head"><h1>Preguntas frecuentes</h1></header>
+      <div class="faq">${qa.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
+      <p style="margin-top:28px" class="muted">¿No encuentras tu respuesta? <a href="#/como-funciona">Lee cómo funciona</a>.</p></div>`
+  };
+};
+
+Views.legal = ([kind]) => {
+  const titles = { privacidad: 'Política de privacidad', 'aviso-legal': 'Aviso legal', cookies: 'Política de cookies' };
+  const body = {
+    privacidad: `<h2>Responsable</h2><p>[NOMBRE O ENTIDAD RESPONSABLE] · [NIF] · [DIRECCIÓN] · [CORREO DE CONTACTO]</p>
+      <h2>Qué datos tratamos y para qué</h2><ul><li>Datos de la cuenta (nombre y municipio) para gestionar tu participación.</li><li>Contenido de las denuncias (ubicación, texto y fotos) para publicarlas tras moderación.</li></ul>
+      <h2>Base legal</h2><p>[PENDIENTE DE REVISIÓN PROFESIONAL]</p>
+      <h2>Conservación</h2><p>[PENDIENTE]</p>
+      <h2>Tus derechos</h2><p>Acceso, rectificación, supresión, oposición, limitación y portabilidad. [CÓMO EJERCERLOS]</p>`,
+    'aviso-legal': `<h2>Titular</h2><p>[NOMBRE O ENTIDAD] · [NIF] · [DIRECCIÓN] · [CORREO]</p><h2>Condiciones de uso</h2><p>[PENDIENTE DE REVISIÓN PROFESIONAL]</p>`,
+    cookies: `<h2>Qué guardamos</h2><p>En esta versión de prueba solo se usa el almacenamiento del navegador para tu sesión, tus preferencias (como el tema) y los datos de ejemplo. No hay cookies de publicidad ni de analítica.</p><h2>Servicios de terceros</h2><p>Los mapas se cargan desde OpenStreetMap y las tipografías desde Google Fonts. [PENDIENTE DE REVISIÓN PROFESIONAL]</p>`
+  }[kind];
+  if (!body) return Views.notFound();
+  return {
+    title: `${titles[kind]} · DenunciaTuCalle`,
+    html: `<div class="wrap page"><header class="page-head"><h1>${titles[kind]}</h1></header>
+      <div class="notice" style="max-width:760px;margin-bottom:24px">${icon('info')}<span>Borrador pendiente de revisión legal. Los campos entre corchetes se completarán antes del lanzamiento.</span></div>
+      <div class="prose">${body}</div></div>`
+  };
+};
+
+Views.notFound = () => ({
+  title: 'Página no encontrada · DenunciaTuCalle',
+  html: `<div class="wrap page"><div class="auth" style="text-align:center;align-items:center">
+    <h1 style="font-size:34px">No encontramos esta página</h1>
+    <p class="muted">Puede que la incidencia se haya retirado o que el enlace no sea correcto.</p>
+    <div class="row" style="justify-content:center"><a class="btn btn-primary" href="#/">Ir al inicio</a><a class="btn btn-secondary" href="#/mapa">Ver el mapa</a></div>
+  </div></div>`
+});

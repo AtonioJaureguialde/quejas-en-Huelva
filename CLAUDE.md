@@ -2,11 +2,20 @@
 
 Plataforma ciudadana sin ánimo de lucro para denunciar problemas urbanos en toda España, con mapa.
 
-**Estado: BORRADOR en desarrollo.** HTML/CSS/JS con datos locales (localStorage). No hay backend: los datos viven en localStorage (claves `dtc2_*`). El objetivo de esta fase es pulir diseño, UX, accesibilidad, textos y modelo de datos antes de migrar.
+**Estado: BORRADOR en desarrollo.** HTML/CSS/JS con datos locales (localStorage). No hay backend: los datos viven en localStorage (claves `dtc3_*`; subir el número descarta datos de ejemplo antiguos). El objetivo de esta fase es pulir diseño, UX, accesibilidad, textos y modelo de datos antes de migrar.
 
 ## Stack actual
 HTML/CSS/JS vanilla (sin build), PWA (`sw.js`, `manifest.json`), Leaflet + OpenStreetMap, TopoJSON (`municipalities.json`, ids INE), datos en localStorage. Despliegue: Netlify (rama de producción = `main`).
 Destino previsto: Astro (front) + backend por decidir; recomendación actual Supabase (Postgres + PostGIS, Auth, Storage, RLS, región UE). WordPress, si se usa, solo para blog/páginas. Banahosting solo sirve para Astro estático.
+
+## Estructura del código
+- `index.html`: solo el armazón (cabecera, menú, `<main>`, pie, barra inferior). Todo lo demás se pinta por JS.
+- `js/app.js`: enrutador por hash (`#/mapa/andalucia/huelva`, `#/incidencia/s1`…), sesión, cabecera/menú/pie y acciones.
+- `js/views.js`: una función por pantalla que devuelve `{ title, desc, html, mount }`.
+- `js/map.js`: `MapView.explore / mini / picker / single` (Leaflet).
+- `js/data.js`: datos, estados (`ESTADOS`), categorías y persistencia. `js/geo.js`: territorio (INE). `js/icons.js`: iconos SVG.
+- `css/app.css`: tokens (claro/oscuro) → componentes → páginas. Naranja de texto y botones `#c2410c`; `#f4650c` solo decorativo.
+- Diseño de referencia: lienzo "DenunciaTuCalle · Rediseño" en Claude.
 
 ## Decisiones de producto
 - Cuenta obligatoria para denunciar; público o anónimo a elección; moderación previa de todo.
