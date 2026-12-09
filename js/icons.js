@@ -53,13 +53,5 @@ function icon(name, extra = '') {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"${extra}>${p}</svg>`;
 }
 
-/* Icono de leyenda (círculo relleno con símbolo blanco), igual que en el mapa. */
-function legendDot(status) {
-  const col = { abierta: 'var(--accent)', proceso: 'var(--blue)', resuelta: 'var(--green)' }[status] || 'var(--subtle)';
-  const inner = {
-    abierta: '<circle cx="8" cy="8" r="2.5" fill="#fff"/>',
-    proceso: '<path d="M8 4v4l2.5 1.5" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
-    resuelta: '<path d="m5 8.2 2 2 4-4.2" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/>'
-  }[status] || '';
-  return `<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" style="fill:${col}"/>${inner}</svg>`;
-}
+/* Punto de leyenda: círculo liso del color del estado, igual que en el mapa. */
+function legendDot(status) { return `<span class="dot ${status}" aria-hidden="true"></span>`; }

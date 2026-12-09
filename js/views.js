@@ -100,6 +100,28 @@ function zoneSlugPath(type, id) {
   return GEO.ccaaById(p.ccaa).slug + '/' + p.slug + '/' + GEO.slug(m.name);
 }
 
+/* Ranking de municipios: % de incidencias atendidas (en proceso o resueltas). */
+function rankMunicipios(list) {
+  const m = {};
+  list.forEach(r => {
+    if (!r.munId) return;
+    const x = m[r.munId] = m[r.munId] || { munId: r.munId, name: r.municipio, total: 0, proceso: 0, resuelta: 0 };
+    x.total++; if (r.status === 'proceso') x.proceso++; if (r.status === 'resuelta') x.resuelta++;
+  });
+  return Object.values(m).map(x => ({ ...x, pct: Math.round(((x.proceso + x.resuelta) / x.total) * 100), prov: GEO.provById(x.munId.slice(0, 2))?.name || '' }))
+    .sort((a, b) => b.pct - a.pct || b.resuelta - a.resuelta || b.total - a.total || a.name.localeCompare(b.name, 'es'));
+}
+function rankTable(rows, start = 1) {
+  return `<div class="table-wrap"><table class="rank">
+    <caption class="sr-only">Municipios ordenados por porcentaje de incidencias atendidas</caption>
+    <thead><tr><th scope="col">#</th><th scope="col">Municipio</th><th scope="col">Atendidas</th><th scope="col" class="num">Incidencias</th><th scope="col" class="num hide-sm">Resueltas</th></tr></thead>
+    <tbody>${rows.map((x, i) => `<tr><td class="pos">${start + i}</td>
+      <td><a href="#/mapa/${zoneSlugPath('mun', x.munId)}" style="font-weight:700">${esc(x.name)}</a><br><span class="muted" style="font-size:13px">${esc(x.prov)}</span></td>
+      <td><div class="row" style="gap:10px;flex-wrap:nowrap"><div class="mini-bar" style="flex:1" aria-hidden="true"><div style="width:${x.pct}%"></div></div><strong class="num">${x.pct} %</strong></div></td>
+      <td class="num">${x.total}</td><td class="num hide-sm">${x.resuelta}</td></tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
 /* Buscador de lugares con sugerencias (teclado: ↑ ↓ Enter Esc). */
 function bindPlaceSearch(id, onPick) {
   const input = document.getElementById(id), list = document.getElementById(id + '-list');
@@ -156,6 +178,8 @@ Views.home = () => {
   if (!near.length) near = all;
   near = near.slice(0, 3);
   const solved = all.filter(r => r.status === 'resuelta').slice(0, 3);
+  const top = [...all].sort((a, b) => (b.apoyos || 0) - (a.apoyos || 0)).slice(0, 3);
+  const rank = rankMunicipios(all).slice(0, 5);
 
   return {
     title: 'DenunciaTuCalle · Denuncias ciudadanas en toda España',
@@ -179,7 +203,7 @@ Views.home = () => {
           </div>
         </div>
         <div class="hero-map">
-          <div class="mini-map" id="home-map" role="img" aria-label="Mapa de España con las incidencias publicadas. Pulsa una comunidad para verla."></div>
+          <div class="mini-map" id="home-map" role="img" aria-label="Mapa de España con el número de incidencias por comunidad. Pulsa una comunidad para abrir su mapa."></div>
           <div class="legend">${UI.legend()}<a class="link-strong" href="#/mapa" style="margin-left:auto">Abrir el mapa →</a></div>
         </div>
       </section>
@@ -205,6 +229,16 @@ Views.home = () => {
         ${near.length ? `<div class="cards">${near.map(UI.card).join('')}</div>` : UI.empty('Aún no hay incidencias', 'Sé la primera persona en denunciar un problema.', '<a class="btn btn-primary" href="#/denunciar">Denunciar</a>')}
       </section>
 
+      ${top.length ? `<section class="section" aria-labelledby="top-title">
+        <div class="section-head"><h2 id="top-title">Las más apoyadas</h2><a class="link-strong" href="#/incidencias?orden=apoyos">Ver ranking completo →</a></div>
+        <div class="cards">${top.map(UI.card).join('')}</div>
+      </section>` : ''}
+
+      ${rank.length ? `<section class="section" aria-labelledby="rank-title">
+        <div class="section-head"><div><h2 id="rank-title">Municipios que más atienden</h2><p>Porcentaje de incidencias en proceso o resueltas.</p></div><a class="link-strong" href="#/estadisticas">Ver ranking completo →</a></div>
+        ${rankTable(rank)}
+      </section>` : ''}
+
       ${solved.length ? `<section class="section" aria-labelledby="solved-title">
         <div class="section-head"><h2 id="solved-title">Resueltas gracias a los vecinos</h2><a class="link-strong" href="#/incidencias?estado=resuelta">Ver resueltas →</a></div>
         <div class="cards">${solved.map(UI.card).join('')}</div>
@@ -226,6 +260,13 @@ Views.home = () => {
         onZone: (t, id) => App.go('#/mapa/' + zoneSlugPath(t, id))
       });
       App.track(m);
+      const can = GEO.ccaa.find(c => /canarias/i.test(c.name));
+      if (can && m.groups[can.id]) {
+        const a = document.createElement('a');
+        a.className = 'link-strong'; a.href = '#/mapa/' + can.slug;
+        a.textContent = `Canarias · ${m.groups[can.id].length}`;
+        document.querySelector('.hero-map .legend').insertBefore(a, document.querySelector('.hero-map .legend a'));
+      }
       bindPlaceSearch('home-q', r => App.go('#/mapa/' + zoneSlugPath(r.type, r.id)));
       document.getElementById('home-locate').onclick = () => App.locateAndGo();
     }
@@ -239,20 +280,24 @@ Views.mapa = (params) => {
   const reports = () => getAll(App.user?.id).filter(r => isPublic(r) || r.uid === App.user?.id)
     .filter(r => (f.estado === 'todas' || r.status === f.estado) && (!f.cat || r.cat === f.cat));
 
+  let cur = {};
   function sync(s) {
+    cur = s;
     const crumbs = [{ label: 'España', up: 'es' }];
-    let place = 'España', path = [];
+    let place = 'España';
+    const path = [];
     if (s.ccaa) { crumbs.push({ label: s.ccaa.name, up: 'ccaa' }); place = s.ccaa.name; path.push(s.ccaa.slug); }
     if (s.prov) {
       if (GEO.provsOfCcaa(s.ccaa.id).length > 1) crumbs.push({ label: s.prov.name, up: 'prov' });
       place = s.prov.name; path.push(s.prov.slug);
     }
-    if (s.munObj) { crumbs.push({ label: s.munObj.name }); place = s.munObj.name; path.push(GEO.slug(s.munObj.name)); }
+    if (s.mun) { crumbs.push({ label: s.mun.name, up: 'mun' }); place = s.mun.name; path.push(GEO.slug(s.mun.name)); }
+    crumbs[crumbs.length - 1].up = null;
     document.getElementById('map-crumbs').innerHTML = UI.crumbsHTML(crumbs);
-    document.getElementById('map-title').textContent = `Incidencias en ${place}`;
-    const list = sortReports(mv ? mv.scopeList() : [], f.orden);
-    document.getElementById('map-list').innerHTML = `<li class="count" aria-live="polite">${list.length} incidencia${list.length !== 1 ? 's' : ''}</li>`
-      + (list.length ? list.map(UI.listItem).join('') : `<li class="count">No hay incidencias con estos filtros. Mantén pulsado en el mapa, acercándote a la calle, para denunciar.</li>`);
+    document.getElementById('map-title').textContent = place === 'España' ? 'Incidencias en España' : `Incidencias en ${place}`;
+    const list = sortReports(mv ? mv.visibleList() : [], f.orden);
+    document.getElementById('map-list').innerHTML = `<li class="count" aria-live="polite">${list.length} incidencia${list.length !== 1 ? 's' : ''} en esta zona del mapa</li>`
+      + (list.length ? list.map(UI.listItem).join('') : `<li class="count">No hay incidencias aquí con estos filtros. Acércate a la calle y mantén pulsado en el mapa para denunciar.</li>`);
     App.setMeta(place === 'España' ? 'Mapa de incidencias · DenunciaTuCalle' : `Incidencias en ${place} · DenunciaTuCalle`,
       `Incidencias urbanas denunciadas por vecinos en ${place}: baches, alumbrado, limpieza y más.`);
     App.replaceHash('#/mapa' + (path.length ? '/' + path.join('/') : ''));
@@ -297,7 +342,11 @@ Views.mapa = (params) => {
         const m = p && ms && GEO.munsOfProv(p.id).find(x => GEO.slug(x.name) === ms);
         m ? mv.goTo('mun', m.id) : p ? mv.goTo('prov', p.id) : mv.goTo('ccaa', c.id);
       } else sync(mv.state());
-      document.getElementById('map-crumbs').addEventListener('click', e => { const b = e.target.closest('[data-up]'); if (b) mv.up(b.dataset.up); });
+      document.getElementById('map-crumbs').addEventListener('click', e => {
+        const b = e.target.closest('[data-up]'); if (!b) return;
+        const t = b.dataset.up;
+        t === 'es' ? mv.goTo('es') : mv.goTo(t, cur[t].id);
+      });
       bindPlaceSearch('map-q', r => mv.goTo(r.type, r.id));
       document.querySelectorAll('[data-estado]').forEach(b => b.onclick = () => {
         f.estado = b.dataset.estado;
@@ -661,7 +710,7 @@ Views.cuenta = ([tab = 'denuncias']) => {
       <div class="field"><label class="label" for="p-name">Nombre</label><input class="input" id="p-name" maxlength="40" value="${esc(u.name)}" autocomplete="name"></div>
       <div class="field"><span class="label" id="p-geo-l">Tu municipio</span><div class="geo-picker" id="p-geo" role="group" aria-labelledby="p-geo-l"></div></div>
       <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label" style="margin-bottom:8px">Tema</legend>
-        <div class="seg">${[['', 'Automático'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}"${(App.theme() || '') === v ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+        <div class="seg">${[['', 'Como el móvil'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}"${(App.theme() || '') === v ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
       <div class="row"><button class="btn btn-primary" type="submit">Guardar cambios</button><button class="btn btn-ghost" type="button" id="btn-logout">${icon('logout')}Cerrar sesión</button></div>
     </form>`;
   return {
@@ -714,7 +763,15 @@ Views.estadisticas = () => {
         <section class="side-card"><h2>Por estado</h2>${bars(st)}</section>
         <section class="side-card"><h2>Por categoría</h2>${bars(cats)}</section>
         <section class="side-card"><h2>Municipios con más incidencias</h2>${bars(muns)}</section>
-      </div>` : UI.empty('Todavía no hay datos', 'Las cifras aparecerán cuando se publiquen las primeras incidencias.')}
+      </div>
+      <section class="section" aria-labelledby="st-rank" style="padding-top:48px">
+        <div class="section-head"><div><h2 id="st-rank">Ranking de municipios por atención</h2><p>De más a menos atendidos: porcentaje de sus incidencias que están en proceso o resueltas.</p></div></div>
+        ${rankTable(rankMunicipios(all))}
+      </section>
+      <section class="section" aria-labelledby="st-top">
+        <div class="section-head"><h2 id="st-top">Las más apoyadas</h2><a class="link-strong" href="#/incidencias?orden=apoyos">Ver todas →</a></div>
+        <div class="stack" style="gap:10px">${[...all].sort((a, b) => (b.apoyos || 0) - (a.apoyos || 0)).slice(0, 10).map((r, i) => UI.rowCard(r, '')).join('')}</div>
+      </section>` : UI.empty('Todavía no hay datos', 'Las cifras aparecerán cuando se publiquen las primeras incidencias.')}
     </div>`
   };
 };

@@ -46,18 +46,28 @@ const MapView = (() => {
     return r.munId ? centroid('mun', r.munId) : null;
   }
 
-  function statusPin(status, size = 26) {
-    const sym = { abierta: '<circle cx="12" cy="12" r="4" fill="#fff" stroke="none"/>', proceso: '<path d="M12 7v5l3 2"/>', resuelta: '<path d="m6 12.5 4 4 8-9"/>' }[status] || '<path d="M8 12h8"/>';
-    return L.divIcon({
-      className: '', iconSize: [size, size], iconAnchor: [size / 2, size / 2],
-      html: `<div class="pin ${esc(status)}" style="width:${size}px;height:${size}px"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${sym}</svg></div>`
-    });
+  /* Colores por estado: `pt` para puntos y capas, `strong` para contadores con texto blanco (contraste AA). */
+  const COLORS = {
+    abierta:  { pt: '#ef5350', strong: '#c62828' },
+    proceso:  { pt: '#4aa8ff', strong: '#1769c2' },
+    resuelta: { pt: '#34b36b', strong: '#1d7a46' },
+    revision: { pt: '#8a968f', strong: '#4b5a52' }
+  };
+  /* Estado mayoritario; en empate gana el más urgente (abierta > en proceso > resuelta). */
+  function majority(list) {
+    const c = { abierta: 0, proceso: 0, resuelta: 0 };
+    list.forEach(r => { if (r.status in c) c[r.status]++; });
+    const best = ['abierta', 'proceso', 'resuelta'].reduce((a, b) => (c[b] > c[a] ? b : a), 'abierta');
+    return c[best] ? best : 'revision';
   }
-  function groupPin(n) {
-    const size = Math.min(28 + n * 2, 44);
-    return L.divIcon({ className: '', iconSize: [size, size], iconAnchor: [size / 2, size / 2],
-      html: `<div class="pin group" style="width:${size}px;height:${size}px;font-size:${n > 9 ? 12 : 13}px">${n}</div>` });
+  function pointIcon(status) {
+    return L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: `<div class="pt ${esc(status)}" style="width:16px;height:16px"></div>` });
   }
+  function countIcon(n, status) {
+    const w = n > 99 ? 40 : n > 9 ? 34 : 28;
+    return L.divIcon({ className: '', iconSize: [w, 28], iconAnchor: [w / 2, 14], html: `<div class="count-pin ${esc(status)}" style="width:${w}px;height:28px">${n}</div>` });
+  }
+  const plural = n => `${n} incidencia${n !== 1 ? 's' : ''}`;
 
   function popupHTML(r) {
     const cat = getCat(r.cat);
@@ -68,128 +78,132 @@ const MapView = (() => {
       <a class="btn btn-primary" href="#/incidencia/${esc(r.id)}">Ver incidencia</a>
     </div>`;
   }
+  function popupList(items) {
+    return `<div class="popup"><strong>${plural(items.length)} en este punto</strong>${items.map(r =>
+      `<a href="#/incidencia/${esc(r.id)}" style="display:flex;gap:8px;align-items:center"><span class="dot ${esc(r.status)}"></span>${esc(r.titulo)}</a>`).join('')}</div>`;
+  }
 
   const zoneColor = () => getComputedStyle(document.documentElement).getPropertyValue('--zone').trim() || '#1a3a2a';
   const zoneStyle = has => ({ fillColor: zoneColor(), fillOpacity: has ? 0.16 : 0.05, color: '#ffffff', weight: 1.2, opacity: 1 });
+  const majorityStyle = st => ({ fillColor: COLORS[st].pt, fillOpacity: 0.3, color: COLORS[st].strong, weight: 1.5, opacity: 0.8 });
+
+  /* Nivel de agregación según el zoom, sea cual sea la zona elegida antes. */
+  const levelFor = z => (z < 7 ? 'ccaa' : z < 10 ? 'prov' : z < 12 ? 'mun' : 'points');
+  function zoneOf(r, lvl) {
+    const ch = GEO.chainOf(r.munId);
+    if (!ch) return null;
+    return lvl === 'ccaa' ? ch.ccaa.id : lvl === 'prov' ? ch.prov.id : ch.mun.id;
+  }
+  const boundsCache = {};
+  function boundsOf(lvl, id) {
+    const k = lvl + id;
+    if (!(k in boundsCache)) { const f = GEO.featureOf(lvl, id); boundsCache[k] = f ? L.geoJSON(f).getBounds() : null; }
+    return boundsCache[k];
+  }
 
   /* ════════ Explorar ════════ */
   function explore(el, { reports, onChange, onReportAt }) {
-    const map = L.map(el, { zoomControl: false, minZoom: 4, maxZoom: 19, preferCanvas: true });
+    const map = L.map(el, { zoomControl: false, minZoom: 4, maxZoom: 19 });
     tiles(map);
-    map.fitBounds(SPAIN);
-    const pins = L.layerGroup().addTo(map);
-    let layer = null;
-    const st = { level: 'es', curId: null, mun: null };
+    const zones = L.layerGroup().addTo(map);
+    const marks = L.layerGroup().addTo(map);
+    let last = { level: 'ccaa', ccaa: null, prov: null, mun: null };
+    let focus = null;
     let pressTimer = null, pressStart = null;
 
-    const scopeList = () => reports().filter(r => {
-      const ch = GEO.chainOf(r.munId);
-      if (!ch) return false;
-      if (st.mun) return r.munId === st.mun;
-      if (st.level === 'ccaa') return ch.ccaa.id === st.curId;
-      if (st.level === 'prov') return ch.prov.id === st.curId;
-      return true;
-    });
+    function fit(b, max = 17) { if (b) map.fitBounds(b, { padding: [24, 24], maxZoom: max }); }
 
-    function featLevel() { return st.level === 'es' ? 'ccaa' : st.level === 'ccaa' ? 'prov' : 'mun'; }
-    function features() {
-      if (st.level === 'es') return GEO.ccaaFeatures();
-      if (st.level === 'ccaa') return GEO.provFeatures(st.curId);
-      return GEO.munFeatures(st.curId);
-    }
-    function counts() {
-      const fl = featLevel(), c = {};
-      reports().forEach(r => {
-        const ch = GEO.chainOf(r.munId); if (!ch) return;
-        const id = fl === 'ccaa' ? ch.ccaa.id : fl === 'prov' ? ch.prov.id : ch.mun.id;
-        (c[id] = c[id] || []).push(r);
-      });
-      return c;
-    }
+    function draw() {
+      zones.clearLayers(); marks.clearLayers();
+      const lvl = levelFor(map.getZoom());
+      const zl = lvl === 'points' ? 'mun' : lvl;
+      const list = reports();
+      const groups = {};
+      list.forEach(r => { const id = zoneOf(r, zl); if (id) (groups[id] = groups[id] || []).push(r); });
 
-    function draw(fit) {
-      if (layer) map.removeLayer(layer);
-      const fl = featLevel(), c = counts();
-      layer = L.geoJSON(features(), {
-        style: f => {
-          const id = String(f.id), s = zoneStyle(!!c[id]);
-          if (st.mun) s.fillOpacity = st.mun === id ? 0.28 : 0.04;
-          return s;
-        },
-        onEachFeature: (f, l) => {
-          const id = String(f.id);
-          l.bindTooltip(f.properties?.name || '', { sticky: true, direction: 'top', className: 'geo-tip' });
-          l.on({
-            mouseover: () => l.setStyle({ fillOpacity: 0.3 }),
-            mouseout: () => layer.resetStyle(l),
-            click: e => { L.DomEvent.stopPropagation(e); fl === 'ccaa' ? drillCcaa(id) : fl === 'prov' ? drillProv(id) : selectMun(id); }
-          });
+      Object.entries(groups).forEach(([id, items]) => {
+        const f = GEO.featureOf(zl, id); if (!f) return;
+        const st = majority(items), name = f.properties?.name || '';
+        const poly = L.geoJSON(f, { style: majorityStyle(st) });
+        poly.bindTooltip(`${name} · ${plural(items.length)}`, { sticky: true, className: 'geo-tip' });
+        poly.on('click', e => { L.DomEvent.stopPropagation(e); if (lvl !== 'points') goTo(zl, id); });
+        poly.addTo(zones);
+        if (lvl !== 'points') {
+          const c = centroid(zl, id);
+          L.marker(c, { icon: countIcon(items.length, st), title: `${name}: ${plural(items.length)}`, keyboard: true, riseOnHover: true })
+            .on('click', () => goTo(zl, id))
+            .addTo(marks);
         }
-      }).addTo(map);
-      if (fit) fitCurrent();
-      renderPins();
-      onChange && onChange(state());
+      });
+
+      if (lvl === 'points') drawPoints(list);
     }
 
-    function fitCurrent() {
-      if (st.mun) { const f = GEO.featureOf('mun', st.mun); if (f) map.fitBounds(L.geoJSON(f).getBounds(), { padding: [24, 24] }); return; }
-      if (st.level === 'es') map.fitBounds(SPAIN);
-      else if (layer) map.fitBounds(layer.getBounds(), { padding: [16, 16] });
-    }
-
-    function renderPins() {
-      pins.clearLayers();
-      const list = scopeList();
-      const detailed = st.mun || map.getZoom() >= 12;
-      if (!detailed) {
-        const fl = featLevel(), groups = {};
-        list.forEach(r => {
-          const ch = GEO.chainOf(r.munId);
-          const id = fl === 'ccaa' ? ch.ccaa.id : fl === 'prov' ? ch.prov.id : ch.mun.id;
-          (groups[id] = groups[id] || []).push(r);
-        });
-        Object.entries(groups).forEach(([id, items]) => {
-          const pos = items.length === 1 ? posOf(items[0]) : centroid(fl, id);
-          if (!pos) return;
-          const m = L.marker(pos, { icon: items.length === 1 ? statusPin(items[0].status, 30) : groupPin(items.length),
-            keyboard: true, title: items.length === 1 ? items[0].titulo : `${items.length} incidencias` });
-          if (items.length === 1) m.bindPopup(popupHTML(items[0]));
-          else m.on('click', () => (fl === 'ccaa' ? drillCcaa(id) : fl === 'prov' ? drillProv(id) : selectMun(id)));
-          m.addTo(pins);
-        });
-        return;
-      }
-      list.forEach(r => {
-        const pos = posOf(r); if (!pos) return;
-        L.marker(pos, { icon: statusPin(r.status, 28), keyboard: true, title: r.titulo }).bindPopup(popupHTML(r)).addTo(pins);
+    /* Agrupa los puntos que se solapan en pantalla (radio 22 px) y muestra el total. */
+    function drawPoints(list) {
+      const pts = list.map(r => ({ r, ll: posOf(r) })).filter(x => x.ll).map(x => ({ ...x, px: map.latLngToLayerPoint(x.ll) }));
+      const used = new Set(), clusters = [];
+      pts.forEach((p, i) => {
+        if (used.has(i)) return;
+        const c = [p]; used.add(i);
+        pts.forEach((q, j) => { if (!used.has(j) && p.px.distanceTo(q.px) < 22) { c.push(q); used.add(j); } });
+        clusters.push(c);
+      });
+      clusters.forEach(c => {
+        if (c.length === 1) {
+          L.marker(c[0].ll, { icon: pointIcon(c[0].r.status), title: c[0].r.titulo, keyboard: true }).bindPopup(popupHTML(c[0].r)).addTo(marks);
+          return;
+        }
+        const items = c.map(x => x.r), b = L.latLngBounds(c.map(x => x.ll));
+        const m = L.marker(b.getCenter(), { icon: countIcon(items.length, majority(items)), title: plural(items.length), keyboard: true });
+        if (map.getZoom() >= 18 || b.getNorthEast().equals(b.getSouthWest())) m.bindPopup(popupList(items));
+        else m.on('click', () => fit(b.pad(0.4), 19));
+        m.addTo(marks);
       });
     }
 
-    function drillCcaa(cid) {
-      const provs = GEO.provsOfCcaa(cid);
-      if (provs.length === 1) return drillProv(provs[0].id);
-      Object.assign(st, { level: 'ccaa', curId: cid, mun: null }); draw(true);
+    /* Zona que ocupa la pantalla: la más pequeña (municipio > provincia > comunidad) del centro del mapa
+       cuya extensión es al menos un tercio de lo que se ve. */
+    function state() {
+      const lvl = levelFor(map.getZoom()), c = map.getCenter(), vb = map.getBounds();
+      const area = b => Math.max(1e-9, (b.getNorth() - b.getSouth()) * (b.getEast() - b.getWest()));
+      const fits = (t, id) => { const zb = boundsOf(t, id); return zb && area(vb) <= 3 * area(zb); };
+      // Zona elegida a propósito (enlace, búsqueda, migas, clic): se mantiene mientras siga en pantalla.
+      if (focus) {
+        const zb = boundsOf(focus.type, focus.id);
+        if (zb && zb.contains(c) && map.getZoom() >= focus.zoom) {
+          if (focus.type === 'mun') { const fc = GEO.chainOf(focus.id); last = { level: lvl, ccaa: fc.ccaa, prov: fc.prov, mun: fc.mun }; }
+          else if (focus.type === 'prov') { const p = GEO.provById(focus.id); last = { level: lvl, ccaa: GEO.ccaaById(p.ccaa), prov: p, mun: null }; }
+          else last = { level: lvl, ccaa: GEO.ccaaById(focus.id), prov: null, mun: null };
+          return last;
+        }
+        focus = null;
+      }
+      const hit = GEO.locate(c.lng, c.lat), ch = hit && GEO.chainOf(hit.id);
+      if (!ch) return { ...last, level: lvl };
+      if (fits('mun', ch.mun.id)) last = { level: lvl, ccaa: ch.ccaa, prov: ch.prov, mun: ch.mun };
+      else if (fits('prov', ch.prov.id)) last = { level: lvl, ccaa: ch.ccaa, prov: ch.prov, mun: null };
+      else if (fits('ccaa', ch.ccaa.id)) last = { level: lvl, ccaa: ch.ccaa, prov: null, mun: null };
+      else last = { level: lvl, ccaa: null, prov: null, mun: null };
+      return last;
     }
-    function drillProv(pid) { Object.assign(st, { level: 'prov', curId: pid, mun: null }); draw(true); }
-    function selectMun(mid) { const m = GEO.munById(mid); if (!m) return; Object.assign(st, { level: 'prov', curId: m.prov, mun: mid }); draw(true); }
-    function goEs() { Object.assign(st, { level: 'es', curId: null, mun: null }); draw(true); }
+
+    function visibleList() {
+      const b = map.getBounds();
+      return reports().filter(r => { const p = posOf(r); return p && b.contains(p); });
+    }
 
     function goTo(type, id) {
-      if (type === 'es') return goEs();
-      if (type === 'ccaa') return drillCcaa(id);
-      if (type === 'prov') return drillProv(id);
-      return selectMun(id);
+      if (type === 'es') { focus = null; return map.fitBounds(SPAIN); }
+      const b = boundsOf(type, id); if (!b) return;
+      const max = type === 'mun' ? 15 : 17;
+      // El foco se fija antes de mover: sin animación, 'moveend' llega dentro de fitBounds.
+      focus = { type, id, zoom: Math.min(max, map.getBoundsZoom(b, false, L.point(48, 48))) };
+      fit(b, max);
     }
 
-    function state() {
-      const s = { ...st, ccaa: null, prov: null, munObj: null };
-      if (st.level === 'ccaa') s.ccaa = GEO.ccaaById(st.curId);
-      if (st.level === 'prov') { s.prov = GEO.provById(st.curId); s.ccaa = GEO.ccaaById(s.prov.ccaa); }
-      if (st.mun) s.munObj = GEO.munById(st.mun);
-      return s;
-    }
-
-    map.on('zoomend', renderPins);
+    map.on('zoomend', draw);
+    map.on('moveend', () => onChange && onChange(state()));
     // Pulsación larga (0,8 s) a zoom de calle: denunciar en ese punto.
     map.on('mousedown touchstart', e => {
       if (map.getZoom() < 14 || !e.latlng) return;
@@ -216,50 +230,44 @@ const MapView = (() => {
       if (t && Math.hypot(t.clientX - pressStart[0], t.clientY - pressStart[1]) > 8) cancel();
     });
 
-    draw(false);
+    map.fitBounds(SPAIN);
+    draw();
     return {
-      map, goTo, refresh: () => draw(false), state, scopeList,
-      up(level) {
-        const s = state();
-        if (level === 'es') return goEs();
-        if (level === 'ccaa' && s.ccaa) return drillCcaa(s.ccaa.id);
-        if (level === 'prov' && s.prov) return drillProv(s.prov.id);
-      },
+      map, goTo, state, visibleList,
+      refresh() { draw(); onChange && onChange(state()); },
       canarias() { map.fitBounds(CANARIAS); },
       zoomIn: () => map.zoomIn(), zoomOut: () => map.zoomOut(),
       locate(onFail) {
         if (!navigator.geolocation) return onFail && onFail();
-        navigator.geolocation.getCurrentPosition(p => {
-          const hit = GEO.locate(p.coords.longitude, p.coords.latitude);
-          if (hit) selectMun(hit.id);
-          map.setView([p.coords.latitude, p.coords.longitude], 15);
-        }, () => onFail && onFail(), { enableHighAccuracy: true, timeout: 10000 });
+        navigator.geolocation.getCurrentPosition(p => map.setView([p.coords.latitude, p.coords.longitude], 15),
+          () => onFail && onFail(), { enableHighAccuracy: true, timeout: 10000 });
       },
       destroy: () => map.remove()
     };
   }
 
-  /* ════════ Portada ════════ */
+  /* ════════ Portada: solo comunidades con capa de color y contador ════════ */
   function mini(el, { reports, onZone }) {
     const map = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false,
       doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, zoomSnap: 0.25 });
-    map.fitBounds(SPAIN, { padding: [6, 6] });
-    const c = {};
-    reports().forEach(r => { const ch = GEO.chainOf(r.munId); if (ch) c[ch.ccaa.id] = true; });
+    const groups = {};
+    reports().forEach(r => { const id = zoneOf(r, 'ccaa'); if (id) (groups[id] = groups[id] || []).push(r); });
     L.geoJSON(GEO.ccaaFeatures(), {
-      style: f => ({ ...zoneStyle(!!c[String(f.id)]), fillOpacity: c[String(f.id)] ? 0.14 : 0.07 }),
+      style: f => { const g = groups[String(f.id)]; return g ? majorityStyle(majority(g)) : { ...zoneStyle(false), fillOpacity: 0.08 }; },
       onEachFeature: (f, l) => {
-        l.bindTooltip(f.properties?.name || '', { sticky: true, className: 'geo-tip' });
-        l.on({ mouseover: () => l.setStyle({ fillOpacity: 0.26 }), mouseout: () => l.setStyle({ fillOpacity: c[String(f.id)] ? 0.14 : 0.07 }),
-          click: () => onZone && onZone('ccaa', String(f.id)) });
+        const g = groups[String(f.id)];
+        l.bindTooltip(`${f.properties?.name || ''}${g ? ' · ' + plural(g.length) : ''}`, { sticky: true, className: 'geo-tip' });
+        l.on('click', () => onZone && onZone('ccaa', String(f.id)));
       }
     }).addTo(map);
-    reports().forEach(r => {
-      const p = posOf(r); if (!p) return;
-      L.marker(p, { icon: statusPin(r.status, 18), keyboard: false, interactive: false }).addTo(map);
+    Object.entries(groups).forEach(([id, g]) => {
+      const c = centroid('ccaa', id); if (!c) return;
+      L.marker(c, { icon: countIcon(g.length, majority(g)), keyboard: false, title: plural(g.length) })
+        .on('click', () => onZone && onZone('ccaa', id)).addTo(map);
     });
-    setTimeout(() => { map.invalidateSize(); map.fitBounds(SPAIN, { padding: [6, 6] }); }, 60);
-    return { map, destroy: () => map.remove() };
+    const fitIt = () => { map.invalidateSize(); map.fitBounds(SPAIN, { padding: [6, 6] }); };
+    fitIt(); setTimeout(fitIt, 60);
+    return { map, groups, destroy: () => map.remove() };
   }
 
   /* ════════ Elegir punto ════════ */
@@ -298,7 +306,7 @@ const MapView = (() => {
     const p = posOf(r);
     const map = L.map(el, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false });
     tiles(map);
-    if (p) { map.setView(p, r.coords ? 16 : 13); L.marker(p, { icon: statusPin(r.status, 30), interactive: false, keyboard: false }).addTo(map); }
+    if (p) { map.setView(p, r.coords ? 16 : 13); L.marker(p, { icon: pointIcon(r.status), interactive: false, keyboard: false }).addTo(map); }
     else map.fitBounds(SPAIN);
     setTimeout(() => map.invalidateSize(), 60);
     return { map, destroy: () => map.remove() };
