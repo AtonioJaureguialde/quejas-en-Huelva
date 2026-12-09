@@ -25,4 +25,4 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - Nunca subir tokens ni claves al repo. Ver `SECURITY.md`.
 
 ## Pendiente
-Ver `SECURITY.md` (seguridad), panel de moderación, votos y notificaciones, nomenclátor INE de pedanías/aldeas, SEO real (prerender/Astro), bot de X, verificar cifras del manifiesto antes de publicar.
+Lista completa en `docs/TAREAS.md`. Ver `SECURITY.md` (seguridad), panel de moderación, votos y notificaciones, nomenclátor INE de pedanías/aldeas, SEO real (prerender/Astro), bot de X, verificar cifras del manifiesto antes de publicar.
