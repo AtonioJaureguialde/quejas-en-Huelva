@@ -1,637 +1,327 @@
-/* app.js — main social controller, public landing, routing, theme, modals, and events */
-
+/* app.js — enrutador, cabecera/menús, sesión y acciones.
+ * Rutas (hash): #/  #/mapa[/ccaa/prov/mun]  #/incidencias  #/incidencia/:id  #/denunciar
+ *               #/estadisticas  #/como-funciona  #/sobre-nosotros  #/preguntas-frecuentes
+ *               #/entrar  #/mi-cuenta[/tab]  #/privacidad  #/aviso-legal  #/cookies
+ */
 const App = (() => {
-  let currentUser = null;
-  let filtro = 'todas';
-  let catFilter = 'todas';
-  let searchQuery = '';
-  let sortMode = 'recientes';
-  let profileTab = 'mis';
-  let privSel = 'pub';
-  let pullOpen = false;
-  let pendingCoords = null;
-  let pendingPhoto = null;
-  let activeDetailId = null;
-  let regPaletteIdx = 0;
-  let pendingAuthAction = null;
-
-  /* ── Init on DOM ready ── */
-  function bootstrap() {
-    initTheme();
-    UI.populateMunicipioSelects();
-    UI.renderLoginProfiles();
-
-    const savedUid = localStorage.getItem('dtc2_session_uid');
-    if (savedUid && USERS[savedUid]) {
-      currentUser = getUser(savedUid);
-      UI.applyUser(currentUser);
-    } else {
-      UI.applyUser(null);
-    }
-
-    showView('landing');
-    renderAll();
-    updateNotifDot();
-    GEO.load().then(() => { UI.populateMunicipioSelects(); renderAll(); AppMap.init(); });
-  }
-
-  /* ── Theme ── */
-  function initTheme() {
-    const saved = localStorage.getItem('dtc_theme');
-    const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const theme = saved || (prefersDark ? 'dark' : 'light');
-    applyTheme(theme);
-  }
-
-  function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#09090b' : '#f8fafc');
-    const ico = document.getElementById('theme-ico');
-    if (ico) {
-      ico.innerHTML = theme === 'dark'
-        ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>'
-        : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
-    }
-  }
-
-  function toggleTheme() {
-    const current = document.documentElement.getAttribute('data-theme') || 'light';
-    const next = current === 'dark' ? 'light' : 'dark';
-    localStorage.setItem('dtc_theme', next);
-    applyTheme(next);
-  }
-
-  /* ── Auth Modal / Login / Register / Logout ── */
-  function openAuthModal() {
-    toggleRegisterPane(false);
-    UI.renderLoginProfiles();
-    openModal('auth-sheet');
-  }
-
-  function openAccountOrProfile() {
-    if (currentUser) {
-      showView('perfil');
-    } else {
-      openAuthModal();
-    }
-  }
-
-  function requireAuth(actionFn) {
-    if (currentUser) {
-      actionFn();
-      return;
-    }
-    pendingAuthAction = actionFn;
-    openAuthModal();
-    showToast('Elige o crea un perfil para participar');
-  }
-
-  function login(uid) {
-    currentUser = getUser(uid);
-    localStorage.setItem('dtc2_session_uid', currentUser.id);
-    UI.applyUser(currentUser);
-    closeAllModals();
-    renderAll();
-    updateNotifDot();
-    if (typeof AppMap !== 'undefined') AppMap.renderPins();
-
-    if (typeof pendingAuthAction === 'function') {
-      const fn = pendingAuthAction;
-      pendingAuthAction = null;
-      fn();
-    }
-  }
-
-  function logout() {
-    currentUser = null;
-    localStorage.removeItem('dtc2_session_uid');
-    pendingAuthAction = null;
-    closeAllModals();
-    UI.applyUser(null);
-    showView('landing');
-    renderAll();
-    if (typeof AppMap !== 'undefined') AppMap.renderPins();
-    showToast('Sesión cerrada');
-  }
-
-  function toggleRegisterPane(show) {
-    document.getElementById('login-select-pane').style.display = show ? 'none' : 'block';
-    document.getElementById('login-register-pane').style.display = show ? 'block' : 'none';
-    const err = document.getElementById('reg-error');
-    if (err) err.style.display = 'none';
-  }
-
-  function selectRegPalette(idx) {
-    regPaletteIdx = idx;
-    document.querySelectorAll('#reg-palettes .swatch').forEach(el => {
-      el.classList.toggle('sel', Number(el.dataset.idx) === idx);
-    });
-  }
-
-  function submitRegister() {
-    const name = document.getElementById('reg-name').value.trim();
-    const geo = GeoPicker.get('reg');
-    const bio = document.getElementById('reg-bio').value.trim();
-    const err = document.getElementById('reg-error');
-
-    if (name.length < 2) {
-      err.textContent = 'Introduce un nombre de al menos 2 caracteres.';
-      err.style.display = 'block';
-      return;
-    }
-
-    const user = registerUser({ name, municipio: geo ? geo.municipio : '', munId: geo ? geo.munId : null, bio, paletteIdx: regPaletteIdx });
-    if (user) {
-      document.getElementById('reg-name').value = '';
-      document.getElementById('reg-bio').value = '';
-      toggleRegisterPane(false);
-      UI.renderLoginProfiles();
-      login(user.id);
-      showToast(`¡Bienvenido, ${user.name}!`);
-    }
-  }
-
-
-  /* ── View & Section Routing ── */
-  function showView(v) {
-    document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
-    const viewEl = document.getElementById('v-' + v);
-    if (viewEl) viewEl.classList.add('active');
-
-    if (v === 'perfil' && currentUser) {
-      UI.renderPerfil(profileTab);
-      document.querySelectorAll('.dn-item, .bn-item').forEach(b => b.classList.remove('active'));
-      const bp = document.getElementById('bn-perfil');
-      if (bp) bp.classList.add('active');
-    } else if (v === 'landing') {
-      setTimeout(() => {
-        if (typeof AppMap !== 'undefined') AppMap.init();
-      }, 40);
-    }
-  }
-
-  function goToSection(secId) {
-    showView('landing');
-    document.querySelectorAll('.dn-item, .bn-item').forEach(b => b.classList.remove('active'));
-
-    const navMap = {
-      'sec-mapa': ['dn-inicio', 'bn-mapa'],
-      'sec-feed': ['bn-feed'],
-      'sec-tendencias': ['bn-feed'],
-      'sec-comunidad': ['dn-stats', 'bn-stats'],
-      'sec-sobre': ['dn-sobre', 'bn-feed'],
-      'sec-como-funciona': ['dn-como', 'bn-feed'],
-      'sec-faq': ['dn-faq', 'bn-feed']
-    };
-    (navMap[secId] || []).forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.classList.add('active');
-    });
-
-    const target = document.getElementById(secId);
-    const scroller = document.getElementById('landing-scroll');
-    if (target && scroller) {
-      const top = target.offsetTop - 8;
-      scroller.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-    }
-  }
-
-  function renderAll() {
-    UI.renderPulseStrip();
-    UI.renderLista(filtro, searchQuery, sortMode, catFilter);
-    UI.renderLandingSidebar(catFilter);
-    UI.renderPullCards();
-    UI.renderStats();
-    if (currentUser) UI.renderPerfil(profileTab);
-    if (activeDetailId && document.getElementById('detail-sheet')?.classList.contains('open')) {
-      const r = getReportById(activeDetailId);
-      if (r) UI.renderDetailModal(r);
-    }
-    if (typeof AppMap !== 'undefined') AppMap.refreshColors();
-    updateNotifDot();
-  }
-
-  /* ── Feed Search, Sort & Filter ── */
-  function filtrar(btn, status) {
-    document.querySelectorAll('#sec-feed .fil').forEach(b => b.classList.remove('on'));
-    if (btn) btn.classList.add('on');
-    filtro = status;
-    UI.renderLista(filtro, searchQuery, sortMode, catFilter);
-    if (typeof AppMap !== 'undefined' && AppMap.setFilter) {
-      AppMap.setFilter(status);
-    }
-  }
-
-  function setCatFilter(cat) {
-    catFilter = (catFilter === cat && cat !== 'todas') ? 'todas' : cat;
-    UI.renderLista(filtro, searchQuery, sortMode, catFilter);
-    UI.renderLandingSidebar(catFilter);
-  }
-
-  function setSearch(q) {
-    searchQuery = q || '';
-    UI.renderLista(filtro, searchQuery, sortMode, catFilter);
-  }
-
-  function setSort(mode) {
-    sortMode = mode || 'recientes';
-    UI.renderLista(filtro, searchQuery, sortMode, catFilter);
-  }
-
-  /* ── Social Actions ── */
-  function apoyo(id) {
-    requireAuth(() => {
-      const res = toggleSupport(id, currentUser.id);
-      if (res) renderAll();
-    });
-  }
-
-  function toggleBookmarkAction(id) {
-    requireAuth(() => {
-      const saved = toggleBookmark(currentUser.id, id);
-      currentUser = getUser(currentUser.id);
-      showToast(saved ? 'Guardado en tu perfil' : 'Eliminado de guardados');
-      renderAll();
-    });
-  }
-
-  function shareReport(id) {
-    const r = getReportById(id);
-    if (!r) return;
-    const text = `${r.titulo} (${r.municipio}) — DenunciaTuCalle`;
-    const url = window.location.href.split('#')[0];
-
-    if (navigator.share) {
-      navigator.share({ title: r.titulo, text, url }).catch(() => {});
-    } else if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(`${text}\n${url}`)
-        .then(() => showToast('Enlace copiado al portapapeles'))
-        .catch(() => showToast('Listo para compartir'));
-    } else {
-      showToast('Incidencia lista para compartir');
-    }
-  }
-
-  function confirmDeleteReport(id) {
-    const r = getReportById(id);
-    if (!r || !currentUser || r.uid !== currentUser.id) return;
-    if (confirm(`¿Eliminar tu incidencia "${r.titulo}"?`)) {
-      deleteReport(id);
-      if (activeDetailId === id) closeAllModals();
-      showToast('Incidencia eliminada');
-      renderAll();
-      if (typeof AppMap !== 'undefined') AppMap.renderPins();
-    }
-  }
-
-  /* ── Modals Manager ── */
-  function closeAllModals() {
-    document.getElementById('modal-bg').classList.remove('open');
-    document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
-    clearPendingCoords();
-  }
-
-  function openModal(sheetId) {
-    document.getElementById('modal-bg').classList.add('open');
-    document.querySelectorAll('.sheet').forEach(s => s.classList.remove('open'));
-    const el = document.getElementById(sheetId);
-    if (el) el.classList.add('open');
-  }
-
-  /* ── Detail + Comments ── */
-  function openDetail(id) {
-    const r = getReportById(id);
-    if (!r) return;
-    activeDetailId = id;
-    UI.renderDetailModal(r);
-    openModal('detail-sheet');
-  }
-
-  function submitComment() {
-    requireAuth(() => {
-      if (!activeDetailId) return;
-      const input = document.getElementById('comment-input');
-      const text = (input.value || '').trim();
-      if (!text) return;
-
-      addComment(activeDetailId, currentUser, text);
-      input.value = '';
-      const r = getReportById(activeDetailId);
-      if (r) UI.renderDetailModal(r);
-      renderAll();
-    });
-  }
-
-  function removeComment(reportId, commentId) {
-    deleteComment(reportId, commentId);
-    const r = getReportById(reportId);
-    if (r) UI.renderDetailModal(r);
-    renderAll();
-  }
-
-  /* ── User Profiles & Notifications ── */
-  function setProfileTab(tab) {
-    profileTab = tab;
-    UI.renderPerfil(profileTab);
-  }
-
-  function openUserProfile(uid) {
-    if (!uid) return;
-    if (currentUser && uid === currentUser.id) {
-      closeAllModals();
-      showView('perfil');
-      return;
-    }
-    UI.renderPublicProfileModal(uid);
-    openModal('profile-sheet');
-  }
-
-  function openEditProfile() {
-    if (!currentUser) return;
-    UI.renderEditProfileModal();
-    openModal('profile-sheet');
-  }
-
-  function saveEditedProfile() {
-    if (!currentUser) return;
-    const name = document.getElementById('ep-name').value.trim();
-    const geo = GeoPicker.get('ep');
-    const bio = document.getElementById('ep-bio').value.trim();
-    if (name.length < 2) {
-      showToast('El nombre debe tener al menos 2 caracteres');
-      return;
-    }
-    currentUser = updateUserProfile(currentUser.id, { name, municipio: geo ? geo.municipio : '', munId: geo ? geo.munId : null, bio });
-    UI.applyUser(currentUser);
-    closeAllModals();
-    renderAll();
-    showToast('Perfil actualizado');
-  }
-
-  function openNotifs() {
-    if (!currentUser) return;
-    UI.renderNotifsModal();
-    openModal('notifs-sheet');
-    const dot = document.getElementById('notif-dot');
-    if (dot) dot.classList.remove('on');
-  }
-
-  function updateNotifDot() {
-    const dot = document.getElementById('notif-dot');
-    if (!dot) return;
-    if (!currentUser) {
-      dot.classList.remove('on');
-      return;
-    }
-    const all = getAll(currentUser.id);
-    const hasActivity = all.some(r =>
-      r.uid === currentUser.id && Array.isArray(r.comentarios) && r.comentarios.some(c => c.uid !== currentUser.id)
-    );
-    dot.classList.toggle('on', hasActivity);
-  }
-
-  /* ── Map Helpers ── */
-  function togglePull() {
-    pullOpen = !pullOpen;
-    document.getElementById('pull-panel').classList.toggle('open', pullOpen);
-  }
-
-  function focusOnMap(reportId) {
-    const r = getReportById(reportId);
-    if (!r) return;
-    goToSection('sec-mapa');
-    setTimeout(() => {
-      if (typeof AppMap !== 'undefined' && AppMap.focusIncidence) {
-        AppMap.focusIncidence(r);
-      }
-    }, 180);
-  }
-
-  /* ── New Report Composer ── */
-  function openSheet() {
-    requireAuth(() => {
-      const err = document.getElementById('form-error');
-      if (err) err.style.display = 'none';
-      openModal('sheet');
-    });
-  }
-
-  /** Reporte rápido del hero: pasa título y categoría al formulario completo. */
-  function quickReport() {
-    const t = document.getElementById('qr-title').value.trim();
-    const c = document.getElementById('qr-cat').value;
-    requireAuth(() => {
-      const err = document.getElementById('form-error');
-      if (err) err.style.display = 'none';
-      openModal('sheet');
-      if (t) document.getElementById('f-tipo').value = t;
-      if (c) document.getElementById('f-cat').value = c;
-      document.getElementById('qr-title').value = '';
-      document.getElementById('qr-cat').value = '';
-    });
-  }
-
-  function clearPendingCoords() {
-    pendingCoords = null;
-    const el = document.getElementById('f-coords-indicator');
-    if (el) el.style.display = 'none';
-  }
-
-  function useGPS() {
-    if (!navigator.geolocation) {
-      showToast('Tu navegador no soporta geolocalización');
-      return;
-    }
-    showToast('Obteniendo ubicación…');
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        pendingCoords = [pos.coords.longitude, pos.coords.latitude];
-        document.getElementById('f-coords-text').textContent =
-          `Ubicación GPS: [${pendingCoords[0].toFixed(5)}, ${pendingCoords[1].toFixed(5)}]`;
-        document.getElementById('f-coords-indicator').style.display = 'flex';
-        const m = GEO.ready ? GEO.locate(pendingCoords[0], pendingCoords[1]) : null;
-        if (m) { GeoPicker.set('f', m.id); showToast('Ubicación GPS añadida · ' + m.name); }
-        else showToast('Ubicación GPS añadida');
-      },
-      () => {
-        showToast('No se pudo obtener el GPS. Revisa los permisos.');
-      },
-      { enableHighAccuracy: true, timeout: 8000 }
-    );
-  }
-
-  function handlePhotoSelect(event) {
-    const file = event.target?.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const maxDim = 800;
-        let w = img.width;
-        let h = img.height;
-        if (w > maxDim || h > maxDim) {
-          if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
-          else { w = Math.round((w * maxDim) / h); h = maxDim; }
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
-        pendingPhoto = canvas.toDataURL('image/jpeg', 0.72);
-        document.getElementById('photo-preview-img').src = pendingPhoto;
-        document.getElementById('photo-preview-wrap').classList.add('on');
-      };
-      img.src = e.target.result;
-    };
-    reader.readAsDataURL(file);
-  }
-
-  function clearPhoto() {
-    pendingPhoto = null;
-    const input = document.getElementById('f-photo');
-    if (input) input.value = '';
-    const wrap = document.getElementById('photo-preview-wrap');
-    if (wrap) wrap.classList.remove('on');
-  }
-
-  function reportAtCoords(munId, coords) {
-    pendingCoords = coords || AppMap.getPendingCoords();
-    const id = munId || AppMap.getPendingMun();
-    if (id) GeoPicker.set('f', id);
-
-    if (pendingCoords) {
-      document.getElementById('f-coords-text').textContent =
-        `Coordenadas: [${pendingCoords[0].toFixed(5)}, ${pendingCoords[1].toFixed(5)}]`;
-      document.getElementById('f-coords-indicator').style.display = 'flex';
-    }
-
-    openSheet();
-  }
-
-  function selPriv(v) {
-    privSel = v;
-    document.getElementById('p-pub').classList.toggle('sel', v === 'pub');
-    document.getElementById('p-anon').classList.toggle('sel', v === 'anon');
-    document.getElementById('p-pub').setAttribute('aria-checked', v === 'pub');
-    document.getElementById('p-anon').setAttribute('aria-checked', v === 'anon');
-  }
-
-  function enviar() {
-    if (!currentUser) return;
-    const tipo = document.getElementById('f-tipo').value.trim();
-    const cat = document.getElementById('f-cat').value;
-    const urg = document.getElementById('f-urg').value;
-    const geo = GeoPicker.get('f');
-    const dir = document.getElementById('f-dir').value.trim();
-    const desc = document.getElementById('f-desc').value.trim();
-    const err = document.getElementById('form-error');
-
-    if (!tipo || !cat || !urg || !geo) {
-      err.textContent = 'Completa los campos obligatorios (*): título, categoría, gravedad y municipio.';
-      err.style.display = 'block';
-      return;
-    }
-    err.style.display = 'none';
-
-    const report = {
-      id: 'u' + Date.now(),
-      titulo: tipo,
-      cat,
-      municipio: geo.municipio,
-      munId: geo.munId,
-      localidad: geo.localidad || '',
-      dir: dir || geo.localidad || geo.municipio,
-      desc: desc || 'Sin descripción adicional.',
-      status: 'nueva',
-      urgencia: urg,
-      fecha: nowStr(),
-      createdAt: Date.now(),
-      anon: privSel === 'anon',
-      uid: currentUser.id,
-      authorName: currentUser.name,
-      authorInitials: currentUser.initials,
-      authorBg: currentUser.bg,
-      authorFg: currentUser.fg,
-      apoyos: 0,
-      apoyadosPor: [],
-      comentarios: [],
-      coords: pendingCoords,
-      imagen: pendingPhoto || null,
-      aprobada: false
-    };
-
-    createReport(report);
-    closeAllModals();
-    ['f-tipo', 'f-cat', 'f-urg', 'f-dir', 'f-desc'].forEach(id => {
-      const el = document.getElementById(id);
-      if (el) el.value = '';
-    });
-    GeoPicker.clear('f');
-    clearPhoto();
-    selPriv('pub');
-    showToast('Incidencia enviada — pendiente de moderación');
-    renderAll();
-    if (typeof AppMap !== 'undefined') AppMap.renderPins();
-  }
-
-  /* ── Toast ── */
-  function showToast(msg) {
-    const t = document.getElementById('toast');
-    if (!t) return;
-    t.querySelector('span').textContent = msg;
-    t.classList.add('show');
-    clearTimeout(t._t);
-    t._t = setTimeout(() => t.classList.remove('show'), 3200);
-  }
-
-  document.addEventListener('DOMContentLoaded', bootstrap);
-
-  return {
-    get currentUser() { return currentUser; },
-    login,
-    logout,
-    openAuthModal,
-    openAccountOrProfile,
-    toggleTheme,
-    toggleRegisterPane,
-    selectRegPalette,
-    submitRegister,
-    showView,
-    goToSection,
-    filtrar,
-    setCatFilter,
-    setSearch,
-    setSort,
-    apoyo,
-    toggleBookmark: toggleBookmarkAction,
-    shareReport,
-    confirmDeleteReport,
-    openDetail,
-    submitComment,
-    removeComment,
-    setProfileTab,
-    openUserProfile,
-    openEditProfile,
-    saveEditedProfile,
-    openNotifs,
-    togglePull,
-    focusOnMap,
-    openSheet,
-    closeAllModals,
-    closeSheet: closeAllModals,
-    useGPS,
-    quickReport,
-    handlePhotoSelect,
-    clearPhoto,
-    selPriv,
-    enviar,
-    mapaSearch: q => AppMap.search(q),
-    reportAtCoords,
-    clearPendingCoords,
-    showDetailedIncidence: openDetail,
-    renderAll
+  let user = null;
+  let mounted = [];          // mapas u otros recursos a destruir al cambiar de vista
+  let ignoreHash = null;     // hash escrito por replaceHash, que no debe re-renderizar
+  let lastPath = null;
+
+  const ROUTES = {
+    '': Views.home,
+    mapa: Views.mapa,
+    incidencias: Views.incidencias,
+    incidencia: Views.incidencia,
+    denunciar: Views.denunciar,
+    estadisticas: Views.estadisticas,
+    'como-funciona': Views.comoFunciona,
+    'sobre-nosotros': Views.sobre,
+    'preguntas-frecuentes': Views.faq,
+    entrar: Views.entrar,
+    'mi-cuenta': Views.cuenta,
+    privacidad: () => Views.legal(['privacidad']),
+    'aviso-legal': () => Views.legal(['aviso-legal']),
+    cookies: () => Views.legal(['cookies'])
   };
+
+  function parse() {
+    const raw = location.hash.replace(/^#\/?/, '');
+    const [path, qs] = raw.split('?');
+    const parts = path.split('/').filter(Boolean).map(decodeURIComponent);
+    const query = {};
+    (qs || '').split('&').filter(Boolean).forEach(kv => { const [k, v] = kv.split('='); query[k] = decodeURIComponent(v || ''); });
+    return { name: parts[0] || '', params: parts.slice(1), query, path };
+  }
+
+  /* ════════ Render ════════ */
+  function render() {
+    const r = parse();
+    // Enlaces antiguos del mapa: #/andalucia/huelva → #/mapa/andalucia/huelva
+    if (!ROUTES[r.name] && GEO.ccaa.some(c => c.slug === r.name)) { location.replace('#/mapa/' + r.path); return; }
+    const fn = ROUTES[r.name] || Views.notFound;
+    const view = fn(r.params, r.query);
+    if (!view) return;              // la vista ha redirigido
+    mounted.forEach(m => { try { m.destroy(); } catch (_) {} });
+    mounted = [];
+    const main = document.getElementById('main');
+    main.innerHTML = view.html;
+    document.body.className = view.bodyClass || '';
+    setMeta(view.title, view.desc);
+    renderChrome(r.name);
+    if (view.mount) view.mount();
+    const changedPage = r.path !== lastPath;
+    lastPath = r.path;
+    if (changedPage) { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
+  }
+
+  function setMeta(title, desc) {
+    document.title = title || 'DenunciaTuCalle';
+    const m = document.querySelector('meta[name="description"]');
+    if (m && desc) m.setAttribute('content', desc);
+  }
+
+  function replaceHash(h) {
+    if (location.hash === h) return;
+    ignoreHash = h;
+    history.replaceState(null, '', h);
+    lastPath = h.replace(/^#\/?/, '').split('?')[0];
+  }
+
+  function go(h) { if (location.hash === h) render(); else location.hash = h; }
+
+  /* ════════ Cabecera, menú, barra inferior y pie ════════ */
+  function navLinks() {
+    return user
+      ? [['mapa', 'Mapa'], ['incidencias', 'Incidencias'], ['mi-cuenta', 'Mis denuncias'], ['estadisticas', 'Estadísticas']]
+      : [['mapa', 'Mapa'], ['incidencias', 'Incidencias'], ['como-funciona', 'Cómo funciona'], ['sobre-nosotros', 'Sobre nosotros'], ['preguntas-frecuentes', 'FAQ']];
+  }
+
+  function renderChrome(current) {
+    const cur = n => (n === current ? ' aria-current="page"' : '');
+    document.getElementById('nav-main').innerHTML = navLinks().map(([h, l]) => `<a href="#/${h}"${cur(h)}>${l}</a>`).join('');
+    const unread = user ? notifications().filter(n => n.at > seenAt()).length : 0;
+    document.getElementById('header-actions').innerHTML = user
+      ? `<a class="icon-btn" href="#/mi-cuenta/avisos" aria-label="Avisos${unread ? `, ${unread} sin leer` : ''}">${icon('bell')}${unread ? '<span class="notif-dot"></span>' : ''}</a>
+         <a href="#/mi-cuenta/perfil" aria-label="Mi cuenta: ${esc(user.name)}" style="text-decoration:none">${UI.avatar(user)}</a>
+         <a class="btn btn-primary" href="#/denunciar">${icon('plus')}Denunciar</a>`
+      : `<a class="btn btn-ghost" href="#/entrar">Entrar</a><a class="btn btn-primary" href="#/denunciar">${icon('plus')}Denunciar</a>`;
+
+    const dn = (h, l, ic) => `<a href="#/${h}"${cur(h.split('/')[0])}>${icon(ic)}${l}</a>`;
+    document.getElementById('drawer-nav').innerHTML = (user
+      ? dn('mi-cuenta/denuncias', 'Mis denuncias', 'list') + dn('mi-cuenta/avisos', `Avisos${unread ? ` (${unread})` : ''}`, 'bell') + dn('mi-cuenta/perfil', 'Mi perfil', 'user')
+      : dn('entrar', 'Entrar o crear cuenta', 'user'))
+      + dn('estadisticas', 'Estadísticas', 'chart') + dn('como-funciona', 'Cómo funciona', 'info') + dn('sobre-nosotros', 'Sobre nosotros', 'heart')
+      + dn('preguntas-frecuentes', 'Preguntas frecuentes', 'help')
+      + `<button type="button" id="dr-theme">${icon(isDark() ? 'sun' : 'moon')}${isDark() ? 'Tema claro' : 'Tema oscuro'}</button>`
+      + (user ? `<button type="button" id="dr-logout">${icon('logout')}Cerrar sesión</button>` : '')
+      + dn('privacidad', 'Privacidad', 'doc') + dn('aviso-legal', 'Aviso legal', 'doc') + dn('cookies', 'Cookies', 'doc');
+    document.getElementById('dr-theme').onclick = () => { setTheme(isDark() ? 'light' : 'dark'); closeDrawer(); };
+    const lo = document.getElementById('dr-logout'); if (lo) lo.onclick = () => { closeDrawer(); logout(); };
+
+    const acc = current === 'mi-cuenta' || current === 'entrar';
+    document.getElementById('bnav').innerHTML = `
+      <a href="#/"${current === '' ? ' aria-current="page"' : ''}>${icon('home')}Inicio</a>
+      <a href="#/mapa"${cur('mapa')}>${icon('map')}Mapa</a>
+      <a href="#/denunciar" class="bnav-cta"${cur('denunciar')}><span>${icon('plus')}</span>Denunciar</a>
+      <a href="#/incidencias"${current === 'incidencias' || current === 'incidencia' ? ' aria-current="page"' : ''}>${icon('list')}Incidencias</a>
+      <a href="${user ? '#/mi-cuenta' : '#/entrar'}"${acc ? ' aria-current="page"' : ''}>${icon('user')}Cuenta</a>`;
+
+    document.getElementById('site-footer').innerHTML = `<div class="wrap">
+      <div class="footer-grid">
+        <div><div class="footer-brand">Denuncia<span>TuCalle</span></div><p style="margin-top:10px;font-size:14px">Proyecto ciudadano sin ánimo de lucro.</p>
+          ${SOCIAL.length ? `<div class="footer-social">${SOCIAL.map(s => `<a href="${esc(s.url)}" aria-label="${esc(s.label)}" rel="noopener" target="_blank">${icon(s.icon)}</a>`).join('')}</div>` : ''}</div>
+        <nav aria-label="Explorar"><h2>Explorar</h2><ul><li><a href="#/mapa">Mapa</a></li><li><a href="#/incidencias">Incidencias</a></li><li><a href="#/estadisticas">Estadísticas</a></li></ul></nav>
+        <nav aria-label="Información"><h2>Información</h2><ul><li><a href="#/como-funciona">Cómo funciona</a></li><li><a href="#/sobre-nosotros">Sobre nosotros</a></li><li><a href="#/preguntas-frecuentes">Preguntas frecuentes</a></li></ul></nav>
+        <nav aria-label="Legal"><h2>Legal</h2><ul><li><a href="#/privacidad">Privacidad</a></li><li><a href="#/aviso-legal">Aviso legal</a></li><li><a href="#/cookies">Cookies</a></li></ul></nav>
+      </div>
+      <div class="footer-bottom">© ${new Date().getFullYear()} DenunciaTuCalle · No sustituye a una denuncia formal ante el ayuntamiento o la policía · Versión de prueba con datos de ejemplo</div>
+    </div>`;
+  }
+
+  /* Menú lateral (móvil) */
+  function openDrawer() {
+    document.body.classList.add('drawer-open');
+    document.getElementById('drawer').setAttribute('aria-hidden', 'false');
+    document.getElementById('btn-menu').setAttribute('aria-expanded', 'true');
+    setTimeout(() => document.getElementById('btn-menu-close').focus(), 30);
+  }
+  function closeDrawer() {
+    if (!document.body.classList.contains('drawer-open')) return;
+    document.body.classList.remove('drawer-open');
+    document.getElementById('drawer').setAttribute('aria-hidden', 'true');
+    document.getElementById('btn-menu').setAttribute('aria-expanded', 'false');
+    document.getElementById('btn-menu').focus();
+  }
+
+  /* ════════ Tema ════════ */
+  function theme() { try { return localStorage.getItem('dtc_theme') || ''; } catch (_) { return ''; } }
+  function isDark() { const t = theme(); return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; }
+  function setTheme(t) {
+    try { t ? localStorage.setItem('dtc_theme', t) : localStorage.removeItem('dtc_theme'); } catch (_) {}
+    applyTheme();
+    renderChrome(parse().name);
+  }
+  function applyTheme() {
+    const t = theme() || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    document.documentElement.dataset.theme = t;
+  }
+
+  /* ════════ Avisos ════════ */
+  function toast(msg, kind = 'check') {
+    const box = document.getElementById('toasts');
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.innerHTML = `${icon(kind)}<span>${esc(msg)}</span>`;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 4200);
+  }
+
+  function seenAt() { try { return +localStorage.getItem('dtc3_seen_' + user.id) || 0; } catch (_) { return 0; } }
+  function markNotificationsSeen() { try { localStorage.setItem('dtc3_seen_' + user.id, String(Date.now())); } catch (_) {} renderChrome(parse().name); }
+
+  /* Avisos derivados de la actividad en mis denuncias. */
+  function notifications() {
+    if (!user) return [];
+    const out = [];
+    _reports.filter(r => r.uid === user.id).forEach(r => {
+      (r.historial || []).forEach((h, i) => {
+        if (i === 0 && h.status !== 'abierta') return;
+        const text = h.status === 'abierta' ? 'Tu denuncia se ha publicado' : h.status === 'rechazada' ? 'Tu denuncia no se ha publicado' : `Tu denuncia está ${ESTADOS[h.status].label.toLowerCase()}`;
+        out.push({ id: r.id, title: r.titulo, text, at: h.at, icon: h.status === 'resuelta' ? 'check' : 'info' });
+      });
+      (r.comentarios || []).filter(c => c.uid !== user.id).forEach(c => out.push({ id: r.id, title: r.titulo, text: `${c.authorName} ha comentado`, at: c.createdAt, icon: 'comment' }));
+    });
+    return out.sort((a, b) => b.at - a.at).slice(0, 30);
+  }
+
+  /* ════════ Sesión ════════ */
+  function login(uid, next = '#/', msg) {
+    user = getUser(uid);
+    try { localStorage.setItem(LS_SESSION, uid); } catch (_) {}
+    toast(msg || `Hola, ${user.name.split(' ')[0]}.`);
+    go(next);
+  }
+  function logout() {
+    user = null;
+    try { localStorage.removeItem(LS_SESSION); } catch (_) {}
+    toast('Has cerrado sesión.');
+    go('#/');
+  }
+  function requireUser(next) {
+    if (user) return true;
+    go('#/entrar?next=' + encodeURIComponent(next || location.hash));
+    return false;
+  }
+
+  /* ════════ Acciones ════════ */
+  function support(id) {
+    if (!requireUser('#/incidencia/' + id)) return;
+    const res = toggleSupport(id, user.id);
+    if (!res) return;
+    const btn = document.getElementById('btn-support');
+    if (btn) {
+      btn.setAttribute('aria-pressed', String(res.supported));
+      btn.innerHTML = `${icon(res.supported ? 'check' : 'support')}<span>${res.supported ? 'Apoyas esta causa' : 'Apoyo esta causa'}</span>`;
+      document.getElementById('sup-n').textContent = res.count;
+    }
+    toast(res.supported ? 'Gracias por apoyar esta causa.' : 'Has retirado tu apoyo.');
+  }
+  function bookmark(id) {
+    if (!requireUser('#/incidencia/' + id)) return;
+    const saved = toggleBookmark(user.id, id);
+    user = getUser(user.id);
+    const b = document.getElementById('btn-save');
+    if (b) { b.setAttribute('aria-pressed', String(saved)); b.innerHTML = `${icon('bookmark')}${saved ? 'Guardada' : 'Guardar'}`; }
+    toast(saved ? 'Guardada en tu cuenta.' : 'Quitada de guardadas.');
+  }
+  async function share(r) {
+    const url = location.href.split('#')[0] + '#/incidencia/' + r.id;
+    try {
+      if (navigator.share) await navigator.share({ title: r.titulo, text: `${r.titulo} · ${r.municipio}`, url });
+      else { await navigator.clipboard.writeText(url); toast('Enlace copiado.'); }
+    } catch (_) {}
+  }
+  function comment(id, text) {
+    if (!requireUser('#/incidencia/' + id)) return;
+    if (!String(text || '').trim()) return;
+    addComment(id, user, text);
+    toast('Comentario publicado.');
+    render();
+    const f = document.getElementById('com-text'); if (f) f.focus();
+  }
+  function withdraw(id) {
+    if (!confirm('¿Retirar esta denuncia? Dejará de verse y no se puede deshacer.')) return;
+    deleteReport(id);
+    toast('Denuncia retirada.');
+    go('#/mi-cuenta/denuncias');
+  }
+
+  /* ════════ Denunciar ════════ */
+  const app = { draft: {} };
+  function startReport(coords) {
+    app.draft = { step: 1, coords: coords || null };
+    if (coords) { const hit = GEO.locate(coords[0], coords[1]); if (hit) { app.draft.munId = hit.id; app.draft.municipio = hit.name; } }
+    go('#/denunciar');
+  }
+  function submitReport() {
+    const d = app.draft;
+    const r = createReport({
+      id: 'r' + Date.now().toString(36), titulo: d.titulo, cat: d.cat, urgencia: d.urgencia, desc: d.desc || '',
+      munId: d.munId, municipio: d.municipio, localidad: d.localidad || '', dir: d.dir || '', coords: d.coords,
+      foto: d.foto || null, anon: !!d.anon, uid: user.id, status: 'revision', createdAt: Date.now(),
+      apoyos: 0, apoyadosPor: [], comentarios: []
+    });
+    app.draft = { done: r.id };
+    render();
+  }
+
+  /* Reescala la foto y la vuelve a codificar: así se eliminan los metadatos EXIF (incluida la ubicación GPS). */
+  function cleanPhoto(file) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        const max = 1280, k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.78));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('img')); };
+      img.src = url;
+    });
+  }
+
+  function locateAndGo() {
+    if (!navigator.geolocation) return toast('Tu navegador no permite obtener la ubicación.', 'alert');
+    navigator.geolocation.getCurrentPosition(p => {
+      const hit = GEO.locate(p.coords.longitude, p.coords.latitude);
+      if (hit) go('#/mapa/' + zoneSlugPath('mun', hit.id));
+      else toast('Tu ubicación parece estar fuera de España.', 'alert');
+    }, () => toast('No hemos podido obtener tu ubicación. Revisa los permisos o busca tu municipio.', 'alert'), { timeout: 10000 });
+  }
+
+  /* ════════ Arranque ════════ */
+  function init() {
+    applyTheme();
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!theme()) applyTheme(); });
+    try { const uid = localStorage.getItem(LS_SESSION); if (uid && USERS[uid]) user = USERS[uid]; } catch (_) {}
+    document.getElementById('btn-menu').innerHTML = icon('menu');
+    document.getElementById('btn-menu-close').innerHTML = icon('close');
+    document.getElementById('btn-menu').onclick = openDrawer;
+    document.getElementById('btn-menu-close').onclick = closeDrawer;
+    document.getElementById('drawer-backdrop').onclick = closeDrawer;
+    document.getElementById('drawer').addEventListener('click', e => { if (e.target.closest('a')) closeDrawer(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDrawer(); });
+    document.addEventListener('click', e => {
+      if (!e.target.closest('.searchbox')) document.querySelectorAll('.suggest.open').forEach(s => s.classList.remove('open'));
+    });
+    window.addEventListener('hashchange', () => {
+      if (ignoreHash && location.hash === ignoreHash) { ignoreHash = null; return; }
+      ignoreHash = null;
+      render();
+    });
+    document.getElementById('main').innerHTML = '<div class="wrap page"><p class="muted" style="padding:48px 0">Cargando…</p></div>';
+    renderChrome(parse().name);
+    GEO.load().then(render).catch(() => {
+      document.getElementById('main').innerHTML = '<div class="wrap page"><div class="empty" style="margin-top:40px"><h3>No se ha podido cargar el mapa de España</h3><p>Revisa tu conexión y vuelve a intentarlo.</p><button class="btn btn-primary" onclick="location.reload()">Reintentar</button></div></div>';
+    });
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http') && location.hostname !== 'localhost') {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    }
+  }
+
+  Object.defineProperty(app, 'user', { get: () => user, set: u => { user = u; }, enumerable: true });
+  Object.assign(app, {
+    render, go, setMeta, replaceHash, track: m => mounted.push(m), toast,
+    login, logout, support, bookmark, share, comment, withdraw,
+    startReport, submitReport, cleanPhoto, locateAndGo,
+    notifications, markNotificationsSeen, theme, setTheme, init
+  });
+  return app;
 })();
+
+document.addEventListener('DOMContentLoaded', App.init);

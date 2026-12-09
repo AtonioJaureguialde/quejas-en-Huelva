@@ -1,8 +1,11 @@
 /* data.js — estado en memoria, constantes y persistencia en localStorage (borrador sin backend) */
 
 /* Claves de localStorage. El sufijo de versión descarta datos de prototipos anteriores. */
-const LS_USERS = 'dtc2_users';
-const LS_REPORTS = 'dtc2_reports';
+const LS_USERS = 'dtc3_users';
+const LS_REPORTS = 'dtc3_reports';
+const LS_SESSION = 'dtc3_session';
+const DAY = 86400000;
+const daysAgo = (d, h = 10) => { const t = new Date(Date.now() - d * DAY); t.setHours(h, 15, 0, 0); return t.getTime(); };
 
 const AVATAR_PALETTES = [
   { bg: '#e0f2fe', fg: '#0369a1' },
@@ -14,125 +17,65 @@ const AVATAR_PALETTES = [
 ];
 
 const DEFAULT_USERS = {
-  antonio: {
-    id: 'antonio',
-    name: 'Antonio García',
-    handle: '@antonio',
-    initials: 'AG',
-    bg: '#e0f2fe',
-    fg: '#0369a1',
-    municipio: 'Huelva',
-    munId: '21041',
-    bio: 'Vecino comprometido con la mejora urbana y la movilidad.',
-    guardados: []
-  }
+  antonio: { id: 'antonio', name: 'Antonio García', initials: 'AG', bg: '#dbe7ff', fg: '#1e40af', municipio: 'Huelva', munId: '21041', guardados: [] },
+  lucia:   { id: 'lucia',   name: 'Lucía Fernández', initials: 'LF', bg: '#fdeee4', fg: '#9a3412', municipio: 'Sevilla', munId: '41091', guardados: [] }
 };
 
+/* Categorías. `icon` es una clave de ICONS (app.js). */
 const CATEGORIAS = [
-  { id: 'infraestructura', label: 'Infraestructura',     icon: 'road',   color: '#2563eb' },
-  { id: 'luminaria',       label: 'Luminaria',           icon: 'sun',    color: '#d97706' },
-  { id: 'limpieza',        label: 'Limpieza',            icon: 'trash',  color: '#059669' },
-  { id: 'seguridad',       label: 'Seguridad vial',      icon: 'shield', color: '#dc2626' },
-  { id: 'zonas-verdes',    label: 'Zonas verdes',        icon: 'tree',   color: '#10b981' },
-  { id: 'ruidos',          label: 'Ruidos / molestias',  icon: 'volume', color: '#7c3aed' },
-  { id: 'otros',           label: 'Otros',               icon: 'info',   color: '#6b7280' }
+  { id: 'calzada',      label: 'Calzada y aceras',   icon: 'road' },
+  { id: 'alumbrado',    label: 'Alumbrado',          icon: 'bulb' },
+  { id: 'limpieza',     label: 'Limpieza',           icon: 'trash' },
+  { id: 'seguridad',    label: 'Seguridad vial',     icon: 'sign' },
+  { id: 'zonas-verdes', label: 'Zonas verdes',       icon: 'tree' },
+  { id: 'ruidos',       label: 'Ruidos y molestias', icon: 'sound' },
+  { id: 'otros',        label: 'Otros',              icon: 'dots' }
 ];
 
-const STATUS_LABELS = {
-  nueva: 'Nueva',
-  pendiente: 'Pendiente',
-  proceso: 'En proceso',
-  resuelto: 'Resuelta'
+/* Estados. `public` = visible para todos; el resto solo para el autor. */
+const ESTADOS = {
+  abierta:   { label: 'Abierta',      plural: 'Abiertas',     public: true },
+  proceso:   { label: 'En proceso',   plural: 'En proceso',   public: true },
+  resuelta:  { label: 'Resuelta',     plural: 'Resueltas',    public: true },
+  revision:  { label: 'En revisión',  plural: 'En revisión',  public: false },
+  rechazada: { label: 'No publicada', plural: 'No publicadas', public: false }
 };
+const GRAVEDAD = { alta: 'Alta', media: 'Media', baja: 'Baja' };
 
-const STATUS_COLORS = {
-  pendiente: '#ef4444',
-  proceso: '#3b82f6',
-  resuelto: '#10b981',
-  nueva: '#f59e0b'
-};
+function seed(id, titulo, cat, munId, municipio, dir, desc, status, urgencia, days, apoyos, coords, extra = {}) {
+  return { id, titulo, cat, munId, municipio, dir, desc, status, urgencia, createdAt: daysAgo(days), apoyos, apoyadosPor: [],
+    comentarios: [], coords, uid: extra.uid || 'antonio', anon: !!extra.anon, localidad: extra.localidad || '', historial: extra.historial || null };
+}
 
 const SEED = [
-  {
-    id: 's1',
-    titulo: 'Bache en Av. Andalucía',
-    cat: 'infraestructura',
-    municipio: 'Huelva',
-    munId: '21041',
-    dir: 'Av. Andalucía, 15',
-    desc: 'Bache de gran tamaño en el carril derecho que lleva meses sin reparar. Varios vehículos han sufrido daños en los neumáticos.',
-    status: 'proceso',
-    urgencia: 'alta',
-    fecha: '24/04/2025 09:15',
-    createdAt: 1745478900000,
-    anon: false,
-    uid: 'antonio',
-    apoyos: 14,
-    apoyadosPor: [],
-    comentarios: [],
-    coords: [-6.9504, 37.2614],
-    aprobada: true
-  },
-  {
-    id: 's2',
-    titulo: 'Vertido ilegal junto al río Odiel',
-    cat: 'limpieza',
-    municipio: 'Palos de la Frontera',
-    munId: '21055',
-    dir: 'Paraje El Chorrito',
-    desc: 'Escombros y restos de obra vertidos ilegalmente en zona protegida próxima al paraje natural.',
-    status: 'pendiente',
-    urgencia: 'alta',
-    fecha: '20/04/2025 14:32',
-    createdAt: 1745152320000,
-    anon: false,
-    uid: 'antonio',
-    apoyos: 8,
-    apoyadosPor: [],
-    comentarios: [],
-    coords: [-6.8931, 37.2289],
-    aprobada: true
-  },
-  {
-    id: 's5',
-    titulo: 'Acera levantada por raíces',
-    cat: 'infraestructura',
-    municipio: 'Lepe',
-    munId: '21044',
-    dir: 'C/ Real, 23',
-    desc: 'Las raíces del arbolado han levantado las losetas generando riesgo de tropiezo para personas mayores y carritos.',
-    status: 'proceso',
-    urgencia: 'media',
-    fecha: '15/04/2025 11:20',
-    createdAt: 1744708800000,
-    anon: false,
-    uid: 'antonio',
-    apoyos: 6,
-    apoyadosPor: [],
-    comentarios: [],
-    coords: [-7.2023, 37.2541],
-    aprobada: true
-  },
-  {
-    id: 's7',
-    titulo: 'Ruidos nocturnos recurrentes',
-    cat: 'ruidos',
-    municipio: 'Nerva',
-    munId: '21052',
-    dir: 'C/ Minas, 8',
-    desc: 'Música elevada hasta altas horas de la madrugada durante los fines de semana junto a viviendas.',
-    status: 'nueva',
-    urgencia: 'media',
-    fecha: '08/04/2025 03:12',
-    createdAt: 1744074720000,
-    anon: true,
-    uid: 'antonio',
-    apoyos: 11,
-    apoyadosPor: [],
-    comentarios: [],
-    coords: [-6.5484, 37.6961],
-    aprobada: true
-  }
+  seed('s1', 'Bache profundo en la avenida de Andalucía', 'calzada', '21041', 'Huelva', 'Avenida de Andalucía, 40',
+    'Bache de unos 40 cm junto al paso de peatones. Con lluvia se llena de agua y no se ve.', 'proceso', 'alta', 2, 14, [-6.9504, 37.2614]),
+  seed('s2', 'Tres farolas apagadas junto al colegio', 'alumbrado', '21044', 'Lepe', 'Calle Real, 23',
+    'Llevan más de dos semanas apagadas. Los niños salen de actividades cuando ya es de noche.', 'proceso', 'media', 5, 31, [-7.2023, 37.2541], { uid: 'lucia' }),
+  seed('s3', 'Escombros vertidos en el paraje El Chorrito', 'limpieza', '21055', 'Palos de la Frontera', 'Paraje El Chorrito',
+    'Restos de obra vertidos en una zona protegida cerca del río.', 'abierta', 'alta', 8, 8, [-6.8931, 37.2289], { anon: true }),
+  seed('s4', 'Paso de peatones borrado frente al mercado', 'seguridad', '28079', 'Madrid', 'Calle de Toledo, 120',
+    'Las líneas apenas se ven y los coches no paran. Pasan muchas personas mayores.', 'abierta', 'alta', 1, 9, [-3.7108, 40.4089], { uid: 'lucia' }),
+  seed('s5', 'Contenedores desbordados en la plaza', 'limpieza', '08019', 'Barcelona', 'Plaça del Sortidor',
+    'Los contenedores llevaban tres días sin recogerse y había bolsas en la acera.', 'resuelta', 'media', 12, 22, [2.1611, 41.3720]),
+  seed('s6', 'Árbol caído en el parque de Benicalap', 'zonas-verdes', '46250', 'València', 'Parque de Benicalap',
+    'Un pino grande cayó tras el viento y bloquea el camino principal.', 'resuelta', 'alta', 20, 17, [-0.3920, 39.4950]),
+  seed('s7', 'Acera levantada por las raíces', 'calzada', '41091', 'Sevilla', 'Calle Feria, 88',
+    'Las losetas están levantadas y hay riesgo de tropiezo para carritos y sillas de ruedas.', 'abierta', 'media', 3, 6, [-5.9900, 37.3990], { uid: 'lucia', localidad: 'Macarena' }),
+  seed('s8', 'Obra con ruido de madrugada', 'ruidos', '48020', 'Bilbao', 'Calle Autonomía, 30',
+    'La obra empieza a las 6 de la mañana, antes del horario permitido.', 'proceso', 'baja', 6, 11, [-2.9420, 43.2570], { anon: true }),
+  seed('s9', 'Semáforo averiado en un cruce con mucho tráfico', 'seguridad', '50297', 'Zaragoza', 'Avenida de Madrid con calle Delicias',
+    'El semáforo para peatones está en ámbar intermitente desde el lunes.', 'abierta', 'alta', 0, 4, [-0.9050, 41.6450]),
+  seed('s10', 'Farola caída en el paseo marítimo', 'alumbrado', '15030', 'A Coruña', 'Paseo Marítimo Alcalde Francisco Vázquez',
+    'La farola está en el suelo con los cables a la vista.', 'abierta', 'alta', 4, 12, [-8.4050, 43.3700]),
+  seed('s11', 'Alcantarilla sin tapa en la calzada', 'calzada', '29067', 'Málaga', 'Calle Carretería, 15',
+    'Falta la tapa y han puesto una valla provisional que se cae.', 'resuelta', 'alta', 15, 26, [-4.4250, 36.7240]),
+  seed('s12', 'Papeleras rotas en el paseo de Las Canteras', 'limpieza', '35016', 'Las Palmas de Gran Canaria', 'Paseo de Las Canteras',
+    'Varias papeleras están rotas y la basura acaba en la arena.', 'abierta', 'baja', 9, 5, [-15.4310, 28.1250], { uid: 'lucia' })
+];
+SEED[0].comentarios = [
+  { id: 'c1', uid: 'lucia', authorName: 'Lucía Fernández', authorInitials: 'LF', authorBg: '#fdeee4', authorFg: '#9a3412', text: 'Confirmo, esta mañana seguía igual.', createdAt: daysAgo(1, 9) },
+  { id: 'c2', uid: null, authorName: 'Vecino anónimo', authorInitials: '?', authorBg: '#e7ece9', authorFg: '#3d4a43', text: 'Lo he comunicado también al 010.', createdAt: daysAgo(1, 18) }
 ];
 
 /* ════════════════════════════════════════
@@ -140,7 +83,6 @@ const SEED = [
    ════════════════════════════════════════ */
 let USERS = loadLocalUsers();
 let _reports = loadLocalReports();
-
 function loadLocalUsers() {
   try {
     const raw = localStorage.getItem(LS_USERS);
@@ -179,13 +121,25 @@ function parseFechaMs(fechaStr) {
   return new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]).getTime() || 0;
 }
 
+function defaultHistorial(status, createdAt) {
+  const h = [{ status: 'abierta', at: createdAt }];
+  if (status === 'proceso' || status === 'resuelta') h.push({ status: 'proceso', at: createdAt + 2 * DAY });
+  if (status === 'resuelta') h.push({ status: 'resuelta', at: createdAt + 6 * DAY });
+  if (status === 'revision') return [{ status: 'revision', at: createdAt }];
+  return h;
+}
+
+function isPublic(r) { return !!(ESTADOS[r.status] && ESTADOS[r.status].public); }
+
 function normalizeReport(r) {
   const createdAt = r.createdAt || parseFechaMs(r.fecha) || 0;
   const apoyadosPor = Array.isArray(r.apoyadosPor) ? r.apoyadosPor : [];
   const comentarios = Array.isArray(r.comentarios) ? r.comentarios : [];
+  const status = { nueva: 'abierta', pendiente: 'abierta', resuelto: 'resuelta' }[r.status] || r.status || 'revision';
   return {
     ...r,
-    aprobada: r.aprobada === true,
+    status,
+    historial: Array.isArray(r.historial) ? r.historial : defaultHistorial(status, createdAt),
     apoyos: typeof r.apoyos === 'number' ? r.apoyos : apoyadosPor.length,
     apoyadosPor,
     comentarios,
@@ -231,7 +185,7 @@ function getAllUsers() {
   return Object.values(USERS);
 }
 
-function registerUser({ name, municipio, munId, bio, paletteIdx }) {
+function registerUser({ name, municipio, munId, paletteIdx = 0 }) {
   const cleanName = (name || '').trim();
   if (!cleanName) return null;
   const slugBase = cleanName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
@@ -247,7 +201,6 @@ function registerUser({ name, municipio, munId, bio, paletteIdx }) {
     fg: pal.fg,
     municipio: municipio || '',
     munId: munId || null,
-    bio: (bio || '').trim() || 'Ciudadano activo.',
     guardados: [],
     createdAt: Date.now()
   };
@@ -271,12 +224,12 @@ function updateUserProfile(uid, updates) {
 }
 
 function getAll(uid) {
-  const list = _reports.filter(r => r.aprobada === true || (uid && r.uid === uid));
+  const list = _reports.filter(r => isPublic(r) || (uid && r.uid === uid));
   return list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
 function getPublicReports() {
-  return _reports.filter(r => r.aprobada === true).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  return _reports.filter(isPublic).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 }
 
 function getReportById(id) {
@@ -391,17 +344,32 @@ function nowStr() {
        + ' ' + d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 }
 
-function relativeTime(createdAt, fechaStr) {
-  const ms = createdAt || parseFechaMs(fechaStr);
-  if (!ms) return fechaStr || '';
+function fmtDate(ms) {
+  return ms ? new Date(ms).toLocaleDateString('es-ES', { day: 'numeric', month: 'long' }) : '';
+}
+
+function relativeTime(ms) {
+  if (!ms) return '';
   const diff = Date.now() - ms;
-  if (diff < 60000) return 'Ahora';
+  if (diff < 60000) return 'ahora';
   const mins = Math.floor(diff / 60000);
-  if (mins < 60) return `Hace ${mins} min`;
+  if (mins < 60) return `hace ${mins} min`;
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `Hace ${hrs} h`;
+  if (hrs < 24) return `hace ${hrs} h`;
   const days = Math.floor(hrs / 24);
-  if (days === 1) return 'Ayer';
-  if (days < 7) return `Hace ${days} d`;
-  return (fechaStr || '').split(' ')[0] || new Date(ms).toLocaleDateString('es-ES');
+  if (days === 1) return 'ayer';
+  if (days < 7) return `hace ${days} días`;
+  if (days < 14) return 'hace 1 semana';
+  if (days < 60) return `hace ${Math.floor(days / 7)} semanas`;
+  return fmtDate(ms);
+}
+
+/* Cambia el estado y deja constancia en el historial (para la demo y el futuro panel de moderación). */
+function setStatus(reportId, status) {
+  const r = _reports.find(x => x.id === reportId);
+  if (!r || !ESTADOS[status]) return null;
+  r.status = status;
+  r.historial = (r.historial || []).concat({ status, at: Date.now() });
+  saveLocalReports();
+  return r;
 }
