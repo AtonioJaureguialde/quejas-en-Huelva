@@ -12,14 +12,14 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - `index.html`: solo el armazón (cabecera, menú, `<main>`, pie, barra inferior). Todo lo demás se pinta por JS.
 - `js/app.js`: enrutador por hash (`#/mapa/andalucia/huelva`, `#/incidencia/s1`…), sesión, cabecera/menú/pie y acciones.
 - `js/views.js`: una función por pantalla que devuelve `{ title, desc, html, mount }`.
-- `js/map.js`: `MapView.explore / mini / picker / single` (Leaflet).
+- `js/map.js`: `MapView.explore / mini / picker / single` (Leaflet). El nivel lo marca el zoom (<7 comunidades, <10 provincias, <12 municipios, ≥12 puntos); cada zona con incidencias lleva una capa del color del estado mayoritario y un contador; los puntos solapados se agrupan con su número. Colores de estado: abierta rojo, en proceso azul claro, resuelta verde (`--st-*`).
 - `js/data.js`: datos, estados (`ESTADOS`), categorías y persistencia. `js/geo.js`: territorio (INE). `js/icons.js`: iconos SVG.
 - `css/app.css`: tokens (claro/oscuro) → componentes → páginas. Naranja de texto y botones `#c2410c`; `#f4650c` solo decorativo.
 - Diseño de referencia: lienzo "DenunciaTuCalle · Rediseño" en Claude.
 
 ## Decisiones de producto
 - Cuenta obligatoria para denunciar; público o anónimo a elección; moderación previa de todo.
-- Votos = "Apoyo esta causa". Estados públicos: abierta / en proceso / resuelta (+ en revisión / no publicada, solo autor). Gravedad: alta / media / baja.
+- Votos = "Apoyo esta causa". Tema: por defecto el del dispositivo (claro si no hay preferencia); oscuro/claro manual. Estados públicos: abierta / en proceso / resuelta (+ en revisión / no publicada, solo autor). Gravedad: alta / media / baja.
 - Vocabulario: **denunciar** (acción del vecino, "Mis denuncias") e **incidencia** (lo público). Nada de reporte/feed/stats. Ver `docs/ARQUITECTURA.md`.
 - Geolocalización obligatoria; fotos en el almacenamiento del backend con EXIF eliminado (pendiente).
 - Territorio: CCAA > provincia > municipio (INE) + `localidad` libre (pedanía/aldea/barrio).

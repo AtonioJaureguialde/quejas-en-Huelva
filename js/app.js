@@ -94,10 +94,10 @@ const App = (() => {
       : dn('entrar', 'Entrar o crear cuenta', 'user'))
       + dn('estadisticas', 'Estadísticas', 'chart') + dn('como-funciona', 'Cómo funciona', 'info') + dn('sobre-nosotros', 'Sobre nosotros', 'heart')
       + dn('preguntas-frecuentes', 'Preguntas frecuentes', 'help')
-      + `<button type="button" id="dr-theme">${icon(isDark() ? 'sun' : 'moon')}${isDark() ? 'Tema claro' : 'Tema oscuro'}</button>`
+      + `<button type="button" id="dr-theme">${icon(isDark() ? 'moon' : 'sun')}Tema: ${{ '': 'automático (el del móvil)', light: 'claro', dark: 'oscuro' }[theme()]}</button>`
       + (user ? `<button type="button" id="dr-logout">${icon('logout')}Cerrar sesión</button>` : '')
       + dn('privacidad', 'Privacidad', 'doc') + dn('aviso-legal', 'Aviso legal', 'doc') + dn('cookies', 'Cookies', 'doc');
-    document.getElementById('dr-theme').onclick = () => { setTheme(isDark() ? 'light' : 'dark'); closeDrawer(); };
+    document.getElementById('dr-theme').onclick = () => { setTheme({ '': 'light', light: 'dark', dark: '' }[theme()]); document.getElementById('dr-theme').focus(); };
     const lo = document.getElementById('dr-logout'); if (lo) lo.onclick = () => { closeDrawer(); logout(); };
 
     const acc = current === 'mi-cuenta' || current === 'entrar';
