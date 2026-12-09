@@ -1,4 +1,6 @@
-# Auditoría de seguridad (inicial)
+# Requisitos de seguridad para el backend
+
+El proyecto es un borrador con datos locales: estos hallazgos no son fallos en producción, sino requisitos que el backend definitivo debe cumplir antes de abrir la web al público.
 
 Fecha: 2026-12-08. Alcance: código del repo (cliente). No se ha revisado la consola de Firebase.
 
