@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dtc-espana-v9';
+const CACHE_NAME = 'dtc-v10';
 const ASSETS = [
   './',
   './index.html',
@@ -9,17 +9,13 @@ const ASSETS = [
   './js/map.js',
   './js/app.js',
   './js/landing.js',
-  './js/config.js',
   './municipalities.json',
   './manifest.json',
   './assets/icon-192.png',
   './assets/icon-512.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js',
-  'https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js',
-  'https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js'
+  'https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js'
 ];
 
 self.addEventListener('install', (e) => {

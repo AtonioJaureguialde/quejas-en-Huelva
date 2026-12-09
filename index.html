@@ -8,7 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
   <meta name="description" content="Plataforma ciudadana para denunciar problemas urbanos en toda España: baches, alumbrado, vertidos y más"/>
   <title>DenunciaTuCalle · Denuncias ciudadanas en toda España</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='12' fill='%23059669'/><path d='M24 10C18.48 10 14 14.48 14 20c0 8 10 18 10 18s10-10 10-18c0-5.52-4.48-10-10-10z' fill='%23ffffff'/><circle cx='24' cy='20' r='3.5' fill='%23059669'/></svg>"/>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='12' fill='%23f4650c'/><path d='M24 10C18.48 10 14 14.48 14 20c0 8 10 18 10 18s10-10 10-18c0-5.52-4.48-10-10-10z' fill='%23ffffff'/><circle cx='24' cy='20' r='3.5' fill='%23f4650c'/></svg>"/>
+  <link rel="apple-touch-icon" href="assets/icon-192.png"/>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
   <link rel="stylesheet" href="css/app.css"/>
   <link rel="manifest" href="manifest.json"/>
@@ -127,7 +128,7 @@
         </section>
 
         <!-- 2. PULSO EN VIVO -->
-        <section class="pulse-strip" aria-label="Resumen en tiempo real">
+        <section class="pulse-strip" aria-label="Resumen de actividad">
           <div class="pulse-strip-inner" id="pulse-strip"></div>
         </section>
 
@@ -205,15 +206,8 @@
           </div>
         </section>
 
-        <!-- 4. ESTADÍSTICAS DE LA PROVINCIA -->
-        <section class="landing-section" id="sec-comunidad" aria-label="Estadísticas de la provincia">
-          <div class="section-hdr">
-            <div>
-              <div class="section-kicker">Transparencia</div>
-              <h2 class="section-title">Estado de la provincia</h2>
-              <p class="section-sub">Métricas agregadas y progreso de resolución en tiempo real</p>
-            </div>
-          </div>
+        <!-- 4. ESTADÍSTICAS -->
+        <section class="landing-section" id="sec-comunidad" aria-label="Estadísticas">
           <div id="stats-content"></div>
         </section>
 
@@ -230,7 +224,7 @@
             <div class="step-card">
               <div class="step-num">1</div>
               <div class="step-title">Señala en el mapa</div>
-              <div class="step-desc">Usa el botón de denuncia rápida, tu ubicación GPS o mantén pulsado sobre la calle exacta en el mapa de Huelva.</div>
+              <div class="step-desc">Usa el botón de denuncia rápida, tu ubicación GPS o mantén pulsado sobre la calle exacta en el mapa.</div>
             </div>
             <div class="step-card">
               <div class="step-num">2</div>
@@ -346,7 +340,7 @@
           </div>
           <div class="footer-bottom">
             <span>© 2026 DenunciaTuCalle · España</span>
-            <span>Datos sincronizados en tiempo real · PWA</span>
+            <span>Versión de prueba · datos de ejemplo</span>
           </div>
         </footer>
 
@@ -599,12 +593,8 @@
 </div>
 
 <!-- Scripts -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
-<script src="js/config.js"></script>
 <script src="js/geo.js"></script>
 <script src="js/data.js"></script>
 <script src="js/ui.js"></script>

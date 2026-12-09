@@ -2,16 +2,16 @@
 
 Plataforma ciudadana sin ánimo de lucro para denunciar problemas urbanos en toda España, con mapa.
 
-**Estado: BORRADOR en desarrollo.** HTML/CSS/JS con datos locales (localStorage). No hay backend conectado: el código de Firebase de `config.js`/`data.js` es un resto del prototipo y no se usa. El objetivo de esta fase es pulir diseño, UX, accesibilidad, textos y modelo de datos antes de migrar.
+**Estado: BORRADOR en desarrollo.** HTML/CSS/JS con datos locales (localStorage). No hay backend: los datos viven en localStorage (claves `dtc2_*`). El objetivo de esta fase es pulir diseño, UX, accesibilidad, textos y modelo de datos antes de migrar.
 
 ## Stack actual
-HTML/CSS/JS vanilla (sin build), PWA (`sw.js`, `manifest.json`), Leaflet + OpenStreetMap, TopoJSON (`municipalities.json`, ids INE), Firebase Firestore (colecciones `usuarios`, `incidencias`) con fallback a localStorage. Despliegue: Netlify (rama de producción = `main`).
+HTML/CSS/JS vanilla (sin build), PWA (`sw.js`, `manifest.json`), Leaflet + OpenStreetMap, TopoJSON (`municipalities.json`, ids INE), datos en localStorage. Despliegue: Netlify (rama de producción = `main`).
 Destino previsto: Astro (front) + backend por decidir; recomendación actual Supabase (Postgres + PostGIS, Auth, Storage, RLS, región UE). WordPress, si se usa, solo para blog/páginas. Banahosting solo sirve para Astro estático.
 
 ## Decisiones de producto
 - Cuenta obligatoria para denunciar; público o anónimo a elección; moderación previa de todo.
 - Votos = "Apoyo esta causa". Estados: pendiente / en proceso / resuelto. Gravedad: alta / media / baja (no existe "urgente").
-- Geolocalización obligatoria; fotos en Firebase Storage con EXIF eliminado (pendiente).
+- Geolocalización obligatoria; fotos en el almacenamiento del backend con EXIF eliminado (pendiente).
 - Territorio: CCAA > provincia > municipio (INE) + `localidad` libre (pedanía/aldea/barrio).
 - Sin página de contacto (redes en el pie). Header dual según sesión.
 - Paleta: #1a3a2a (marca) y #f4650c (acento). Fuentes: Lora (títulos) + Manrope.

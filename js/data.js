@@ -1,7 +1,8 @@
-/* data.js — state store, constants, Firebase Firestore real-time sync, localStorage fallback */
+/* data.js — estado en memoria, constantes y persistencia en localStorage (borrador sin backend) */
 
-/* Usuarios eliminados: sus datos no se muestran aunque sigan en Firestore o en localStorage */
-const REMOVED_UIDS = ['imanol'];
+/* Claves de localStorage. El sufijo de versión descarta datos de prototipos anteriores. */
+const LS_USERS = 'dtc2_users';
+const LS_REPORTS = 'dtc2_reports';
 
 const AVATAR_PALETTES = [
   { bg: '#e0f2fe', fg: '#0369a1' },
@@ -139,44 +140,27 @@ const SEED = [
    ════════════════════════════════════════ */
 let USERS = loadLocalUsers();
 let _reports = loadLocalReports();
-let db = null;
-let firebaseEnabled = false;
-let firestoreSynced = false;
 
 function loadLocalUsers() {
   try {
-    const raw = localStorage.getItem('dtc_users');
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      REMOVED_UIDS.forEach(u => delete parsed[u]);
-      return { ...DEFAULT_USERS, ...parsed };
-    }
+    const raw = localStorage.getItem(LS_USERS);
+    if (raw) return { ...DEFAULT_USERS, ...JSON.parse(raw) };
   } catch (_) {}
   return JSON.parse(JSON.stringify(DEFAULT_USERS));
 }
 
 function saveLocalUsers() {
   try {
-    localStorage.setItem('dtc_users', JSON.stringify(USERS));
+    localStorage.setItem(LS_USERS, JSON.stringify(USERS));
   } catch (_) {}
 }
 
 function loadLocalReports() {
   try {
-    const raw = localStorage.getItem('dtc_reports');
+    const raw = localStorage.getItem(LS_REPORTS);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return stripRemovedUsers(parsed.map(normalizeReport));
-    }
-    // Migrate legacy keys if present
-    const pub = JSON.parse(localStorage.getItem('dtc_pub') || '[]');
-    const uAnt = JSON.parse(localStorage.getItem('dtc_u_antonio') || '[]');
-    if (pub.length || uAnt.length) {
-      const map = new Map();
-      SEED.forEach(s => map.set(s.id, normalizeReport(s)));
-      pub.forEach(r => map.set(r.id, normalizeReport({ ...r, aprobada: true })));
-      uAnt.forEach(r => map.set(r.id, normalizeReport({ ...r, aprobada: !!r.aprobada })));
-      return Array.from(map.values());
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed.map(normalizeReport);
     }
   } catch (_) {}
   return SEED.map(normalizeReport);
@@ -184,7 +168,7 @@ function loadLocalReports() {
 
 function saveLocalReports() {
   try {
-    localStorage.setItem('dtc_reports', JSON.stringify(_reports));
+    localStorage.setItem(LS_REPORTS, JSON.stringify(_reports));
   } catch (_) {}
 }
 
@@ -195,24 +179,12 @@ function parseFechaMs(fechaStr) {
   return new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]).getTime() || 0;
 }
 
-function stripRemovedUsers(list) {
-  return list
-    .filter(r => !REMOVED_UIDS.includes(r.uid))
-    .map(r => {
-      const comentarios = (r.comentarios || []).filter(c => !REMOVED_UIDS.includes(c.uid));
-      const apoyadosPor = (r.apoyadosPor || []).filter(u => !REMOVED_UIDS.includes(u));
-      const quitados = (r.apoyadosPor || []).length - apoyadosPor.length;
-      return { ...r, comentarios, apoyadosPor, apoyos: Math.max(0, (r.apoyos || 0) - quitados) };
-    });
-}
-
 function normalizeReport(r) {
   const createdAt = r.createdAt || parseFechaMs(r.fecha) || 0;
   const apoyadosPor = Array.isArray(r.apoyadosPor) ? r.apoyadosPor : [];
   const comentarios = Array.isArray(r.comentarios) ? r.comentarios : [];
   return {
-    ...(typeof GEO !== 'undefined' && GEO.ready ? GEO.resolveLegacy(r) : r),
-    urgencia: r.urgencia === 'urgente' ? 'alta' : r.urgencia,   // el estado "urgente" ya no existe
+    ...r,
     aprobada: r.aprobada === true,
     apoyos: typeof r.apoyos === 'number' ? r.apoyos : apoyadosPor.length,
     apoyadosPor,
@@ -281,9 +253,6 @@ function registerUser({ name, municipio, munId, bio, paletteIdx }) {
   };
   USERS[id] = userObj;
   saveLocalUsers();
-  if (firebaseEnabled && db) {
-    db.collection('usuarios').doc(id).set(userObj).catch(err => console.warn('Error guardando usuario:', err));
-  }
   return userObj;
 }
 
@@ -298,9 +267,6 @@ function updateUserProfile(uid, updates) {
   };
   USERS[uid] = updated;
   saveLocalUsers();
-  if (firebaseEnabled && db) {
-    db.collection('usuarios').doc(uid).set(updated, { merge: true }).catch(err => console.warn('Error actualizando perfil:', err));
-  }
   return updated;
 }
 
@@ -336,21 +302,12 @@ function createReport(reportData) {
   const report = normalizeReport(reportData);
   _reports.unshift(report);
   saveLocalReports();
-
-  if (firebaseEnabled && db) {
-    db.collection('incidencias').doc(report.id).set(report)
-      .catch(err => console.error('Error al crear incidencia en Firestore:', err));
-  }
   return report;
 }
 
 function deleteReport(reportId) {
   _reports = _reports.filter(r => r.id !== reportId);
   saveLocalReports();
-  if (firebaseEnabled && db) {
-    db.collection('incidencias').doc(reportId).delete()
-      .catch(err => console.error('Error al eliminar incidencia:', err));
-  }
 }
 
 function toggleSupport(reportId, uid) {
@@ -373,13 +330,6 @@ function toggleSupport(reportId, uid) {
   }
   report.apoyadosPor = nextApoyados;
   saveLocalReports();
-
-  if (firebaseEnabled && db) {
-    db.collection('incidencias').doc(reportId).update({
-      apoyos: report.apoyos,
-      apoyadosPor: nextApoyados
-    }).catch(err => console.error('Error al actualizar apoyo:', err));
-  }
   return { supported: !wasOn, count: report.apoyos };
 }
 
@@ -403,12 +353,6 @@ function addComment(reportId, user, text) {
   if (!Array.isArray(report.comentarios)) report.comentarios = [];
   report.comentarios.push(comment);
   saveLocalReports();
-
-  if (firebaseEnabled && db) {
-    db.collection('incidencias').doc(reportId).update({
-      comentarios: firebase.firestore.FieldValue.arrayUnion(comment)
-    }).catch(err => console.error('Error al guardar comentario:', err));
-  }
   return comment;
 }
 
@@ -417,12 +361,6 @@ function deleteComment(reportId, commentId) {
   if (!report || !Array.isArray(report.comentarios)) return;
   report.comentarios = report.comentarios.filter(c => c.id !== commentId);
   saveLocalReports();
-
-  if (firebaseEnabled && db) {
-    db.collection('incidencias').doc(reportId).update({
-      comentarios: report.comentarios
-    }).catch(err => console.error('Error al eliminar comentario:', err));
-  }
 }
 
 function toggleBookmark(uid, reportId) {
@@ -440,11 +378,6 @@ function toggleBookmark(uid, reportId) {
   }
   USERS[uid] = { ...user, guardados: list };
   saveLocalUsers();
-
-  if (firebaseEnabled && db) {
-    db.collection('usuarios').doc(uid).set({ ...USERS[uid] }, { merge: true })
-      .catch(err => console.warn('Error al guardar marcador:', err));
-  }
   return saved;
 }
 
@@ -472,100 +405,3 @@ function relativeTime(createdAt, fechaStr) {
   if (days < 7) return `Hace ${days} d`;
   return (fechaStr || '').split(' ')[0] || new Date(ms).toLocaleDateString('es-ES');
 }
-
-/* Cuando carga la geografía, completa munId en datos antiguos (sólo traían nombre) */
-function backfillMunIds() {
-  if (typeof GEO === 'undefined' || !GEO.ready) return;
-  _reports = _reports.map(GEO.resolveLegacy);
-  saveLocalReports();
-}
-
-/* Borra en Firestore lo que quede de los usuarios eliminados (idempotente) */
-let _purgeDone = false;
-function purgeRemovedUsers(docs) {
-  if (_purgeDone || !db) return;
-  _purgeDone = true;
-  REMOVED_UIDS.forEach(uid => {
-    db.collection('usuarios').doc(uid).delete().catch(() => {});
-    docs.forEach(r => {
-      if (r.uid === uid) {
-        db.collection('incidencias').doc(r.id).delete().catch(() => {});
-        return;
-      }
-      const comentarios = (r.comentarios || []).filter(c => c.uid !== uid);
-      const apoyadosPor = (r.apoyadosPor || []).filter(u => u !== uid);
-      if (comentarios.length !== (r.comentarios || []).length || apoyadosPor.length !== (r.apoyadosPor || []).length) {
-        const apoyos = Math.max(0, (r.apoyos || 0) - ((r.apoyadosPor || []).length - apoyadosPor.length));
-        db.collection('incidencias').doc(r.id).update({ comentarios, apoyadosPor, apoyos }).catch(() => {});
-      }
-    });
-  });
-}
-
-/* ════════════════════════════════════════
-   FIREBASE FIRESTORE REAL-TIME SYNC
-   ════════════════════════════════════════ */
-function initFirebase() {
-  if (typeof firebase === 'undefined') {
-    console.warn('Firebase SDK no cargado. Funcionando en modo local.');
-    return;
-  }
-  if (typeof FIREBASE_CONFIG === 'undefined' || !FIREBASE_CONFIG.apiKey || FIREBASE_CONFIG.apiKey === 'YOUR_API_KEY') {
-    console.warn('Firebase no configurado en js/config.js. Funcionando en modo local.');
-    return;
-  }
-
-  try {
-    if (!firebase.apps.length) {
-      firebase.initializeApp(FIREBASE_CONFIG);
-    }
-    db = firebase.firestore();
-    firebaseEnabled = true;
-
-    // 1. Escuchar usuarios en tiempo real
-    db.collection('usuarios').onSnapshot((snap) => {
-      snap.forEach(doc => {
-        const data = doc.data();
-        if (REMOVED_UIDS.includes(doc.id)) { delete USERS[doc.id]; return; }
-        if (data && doc.id) {
-          USERS[doc.id] = { ...(USERS[doc.id] || {}), ...data, id: doc.id };
-        }
-      });
-      saveLocalUsers();
-      if (typeof App !== 'undefined' && App.onUsersUpdated) App.onUsersUpdated();
-    }, () => {});
-
-    // 2. Escuchar incidencias en tiempo real
-    db.collection('incidencias').onSnapshot((snapshot) => {
-      if (snapshot.empty) {
-        SEED.forEach(item => {
-          db.collection('incidencias').doc(item.id).set(item);
-        });
-        return;
-      }
-
-      const incoming = [];
-      snapshot.forEach(doc => {
-        incoming.push(normalizeReport({ id: doc.id, ...doc.data() }));
-      });
-
-      _reports = stripRemovedUsers(incoming);
-      firestoreSynced = true;
-      purgeRemovedUsers(incoming);
-      saveLocalReports();
-
-      if (typeof App !== 'undefined' && App.renderAll) {
-        App.renderAll();
-        if (typeof AppMap !== 'undefined' && AppMap.renderPins) {
-          AppMap.renderPins();
-        }
-      }
-    }, (error) => {
-      console.error('Error en el listener de Firestore:', error);
-    });
-  } catch (e) {
-    console.error('Error al inicializar Firebase:', e);
-  }
-}
-
-setTimeout(initFirebase, 40);
