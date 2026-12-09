@@ -15,7 +15,7 @@ Una tarea = una rama = un PR. Se marca `[x]` al fusionar. Orden: limpiar → red
 - [ ] **9. Accesibilidad de teclado y lector.** Casi hecha en el rediseño (axe sin errores salvo pines muy juntos en el mapa); falta probar con lector de pantalla real. 39 elementos clicables → botones/enlaces, foco en modales, `aria-live`.
 - [ ] **10. Páginas legales.** Estructura creada con campos [PENDIENTE]; falta el texto y la revisión profesional. Privacidad, aviso legal, cookies (borrador para revisión profesional).
 - [ ] **11. Datos de ejemplo y cifras.** Ejemplos ya repartidos por 10 comunidades; las cifras del manifiesto se han retirado. Falta: verificar o quitar cifras del manifiesto.
-- [ ] **12. Pedanías y aldeas.** Nomenclátor del INE.
+- [ ] **12. Pedanías y aldeas.** Nomenclátor del INE. Integración hecha: `scripts/nomenclator.mjs` convierte la relación de unidades poblacionales del INE en `data/nomenclator/<provincia>.json`, que se carga bajo demanda y alimenta las sugerencias de "Barrio, pedanía o aldea"; si la localidad coincide se guarda su código INE en `locId`. Falta: descargar el fichero del INE (https://www.ine.es/nomen2/, CSV), ejecutar `node scripts/nomenclator.mjs <fichero.csv> <año>` y subir `data/nomenclator/`. Sin esos ficheros todo sigue funcionando como texto libre.
 - [ ] **13. Modelo de datos final.** Esquema listo para backend.
 
 ## Fase 2 · Producción

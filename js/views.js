@@ -538,7 +538,8 @@ Views.denunciar = () => {
           place.innerHTML = `<span class="ico">${icon('pin')}</span><div>${m
             ? `<div style="font-weight:800">${esc(m.name)}</div><div class="muted" style="font-size:14px">${esc(ch.prov.name)} · ${esc(ch.ccaa.name)}${pick.zoom < 15 ? ' · acerca más el mapa para marcar la calle' : ''}</div>`
             : `<div style="font-weight:800">Elige el punto en el mapa</div><div class="muted" style="font-size:14px">Busca tu municipio o usa tu ubicación.</div>`}</div>`;
-          document.getElementById('f-loc-list').innerHTML = m ? GEO.localidadesDe(m.id).map(l => `<option value="${esc(l)}"></option>`).join('') : '';
+          const dl = document.getElementById('f-loc-list');
+          if (dl.dataset.mun !== (m ? m.id : '')) GEO.fillLocalidades(dl, m ? m.id : '');
         };
         const pk = MapView.picker(document.getElementById('pk-map'), { center: d.coords, onPick: p => { pick = p; showPlace(); } });
         App.track(pk);
@@ -559,6 +560,7 @@ Views.denunciar = () => {
           if (pick.zoom < 15) { err.textContent = 'Acerca más el mapa hasta ver las calles y coloca el pin en el punto exacto.'; err.hidden = false; return; }
           Object.assign(d, { coords: pick.coords, munId: pick.mun.id, municipio: pick.mun.name,
             dir: document.getElementById('f-dir').value.trim(), localidad: document.getElementById('f-loc').value.trim(), step: 2 });
+          d.locId = GEO.codigoLocalidad(d.munId, d.localidad);
           App.render();
         };
       }

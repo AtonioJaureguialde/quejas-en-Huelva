@@ -60,7 +60,7 @@ Barra inferior: **Inicio · Mapa · [＋ Denunciar] · Incidencias · Cuenta**. 
 | Lista pública | **Incidencias** | Feed, Feed social |
 | Respaldo de otros vecinos | botón **Apoyo esta causa** · cifra "128 apoyos" | likes, votos, vecinos afectados |
 | Gravedad | **Alta · Media · Baja** | urgente, prioridad |
-| Territorio | comunidad · provincia · municipio · localidad (pedanía, aldea o barrio) | provincia como sinónimo de "zona" |
+| Territorio | comunidad · provincia · municipio · localidad (pedanía, aldea o barrio; sugerida desde el Nomenclátor del INE) | provincia como sinónimo de "zona" |
 | Estadísticas | **Estadísticas** | Stats |
 | Tratamiento | **tú** (tuteo), frases cortas, sin tecnicismos | usted, "PWA", "tiempo real" |
 

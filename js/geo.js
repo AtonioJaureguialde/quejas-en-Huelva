@@ -5,7 +5,10 @@
  *  - provincia: id INE de 2 dígitos.
  *  - CCAA: id propio del atlas (01..19).
  * Pedanías, aldeas y barrios no vienen en este atlas: se guardan como texto libre
- * en `localidad` dentro del municipio (ver GEO.localidadesDe).
+ * en `localidad` dentro del municipio. Las sugerencias salen del Nomenclátor del INE
+ * (data/nomenclator/<provincia>.json, generado con scripts/nomenclator.mjs y cargado
+ * bajo demanda) más las localidades ya usadas en otras incidencias (ver GEO.localidadesDe).
+ * Si la localidad elegida está en el nomenclátor se guarda también su código (`locId`).
  */
 const GEO = (() => {
   // Provincia INE -> CCAA (ids del atlas)
@@ -150,12 +153,54 @@ const GEO = (() => {
     return hit ? munById[String(hit.f.id)] : null;
   }
 
-  /** Localidades (pedanías, aldeas, barrios) ya usadas en incidencias de un municipio. */
-  function localidadesDe(munId) {
-    const set = new Set();
-    (typeof getAll === 'function' ? getAll(null) : []).forEach(r => { if (r.munId === munId && r.localidad) set.add(r.localidad); });
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'es'));
+  /* ── Nomenclátor del INE (pedanías, aldeas, núcleos) ── */
+  const nomen = {};          // provincia -> { munId: [[nombre, código], …] } (o {} si no hay fichero)
+  const nomenLoading = {};
+  /** Carga (una sola vez) el nomenclátor de una provincia. Nunca falla: sin fichero devuelve {}. */
+  function loadNomen(pid) {
+    if (!pid) return Promise.resolve({});
+    if (nomen[pid]) return Promise.resolve(nomen[pid]);
+    if (!nomenLoading[pid]) {
+      nomenLoading[pid] = fetch(`data/nomenclator/${pid}.json`)
+        .then(r => (r.ok ? r.json() : { m: {} }))
+        .then(j => (j && j.m) || {})
+        .catch(() => ({}))
+        .then(m => (nomen[pid] = m));
+    }
+    return nomenLoading[pid];
   }
+  const nomenOf = munId => (nomen[String(munId).slice(0, 2)] || {})[munId] || [];
+
+  /** Sugerencias de localidad para un municipio: nomenclátor (si ya está cargado) + las usadas en incidencias. */
+  function localidadesDe(munId) {
+    if (!munId) return [];
+    const seen = new Map();
+    nomenOf(munId).forEach(([n]) => seen.set(norm(n), n));
+    (typeof getAll === 'function' ? getAll(null) : []).forEach(r => {
+      if (r.munId === munId && r.localidad && !seen.has(norm(r.localidad))) seen.set(norm(r.localidad), r.localidad);
+    });
+    return Array.from(seen.values()).sort((a, b) => a.localeCompare(b, 'es'));
+  }
+
+  /** Código INE de la localidad si el texto coincide con una entrada del nomenclátor; si no, ''. */
+  function codigoLocalidad(munId, nombre) {
+    const n = norm(nombre);
+    if (!n) return '';
+    const hit = nomenOf(munId).find(([name]) => norm(name) === n);
+    return hit ? hit[1] : '';
+  }
+
+  /** Rellena un <datalist> con las localidades del municipio (ahora y otra vez al cargar el nomenclátor). */
+  function fillLocalidades(datalist, munId) {
+    if (!datalist) return;
+    const paint = () => {
+      datalist.innerHTML = localidadesDe(munId).map(l => `<option value="${escAttr(l)}"></option>`).join('');
+    };
+    datalist.dataset.mun = munId || '';
+    paint();
+    if (munId) loadNomen(String(munId).slice(0, 2)).then(() => { if (datalist.dataset.mun === munId) paint(); });
+  }
+  const escAttr = s => (typeof escapeHTML === 'function' ? escapeHTML(String(s)) : String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`));
 
   /** Rellena munId en datos antiguos que sólo traían el nombre (se asumía Huelva). */
   const api = {
@@ -166,7 +211,8 @@ const GEO = (() => {
     get muns() { return MUN; },
     ccaaById: id => ccaaById[id], provById: id => provById[id], munById: id => munById[id],
     ccaaOfProv, provsOfCcaa, munsOfProv, chainOf, search,
-    ccaaFeatures, provFeatures, munFeatures, featureOf, locate, localidadesDe,
+    ccaaFeatures, provFeatures, munFeatures, featureOf, locate,
+    loadNomen, localidadesDe, codigoLocalidad, fillLocalidades,
     /** Nombre legible "Municipio (Provincia)" a partir de un informe. */
     labelOf(r) {
       const c = r && r.munId ? chainOf(r.munId) : null;
@@ -227,8 +273,7 @@ const GeoPicker = (() => {
   function fillLoc(p) {
     const dl = document.getElementById(`${p}-loc-list`);
     if (!dl) return;
-    const mid = document.getElementById(`${p}-mun`).value;
-    dl.innerHTML = mid ? GEO.localidadesDe(mid).map(l => `<option value="${esc(l)}"></option>`).join('') : '';
+    GEO.fillLocalidades(dl, document.getElementById(`${p}-mun`).value);
   }
 
   /** Fija el selector a un municipio concreto (p. ej. desde el mapa o el GPS). */
@@ -237,13 +282,14 @@ const GeoPicker = (() => {
     fill(p, munId);
   }
 
-  /** Lee el valor: { munId, municipio, localidad } o null si falta el municipio. */
+  /** Lee el valor: { munId, municipio, localidad, locId } o null si falta el municipio. */
   function get(p) {
     const sm = document.getElementById(`${p}-mun`);
     if (!sm || !sm.value) return null;
     const m = GEO.munById(sm.value);
     const loc = document.getElementById(`${p}-loc`);
-    return { munId: sm.value, municipio: m ? m.name : '', localidad: loc ? loc.value.trim() : '' };
+    const localidad = loc ? loc.value.trim() : '';
+    return { munId: sm.value, municipio: m ? m.name : '', localidad, locId: GEO.codigoLocalidad(sm.value, localidad) };
   }
 
   function clear(p) {
