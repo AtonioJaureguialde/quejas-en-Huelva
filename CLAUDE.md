@@ -10,10 +10,11 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 
 ## Decisiones de producto
 - Cuenta obligatoria para denunciar; público o anónimo a elección; moderación previa de todo.
-- Votos = "Apoyo esta causa". Estados: pendiente / en proceso / resuelto. Gravedad: alta / media / baja (no existe "urgente").
+- Votos = "Apoyo esta causa". Estados públicos: abierta / en proceso / resuelta (+ en revisión / no publicada, solo autor). Gravedad: alta / media / baja.
+- Vocabulario: **denunciar** (acción del vecino, "Mis denuncias") e **incidencia** (lo público). Nada de reporte/feed/stats. Ver `docs/ARQUITECTURA.md`.
 - Geolocalización obligatoria; fotos en el almacenamiento del backend con EXIF eliminado (pendiente).
 - Territorio: CCAA > provincia > municipio (INE) + `localidad` libre (pedanía/aldea/barrio).
-- Sin página de contacto (redes en el pie). Header dual según sesión.
+- Sin página de contacto (redes en el pie). Header dual según sesión: sin cuenta Mapa · Incidencias · Cómo funciona · Sobre nosotros · FAQ; con cuenta Mapa · Incidencias · Mis denuncias · Estadísticas.
 - Paleta: #1a3a2a (marca) y #f4650c (acento). Fuentes: Lora (títulos) + Manrope.
 
 ## Flujo de trabajo

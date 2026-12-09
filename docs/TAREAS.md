@@ -4,8 +4,8 @@ Una tarea = una rama = un PR. Se marca `[x]` al fusionar. Orden: limpiar → red
 
 ## Fase 1 · Borrador pulido (HTML/CSS/JS, datos locales)
 
-- [ ] **1. Limpiar código en desuso.** Quitar Firebase (scripts CDN, `config.js`, sincronización, purga de Imanol), código legacy de Huelva, CSS sin uso (`login-*`…), iconos duplicados (2 × 476 KB), revisar `sw.js` y textos de Huelva. Sin cambios visibles.
-- [ ] **2. Arquitectura de contenidos y glosario.** Pantallas, qué va en cada una y vocabulario (denuncia / incidencia / apoyo).
+- [x] **1. Limpiar código en desuso.** (PR 8) Quitar Firebase (scripts CDN, `config.js`, sincronización, purga de Imanol), código legacy de Huelva, CSS sin uso (`login-*`…), iconos duplicados (2 × 476 KB), revisar `sw.js` y textos de Huelva. Sin cambios visibles.
+- [x] **2. Arquitectura de contenidos y glosario.** (PR 9, `docs/ARQUITECTURA.md`) Pantallas, qué va en cada una y vocabulario (denuncia / incidencia / apoyo).
 - [ ] **3. Propuesta de rediseño (para aprobar).** Home, mapa, denunciar y detalle en móvil y escritorio, sin redundancias.
 - [ ] **4. Sistema de diseño accesible.** Tokens con contraste AA, tipografía, espaciado, foco visible, componentes, zoom, `prefers-reduced-motion`, favicon.
 - [ ] **5. Nueva home.** Titular arriba, una franja de cifras (oculta a 0), sin feed ni dashboard, `h1` correcto.
