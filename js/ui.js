@@ -303,7 +303,7 @@ const UI = (() => {
     if (!el) return;
     el.innerHTML = `
       <div class="page-title">Estadísticas · España</div>
-      <div class="page-sub">Resumen en tiempo real de la actividad ciudadana</div>
+      <div class="page-sub">Resumen de la actividad ciudadana</div>
 
       <div class="kpi-grid">
         <div class="kpi-card">

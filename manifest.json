@@ -1,7 +1,7 @@
 {
-  "name": "DenunciaTuCalle Huelva",
+  "name": "DenunciaTuCalle",
   "short_name": "DenunciaTuCalle",
-  "description": "Plataforma ciudadana de incidencias de la provincia de Huelva",
+  "description": "Plataforma ciudadana para denunciar problemas urbanos en toda España",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#1a3a2a",

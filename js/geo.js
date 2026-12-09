@@ -74,14 +74,6 @@ const GEO = (() => {
     return { mun: m, prov: p, ccaa: c };
   }
 
-  /** Busca municipio por nombre (para datos antiguos sin id). Prefiere la provincia indicada. */
-  function findMunByName(name, provHint) {
-    const n = norm(name);
-    if (!n) return null;
-    const pool = provHint ? MUN.filter(m => m.prov === provHint) : MUN;
-    return pool.find(m => m.n === n) || (provHint ? null : MUN.find(m => m.n === n)) || null;
-  }
-
   /** Búsqueda por texto en municipios, provincias y CCAA. */
   function search(q, limit = 12) {
     const n = norm(q);
@@ -166,12 +158,6 @@ const GEO = (() => {
   }
 
   /** Rellena munId en datos antiguos que sólo traían el nombre (se asumía Huelva). */
-  function resolveLegacy(r) {
-    if (r.munId) return r;
-    const m = findMunByName(r.municipio, '21') || findMunByName(r.municipio);
-    return m ? { ...r, munId: m.id } : r;
-  }
-
   const api = {
     load, norm, slug,
     get ready() { return !!topo; },
@@ -179,8 +165,8 @@ const GEO = (() => {
     get provs() { return PROV; },
     get muns() { return MUN; },
     ccaaById: id => ccaaById[id], provById: id => provById[id], munById: id => munById[id],
-    ccaaOfProv, provsOfCcaa, munsOfProv, chainOf, findMunByName, search,
-    ccaaFeatures, provFeatures, munFeatures, featureOf, locate, localidadesDe, resolveLegacy,
+    ccaaOfProv, provsOfCcaa, munsOfProv, chainOf, search,
+    ccaaFeatures, provFeatures, munFeatures, featureOf, locate, localidadesDe,
     /** Nombre legible "Municipio (Provincia)" a partir de un informe. */
     labelOf(r) {
       const c = r && r.munId ? chainOf(r.munId) : null;

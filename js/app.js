@@ -21,7 +21,7 @@ const App = (() => {
     UI.populateMunicipioSelects();
     UI.renderLoginProfiles();
 
-    const savedUid = localStorage.getItem('dtc_session_uid');
+    const savedUid = localStorage.getItem('dtc2_session_uid');
     if (savedUid && USERS[savedUid]) {
       currentUser = getUser(savedUid);
       UI.applyUser(currentUser);
@@ -32,7 +32,7 @@ const App = (() => {
     showView('landing');
     renderAll();
     updateNotifDot();
-    GEO.load().then(() => { backfillMunIds(); UI.populateMunicipioSelects(); renderAll(); AppMap.init(); });
+    GEO.load().then(() => { UI.populateMunicipioSelects(); renderAll(); AppMap.init(); });
   }
 
   /* ── Theme ── */
@@ -89,7 +89,7 @@ const App = (() => {
 
   function login(uid) {
     currentUser = getUser(uid);
-    localStorage.setItem('dtc_session_uid', currentUser.id);
+    localStorage.setItem('dtc2_session_uid', currentUser.id);
     UI.applyUser(currentUser);
     closeAllModals();
     renderAll();
@@ -105,7 +105,7 @@ const App = (() => {
 
   function logout() {
     currentUser = null;
-    localStorage.removeItem('dtc_session_uid');
+    localStorage.removeItem('dtc2_session_uid');
     pendingAuthAction = null;
     closeAllModals();
     UI.applyUser(null);
@@ -152,14 +152,6 @@ const App = (() => {
     }
   }
 
-  function onUsersUpdated() {
-    UI.renderLoginProfiles();
-    if (currentUser) {
-      currentUser = getUser(currentUser.id);
-      UI.applyUser(currentUser);
-      renderAll();
-    }
-  }
 
   /* ── View & Section Routing ── */
   function showView(v) {
@@ -607,7 +599,6 @@ const App = (() => {
     toggleRegisterPane,
     selectRegPalette,
     submitRegister,
-    onUsersUpdated,
     showView,
     goToSection,
     filtrar,
