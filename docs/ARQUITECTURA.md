@@ -1,6 +1,6 @@
 # Arquitectura de contenidos y glosario
 
-Estado: **propuesta para aprobar** · 2026-12-09
+Estado: **aprobada** · 2026-12-09
 Objetivo: que cada pantalla tenga una sola función, sin repetir contenido, y que la estructura sirva igual en el borrador y en Astro.
 
 ## 1. Situación actual (el problema)
@@ -12,9 +12,9 @@ Hoy casi todo está en una sola página larga: mapa, carrusel, formulario rápid
 | Página | Ruta (Astro) | Función única | Quién |
 |---|---|---|---|
 | **Inicio** | `/` | Explicar qué es y llevar a denunciar o a ver tu zona | Todos |
-| **Mapa** | `/mapa` · `/mapa/andalucia/huelva/lepe` | Explorar denuncias por territorio. Las rutas por zona son las páginas SEO | Todos |
-| **Denuncias** | `/denuncias` | Lista con filtros (zona, categoría, estado, orden). Sustituye al "feed" | Todos |
-| **Detalle** | `/denuncia/:id` | Ver una denuncia, apoyarla, comentar, compartir. Página propia, enlazable | Todos |
+| **Mapa** | `/mapa` · `/mapa/andalucia/huelva/lepe` | Explorar incidencias por territorio. Las rutas por zona son las páginas SEO | Todos |
+| **Incidencias** | `/incidencias` | Lista con filtros (zona, categoría, estado, orden). Sustituye al "feed" | Todos |
+| **Detalle** | `/incidencia/:id` | Ver una incidencia, apoyarla, comentar, compartir. Página propia, enlazable | Todos |
 | **Denunciar** | `/denunciar` | Flujo por pasos: ubicación → qué pasa → detalles → publicar | Con cuenta |
 | **Estadísticas** | `/estadisticas` (+ por zona) | Cifras y evolución. Sale de la portada | Todos |
 | **Cómo funciona** | `/como-funciona` | Proceso, moderación y estados | Todos |
@@ -25,13 +25,13 @@ Hoy casi todo está en una sola página larga: mapa, carrusel, formulario rápid
 | **Legal** | `/privacidad` · `/aviso-legal` · `/cookies` | Obligatorio (RGPD/LSSI) | Todos |
 | *Moderación* | `/admin` | Fase 2 | Equipo |
 
-En el borrador actual las rutas serán `#/mapa`, `#/denuncia/s1`…, con la misma estructura.
+En el borrador actual las rutas serán `#/mapa`, `#/incidencia/s1`…, con la misma estructura.
 
 ## 3. Contenido de la portada (solo esto)
 
 1. **Hero**: titular + subtítulo + buscador "¿Dónde está el problema?" + botón **Denunciar**.
-2. **Mapa de España** compacto con las denuncias, que lleva a `/mapa`.
-3. **Cifras**: una sola franja (denuncias, apoyos, resueltas). Una cifra a 0 no se muestra.
+2. **Mapa de España** compacto con las incidencias, que lleva a `/mapa`.
+3. **Cifras**: una sola franja (incidencias, apoyos, resueltas). Una cifra a 0 no se muestra.
 4. **Cómo funciona** en 3 pasos, con enlace a la página completa.
 5. **Recientes en tu zona**: 3 tarjetas y "Ver todas".
 6. **Casos resueltos**: solo si existen.
@@ -42,11 +42,11 @@ Salen de la portada: feed completo, tendencias, dashboard de estadísticas, pane
 
 ## 4. Navegación
 
-**Escritorio, sin cuenta:** Logo (= Inicio) · Mapa · Denuncias · Cómo funciona · Sobre nosotros · FAQ · *Entrar* · **[Denunciar]**
-**Escritorio, con cuenta:** Logo · Mapa · Denuncias · Mis denuncias · Estadísticas · 🔔 · avatar · **[Denunciar]**
+**Escritorio, sin cuenta:** Logo (= Inicio) · Mapa · Incidencias · Cómo funciona · Sobre nosotros · FAQ · *Entrar* · **[Denunciar]**
+**Escritorio, con cuenta:** Logo · Mapa · Incidencias · Mis denuncias · Estadísticas · 🔔 · avatar · **[Denunciar]**
 
 **Móvil:** cabecera solo con logo y menú ☰ (Cómo funciona, Sobre nosotros, FAQ, Estadísticas, Legal).
-Barra inferior: **Inicio · Mapa · [＋ Denunciar] · Denuncias · Cuenta**. Es el único botón de denunciar en móvil.
+Barra inferior: **Inicio · Mapa · [＋ Denunciar] · Incidencias · Cuenta**. Es el único botón de denunciar en móvil.
 
 **Pie:** secciones, legal, redes sociales, "Proyecto sin ánimo de lucro".
 
@@ -54,9 +54,10 @@ Barra inferior: **Inicio · Mapa · [＋ Denunciar] · Denuncias · Cuenta**. Es
 
 | Concepto | Usar | No usar |
 |---|---|---|
-| Lo que envía un vecino | **denuncia** · verbo **denunciar** | reporte, reportar, incidencia, queja |
+| La acción de un vecino | verbo **denunciar** · "Mis denuncias" (lo que yo he enviado) | reportar, reporte, publicar reporte |
+| El problema público (mapa, lista, detalle) | **incidencia** | reporte, denuncia, queja |
 | Botón principal | **Denunciar** | Reportar, Publicar reporte, Denuncia rápida |
-| Lista pública | **Denuncias** | Feed, Feed social |
+| Lista pública | **Incidencias** | Feed, Feed social |
 | Respaldo de otros vecinos | botón **Apoyo esta causa** · cifra "128 apoyos" | likes, votos, vecinos afectados |
 | Gravedad | **Alta · Media · Baja** | urgente, prioridad |
 | Territorio | comunidad · provincia · municipio · localidad (pedanía, aldea o barrio) | provincia como sinónimo de "zona" |
@@ -65,7 +66,7 @@ Barra inferior: **Inicio · Mapa · [＋ Denunciar] · Denuncias · Cuenta**. Es
 
 Aclaración en la FAQ: *"Una denuncia en DenunciaTuCalle no sustituye a una denuncia formal ante el ayuntamiento o la policía."*
 
-### Estados de una denuncia
+### Estados de una incidencia
 
 | Estado | Quién lo ve | Sustituye a |
 |---|---|---|
@@ -77,10 +78,10 @@ Aclaración en la FAQ: *"Una denuncia en DenunciaTuCalle no sustituye a una denu
 
 ### Categorías
 
-Infraestructura → **Calzada y aceras** (más claro). El resto se mantiene: Alumbrado (en lugar de "Luminaria"), Limpieza, Seguridad vial, Zonas verdes, Ruidos y molestias, Otros.
+**Calzada y aceras** (antes Infraestructura), **Alumbrado** (antes Luminaria), Limpieza, Seguridad vial, Zonas verdes, Ruidos y molestias, Otros.
 
-## 6. Decisiones que necesito de ti
-1. ¿Vale **un solo término, "denuncia"**, en toda la web?
-2. ¿Cambio el menú de escritorio a **Mapa · Denuncias · Cómo funciona · Sobre nosotros · FAQ** (el logo lleva a Inicio)? Tu idea original era **Inicio · Sobre nosotros · Cómo funciona · FAQs**.
-3. ¿Fusiono **"Nueva" y "Pendiente"** en un solo estado, **"Abierta"**?
-4. ¿Cambio el nombre de las categorías **Infraestructura → Calzada y aceras** y **Luminaria → Alumbrado**?
+## 6. Decisiones tomadas (2026-12-09)
+1. Vocabulario: **denunciar** para la acción y **incidencia** para lo público.
+2. Menú de escritorio: **Mapa · Incidencias · Cómo funciona · Sobre nosotros · FAQ**; el logo lleva a Inicio.
+3. Estados: **Abierta · En proceso · Resuelta** (+ En revisión / No publicada, solo para el autor).
+4. Categorías: **Calzada y aceras** y **Alumbrado**.
