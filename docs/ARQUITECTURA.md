@@ -27,6 +27,12 @@ Hoy casi todo está en una sola página larga: mapa, carrusel, formulario rápid
 
 En el borrador actual las rutas serán `#/mapa`, `#/incidencia/s1`…, con la misma estructura.
 
+### Paso de ubicación al denunciar
+- La primera vez que se pulsa Denunciar, si el navegador aún no ha preguntado, se explica para qué se usa la ubicación y se pide permiso (nunca al abrir la web).
+- **Con permiso:** solo el mapa con la posición del GPS y "¿Es aquí el problema?". El pin se puede mover como mucho 10 m. Calle y barrio se detectan solos (OpenStreetMap + Nomenclátor del INE); si no se reconocen, se piden como opcionales en "Qué ocurre". Enlace "No estoy allí ahora" → formulario.
+- **Sin permiso** (o "No estoy allí"): mapa fijo arriba (a la derecha en escritorio) con "Usar mi ubicación" encima; debajo, 1 municipio · 2 punto exacto · 3 barrio y calle (opcionales). Se resalta el paso en curso.
+- La primera vez se muestra una guía corta sobre el mapa; las animaciones se desactivan con `prefers-reduced-motion`.
+
 ## 3. Contenido de la portada (solo esto)
 
 1. **Hero**: titular + subtítulo + buscador "¿Dónde está el problema?" + botón **Denunciar**.

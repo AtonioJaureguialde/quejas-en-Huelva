@@ -211,6 +211,37 @@ const GEO = (() => {
   }
   const escAttr = s => (typeof escapeHTML === 'function' ? escapeHTML(String(s)) : String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`));
 
+  /* ── Dirección a partir de coordenadas (OpenStreetMap · Nominatim) ──
+   * Uso moderado: máximo 1 petición por segundo y caché por punto. En producción, servicio propio o de pago
+   * (ver docs/TAREAS.md). Devuelve { dir, localidad, locId } con lo que se haya podido reconocer, o null. */
+  const revCache = {};
+  let revLast = 0;
+  async function reverse(lng, lat, munId) {
+    const key = `${lng.toFixed(5)},${lat.toFixed(5)}`;
+    if (!revCache[key]) {
+      revCache[key] = (async () => {
+        const wait = revLast + 1100 - Date.now();
+        revLast = Date.now() + Math.max(0, wait);
+        if (wait > 0) await new Promise(r => setTimeout(r, wait));
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=es&lat=${lat}&lon=${lng}`;
+        const r = await fetch(url, { headers: { Accept: 'application/json' } });
+        if (!r.ok) throw new Error('reverse');
+        return (await r.json()).address || {};
+      })().catch(() => { delete revCache[key]; return null; });
+    }
+    const a = await revCache[key];
+    if (!a) return null;
+    const street = a.road || a.pedestrian || a.footway || a.square || a.path || '';
+    const dir = street ? (a.house_number ? `${street}, ${a.house_number}` : street) : '';
+    if (munId) await loadNomen(String(munId).slice(0, 2));
+    const munName = norm((munById[munId] || {}).name);
+    const cands = [a.hamlet, a.village, a.isolated_dwelling, a.suburb, a.neighbourhood, a.quarter, a.town, a.city_district].filter(Boolean);
+    let localidad = '', locId = '';
+    for (const c of cands) { const hit = munId && matchLocalidad(munId, c); if (hit) { [localidad, locId] = hit; break; } }
+    if (!localidad) localidad = [a.neighbourhood, a.suburb, a.quarter, a.hamlet].find(c => c && norm(c) !== munName) || '';
+    return { dir, localidad, locId };
+  }
+
   /** Rellena munId en datos antiguos que sólo traían el nombre (se asumía Huelva). */
   const api = {
     load, norm, slug,
@@ -221,7 +252,7 @@ const GEO = (() => {
     ccaaById: id => ccaaById[id], provById: id => provById[id], munById: id => munById[id],
     ccaaOfProv, provsOfCcaa, munsOfProv, chainOf, search,
     ccaaFeatures, provFeatures, munFeatures, featureOf, locate,
-    loadNomen, localidadesDe, matchLocalidad, codigoLocalidad, fillLocalidades,
+    loadNomen, localidadesDe, matchLocalidad, codigoLocalidad, fillLocalidades, reverse,
     /** Nombre legible "Municipio (Provincia)" a partir de un informe. */
     labelOf(r) {
       const c = r && r.munId ? chainOf(r.munId) : null;
