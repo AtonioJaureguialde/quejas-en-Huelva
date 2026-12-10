@@ -1,6 +1,6 @@
 /* sw.js — red primero para los archivos de la app (así cada despliegue se ve al instante)
  * y caché como respaldo sin conexión. Las teselas del mapa no se guardan. */
-const CACHE_NAME = 'dtc-v12';
+const CACHE_NAME = 'dtc-v17';
 const ASSETS = [
   './',
   './index.html',
@@ -33,7 +33,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || !req.url.startsWith('http')) return;
-  if (req.url.includes('tile.openstreetmap.org')) return;
+  if (req.url.includes('tile.openstreetmap.org') || req.url.includes('nominatim.openstreetmap.org')) return;
   e.respondWith(
     fetch(req)
       .then(res => {

@@ -17,7 +17,7 @@ const UI = {
   card(r) {
     const cat = getCat(r.cat);
     return `<a class="card" href="#/incidencia/${esc(r.id)}">
-      ${r.foto ? UI.media(r) : `<div class="card-cat-ico" aria-hidden="true">${icon(cat.icon)}</div>`}
+      ${r.foto ? UI.media(r) : `<div class="card-cat-ico" data-cat="${esc(cat.id)}" aria-hidden="true">${icon(cat.icon)}</div>`}
       <div class="card-body">
         <div class="card-top">${UI.badge(r.status)}<span class="card-cat">${esc(cat.label)}</span></div>
         <h3 class="card-title">${esc(r.titulo)}</h3>
@@ -62,7 +62,7 @@ const UI = {
       `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`;
   },
   sortSelect(id, sel) {
-    return `<select class="select" id="${id}">${[['recientes', 'Más recientes'], ['apoyos', 'Más apoyos'], ['gravedad', 'Más graves']].map(([v, l]) =>
+    return `<select class="select" id="${id}">${[['recientes', 'Más recientes'], ['apoyos', 'Más apoyos']].map(([v, l]) =>
       `<option value="${v}"${v === sel ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   },
   crumbsHTML(items) {
@@ -74,10 +74,8 @@ const UI = {
 
 /* Ordena y filtra listas de incidencias. */
 function sortReports(list, orden) {
-  const rank = { alta: 3, media: 2, baja: 1 };
   const out = [...list];
   if (orden === 'apoyos') out.sort((a, b) => (b.apoyos || 0) - (a.apoyos || 0));
-  else if (orden === 'gravedad') out.sort((a, b) => (rank[b.urgencia] || 0) - (rank[a.urgencia] || 0) || (b.createdAt - a.createdAt));
   else out.sort((a, b) => b.createdAt - a.createdAt);
   return out;
 }
@@ -140,7 +138,7 @@ function bindPlaceSearch(id, onPick) {
   input.addEventListener('keydown', e => {
     const btns = list.querySelectorAll('button');
     if (e.key === 'ArrowDown' && btns.length) { e.preventDefault(); idx = Math.min(idx + 1, btns.length - 1); btns[idx].focus(); }
-    else if (e.key === 'Enter') { e.preventDefault(); if (items[0]) { onPick(items[0]); close(); } }
+    else if (e.key === 'Enter') { e.preventDefault(); if (items[0]) { onPick(items[0]); input.value = items[0].name; close(); } }
     else if (e.key === 'Escape') close();
   });
   list.addEventListener('keydown', e => {
@@ -441,7 +439,7 @@ Views.incidencia = ([id]) => {
       <div class="detail">
         <article class="stack" style="gap:20px">
           ${r.foto ? UI.media(r, 'detail-media') : ''}
-          <div class="row" style="gap:10px;font-size:14px">${UI.badge(r.status)}<span class="muted" style="font-weight:700">${esc(cat.label)} · Gravedad ${esc((GRAVEDAD[r.urgencia] || '').toLowerCase())}</span></div>
+          <div class="row" style="gap:10px;font-size:14px">${UI.badge(r.status)}<span class="muted" style="font-weight:700">${esc(cat.label)}</span></div>
           <h1>${esc(r.titulo)}</h1>
           <p class="detail-meta">${esc([r.dir, r.localidad, ch ? GEO.labelOf(r) : r.municipio].filter(Boolean).join(' · '))}<br>Publicada el ${esc(fmtDate(r.createdAt))} por <strong style="color:var(--ink)">${esc(author)}</strong></p>
           ${isPublic(r) ? `<div class="support-box">
@@ -512,55 +510,239 @@ Views.denunciar = () => {
   }
 
   if (s === 1) {
-    const mun = d.munId ? GEO.munById(d.munId) : null;
+    /* Paso 1 · Ubicación. Tres modos:
+     *  - 'ask'  : aún no sabemos si podemos usar la ubicación → explicamos para qué y pedimos permiso.
+     *  - 'gps'  : permiso concedido → solo mapa con tu posición; el pin se mueve como mucho GPS_RADIUS m.
+     *  - 'form' : sin permiso (o "No estoy allí") → mapa fijo arriba + buscador y datos opcionales debajo.
+     * La primera vez se muestra una guía corta (localStorage TUTO_KEY). */
+    const GPS_RADIUS = 10;
+    const TUTO_KEY = 'dtc_tuto_ubicacion';
+    const seenTuto = () => { try { return localStorage.getItem(TUTO_KEY) === '1'; } catch (_) { return true; } };
+    const markTuto = () => { try { localStorage.setItem(TUTO_KEY, '1'); } catch (_) {} };
+    const geoState = async () => {
+      try { return (await navigator.permissions.query({ name: 'geolocation' })).state; } catch (_) { return 'prompt'; }
+    };
+    const getPosition = () => new Promise((resolve, reject) => {
+      if (!navigator.geolocation) return reject(new Error('unsupported'));
+      navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+    });
+    const placeLine = loc => [loc.dir, loc.localidad].filter(Boolean).join(' · ');
+
     return {
       title: 'Denunciar · ubicación · DenunciaTuCalle',
-      html: `<div class="wrap"><form class="flow" id="flow" novalidate>${head}
-        <p class="muted">Mueve el mapa para colocar el pin justo donde está el problema. Necesitamos el punto exacto para que se pueda localizar.</p>
-        <div class="row" style="gap:8px">
-          <div style="flex:1;min-width:220px">${UI.searchbox('pk-q', 'Ir a un municipio', 'Buscar municipio')}</div>
-          <button type="button" class="btn btn-dark" id="pk-gps" style="min-height:52px">${icon('locate')}Usar mi ubicación</button>
-        </div>
-        <div class="picker-map" id="pk-map" aria-label="Mapa para elegir el punto. Arrástralo para mover el pin."></div>
-        <div class="place-card" id="pk-place" aria-live="polite"></div>
-        <div class="field"><label class="label" for="f-dir">Dirección o referencia <span class="hint">(opcional)</span></label>
-          <input class="input" id="f-dir" maxlength="120" value="${esc(d.dir || '')}" placeholder="Ej.: Calle Rábida, 12, frente a la farmacia" autocomplete="street-address"></div>
-        <div class="field"><label class="label" for="f-loc">Barrio, pedanía o aldea <span class="hint">(opcional)</span></label>
-          <input class="input" id="f-loc" maxlength="80" value="${esc(d.localidad || '')}" list="f-loc-list" placeholder="Ej.: El Torrejón"><datalist id="f-loc-list"></datalist></div>
-        <p class="error" id="pk-err" role="alert" hidden></p>
-        <div class="flow-actions"><a class="btn btn-secondary btn-lg" href="#/">Cancelar</a><button class="btn btn-primary btn-lg" type="submit">Continuar</button></div>
-      </form></div>`,
-      mount() {
-        let pick = { coords: d.coords, mun: mun, zoom: d.coords ? 17 : 6 };
-        const place = document.getElementById('pk-place');
-        const showPlace = () => {
-          const m = pick.mun, ch = m && GEO.chainOf(m.id);
-          place.innerHTML = `<span class="ico">${icon('pin')}</span><div>${m
-            ? `<div style="font-weight:800">${esc(m.name)}</div><div class="muted" style="font-size:14px">${esc(ch.prov.name)} · ${esc(ch.ccaa.name)}${pick.zoom < 15 ? ' · acerca más el mapa para marcar la calle' : ''}</div>`
-            : `<div style="font-weight:800">Elige el punto en el mapa</div><div class="muted" style="font-size:14px">Busca tu municipio o usa tu ubicación.</div>`}</div>`;
-          document.getElementById('f-loc-list').innerHTML = m ? GEO.localidadesDe(m.id).map(l => `<option value="${esc(l)}"></option>`).join('') : '';
-        };
-        const pk = MapView.picker(document.getElementById('pk-map'), { center: d.coords, onPick: p => { pick = p; showPlace(); } });
-        App.track(pk);
-        showPlace();
-        bindPlaceSearch('pk-q', r => {
-          if (r.type === 'mun') pk.fitMun(r.id);
-          else { const f = GEO.featureOf(r.type, r.id); if (f) pk.map.fitBounds(L.geoJSON(f).getBounds()); }
-        });
-        document.getElementById('pk-gps').onclick = () => {
-          if (!navigator.geolocation) return App.toast('Tu navegador no permite obtener la ubicación.', 'alert');
-          navigator.geolocation.getCurrentPosition(p => pk.setCenter([p.coords.longitude, p.coords.latitude], 18),
-            () => App.toast('No hemos podido obtener tu ubicación. Revisa los permisos o busca tu municipio.', 'alert'), { enableHighAccuracy: true, timeout: 10000 });
-        };
-        document.getElementById('flow').onsubmit = e => {
-          e.preventDefault();
-          const err = document.getElementById('pk-err');
-          if (!pick.mun) { err.textContent = 'Coloca el pin dentro de un municipio de España.'; err.hidden = false; return; }
-          if (pick.zoom < 15) { err.textContent = 'Acerca más el mapa hasta ver las calles y coloca el pin en el punto exacto.'; err.hidden = false; return; }
-          Object.assign(d, { coords: pick.coords, munId: pick.mun.id, municipio: pick.mun.name,
-            dir: document.getElementById('f-dir').value.trim(), localidad: document.getElementById('f-loc').value.trim(), step: 2 });
-          App.render();
-        };
+      html: `<div class="wrap"><div class="flow" id="pk-root">${head}<div id="pk-body" aria-live="polite"><p class="muted">Cargando…</p></div></div></div>`,
+      async mount() {
+        const root = document.getElementById('pk-root'), body = document.getElementById('pk-body');
+        let current = null;   // mapa montado en este modo
+        const unmount = () => { if (current) { current.destroy(); current = null; } };
+        App.track({ destroy: unmount });
+        await GEO.load();
+
+        /* ── Pedir permiso con contexto ── */
+        function showAsk() {
+          unmount(); root.classList.remove('flow-wide');
+          body.innerHTML = `<div class="ask-card">
+            <span class="ask-ico">${icon('locate')}</span>
+            <h2>¿Usamos tu ubicación?</h2>
+            <p>Así marcamos el problema justo donde estás, sin buscar en el mapa. Solo la usamos para esta denuncia: se publica el punto del problema, nunca tu posición.</p>
+            <div class="ask-actions">
+              <button type="button" class="btn btn-primary btn-lg" id="ask-yes">${icon('locate')}Compartir mi ubicación</button>
+              <button type="button" class="btn btn-secondary btn-lg" id="ask-no">Ahora no, lo busco en el mapa</button>
+            </div>
+            <p class="hint">Tu navegador te pedirá permiso. Puedes quitarlo cuando quieras en sus ajustes.</p></div>`;
+          document.getElementById('ask-yes').onclick = () => startGps();
+          document.getElementById('ask-no').onclick = () => { d.mode = 'form'; showForm(); };
+        }
+
+        /* ── Modo GPS ── */
+        async function startGps() {
+          unmount(); root.classList.remove('flow-wide');
+          body.innerHTML = `<div class="gps-wait"><span class="spinner" aria-hidden="true"></span><p><strong>Buscando tu ubicación…</strong></p><p class="muted">Si tu navegador te pregunta, pulsa «Permitir».</p></div>`;
+          let pos;
+          try { pos = await getPosition(); }
+          catch (e) {
+            d.mode = 'form';
+            showForm(e && e.code === 1
+              ? 'No has dado permiso para usar tu ubicación. Busca el municipio y marca el punto en el mapa.'
+              : 'No hemos podido obtener tu ubicación. Busca el municipio y marca el punto en el mapa.');
+            return;
+          }
+          const center = [pos.coords.longitude, pos.coords.latitude];
+          const mun = GEO.locate(center[0], center[1]);
+          if (!mun) { d.mode = 'form'; showForm('Tu ubicación parece estar fuera de España. Busca el municipio y marca el punto en el mapa.'); return; }
+          d.mode = 'gps';
+          showGps(center, mun, Math.round(pos.coords.accuracy || 0));
+        }
+
+        function showGps(center, mun, accuracy) {
+          unmount();
+          const ch = GEO.chainOf(mun.id);
+          const first = !seenTuto();
+          let loc = { dir: '', localidad: '', locId: '' };
+          body.innerHTML = `<div class="gps-view${first ? ' tuto' : ''}">
+            <div class="place-card gps-q">
+              <span class="ico">${icon('pin')}</span>
+              <div><h2 class="gps-title">¿Es aquí el problema?</h2>
+                <div class="muted" id="gps-where"><span id="gps-line">Buscando la calle…</span><br>${esc(mun.name)} · ${esc(ch.prov.name)}</div></div>
+            </div>
+            <div class="pk-mapwrap">
+              <div class="picker-map gps-map" id="pk-map" aria-label="Mapa con tu ubicación. Puedes arrastrar el pin hasta ${GPS_RADIUS} metros."></div>
+              ${first ? `<div class="gps-tip" id="map-tip" role="note"><span><strong>Arrastra el pin</strong> si no está justo encima del problema (hasta ${GPS_RADIUS} m).</span><button type="button" class="btn btn-secondary" id="tip-ok">Entendido</button></div>` : ''}
+            </div>
+            ${accuracy > 30 ? `<p class="hint">Tu GPS indica un margen de ±${accuracy} m. Si el punto no es correcto, usa «No estoy allí ahora».</p>` : ''}
+            <div class="flow-actions"><button type="button" class="btn btn-primary btn-lg" id="gps-yes">${icon('check')}Sí, es aquí</button></div>
+            <div class="gps-alt"><button type="button" class="link-strong" id="gps-no">No estoy allí ahora</button><a class="link-strong" href="#/">Cancelar</a></div>
+          </div>`;
+          const line = document.getElementById('gps-line');
+          const lookup = async c => {
+            line.textContent = 'Buscando la calle…';
+            const r = await GEO.reverse(c[0], c[1], mun.id);
+            loc = r || { dir: '', localidad: '', locId: '' };
+            line.textContent = placeLine(loc) || 'No hemos reconocido la calle; podrás indicarla en el siguiente paso.';
+          };
+          const cf = MapView.confirm(document.getElementById('pk-map'), { center, radius: GPS_RADIUS, onMove: c => lookup(c) });
+          current = cf;
+          lookup(center);
+          const tipOk = document.getElementById('tip-ok');
+          if (tipOk) tipOk.onclick = () => { markTuto(); document.getElementById('map-tip').remove(); };
+          document.getElementById('gps-no').onclick = () => { d.mode = 'form'; d.coords = null; showForm(); };
+          document.getElementById('gps-yes').onclick = () => {
+            markTuto();
+            const c = cf.get();
+            const here = GEO.locate(c[0], c[1]) || mun;
+            Object.assign(d, { coords: c, munId: here.id, municipio: here.name, via: 'gps', precision: accuracy || null,
+              dir: loc.dir || '', localidad: loc.localidad || '', locId: loc.locId || '', step: 2 });
+            App.render();
+          };
+        }
+
+        /* ── Formulario (sin GPS) ── */
+        async function showForm(notice) {
+          unmount(); root.classList.add('flow-wide');
+          const first = !seenTuto();
+          const state = await geoState();
+          const mun0 = d.munId ? GEO.munById(d.munId) : null;
+          body.innerHTML = `<div class="pk-layout${first ? ' tuto' : ''}">
+            <div class="pk-mapcol">
+              <div class="pk-mapwrap">
+                <div class="picker-map" id="pk-map" aria-label="Mapa para elegir el punto. Arrástralo para que el pin quede sobre el problema."></div>
+                <div class="pk-status" id="pk-status"></div>
+                <button type="button" class="btn btn-dark pk-gps-btn" id="pk-gps">${icon('locate')}Usar mi ubicación</button>
+                ${first ? `<div class="gps-tip tuto-tip" id="tuto-card" role="note"><div><strong>Así se marca el sitio</strong>
+                  <ol><li>Busca el municipio aquí debajo.</li><li>Mueve el mapa hasta que el pin quede sobre el problema.</li><li>Si quieres, añade barrio o calle.</li></ol></div>
+                  <button type="button" class="btn btn-secondary" id="tuto-ok">Entendido</button></div>` : ''}
+              </div>
+            </div>
+            <form class="pk-formcol" id="flow" novalidate>
+              ${notice ? `<p class="notice" role="status">${icon('info')}<span>${esc(notice)}</span></p>` : ''}
+              <section class="pk-step" id="pk-s1" aria-labelledby="pk-h1">
+                <h2 class="pk-h" id="pk-h1"><span class="pk-n" aria-hidden="true">1</span>¿En qué municipio está?</h2>
+                ${UI.searchbox('pk-q', 'Escribe tu municipio', 'Buscar municipio')}
+              </section>
+              <section class="pk-step" id="pk-s2" aria-labelledby="pk-h2">
+                <h2 class="pk-h" id="pk-h2"><span class="pk-n" aria-hidden="true">2</span>Marca el punto exacto</h2>
+                <p class="muted" id="pk-s2-txt"></p>
+              </section>
+              <section class="pk-step" id="pk-s3" aria-labelledby="pk-h3">
+                <h2 class="pk-h" id="pk-h3"><span class="pk-n" aria-hidden="true">3</span>Ayuda a encontrarlo <span class="hint">(opcional)</span></h2>
+                <div class="field"><label class="label" for="f-loc">Barrio, pedanía o aldea</label>
+                  <input class="input" id="f-loc" maxlength="80" value="${esc(d.localidad || '')}" list="f-loc-list" aria-describedby="h-loc"><datalist id="f-loc-list"></datalist>
+                  <span class="hint" id="h-loc">Déjalo vacío si está en el pueblo o ciudad principal. Te sugerimos las del Nomenclátor del INE.</span></div>
+                <div class="field"><label class="label" for="f-dir">Calle o referencia</label>
+                  <input class="input" id="f-dir" maxlength="120" value="${esc(d.dir || '')}" placeholder="Ej.: Calle Mayor, 12, frente a la farmacia" autocomplete="street-address"></div>
+              </section>
+              <p class="error" id="pk-err" role="alert" hidden></p>
+              <div class="flow-actions"><a class="btn btn-secondary btn-lg" href="#/">Cancelar</a><button class="btn btn-primary btn-lg" type="submit">Continuar</button></div>
+            </form>
+          </div>`;
+
+          let pick = { coords: d.coords, mun: mun0, zoom: d.coords ? 17 : 6 };
+          let lastMun = mun0 ? mun0.id : null, revTimer = null;
+          const q = document.getElementById('pk-q'), locIn = document.getElementById('f-loc'), dirIn = document.getElementById('f-dir');
+          const status = document.getElementById('pk-status'), s2txt = document.getElementById('pk-s2-txt');
+          const mapEl = document.getElementById('pk-map');
+          // Lo que escribe el vecino manda: solo autocompletamos campos vacíos o que rellenamos nosotros.
+          [locIn, dirIn].forEach(el => { el.dataset.auto = el.value ? '0' : '1'; el.addEventListener('input', () => { el.dataset.auto = el.value ? '0' : '1'; }); });
+          const setCurrent = n => ['pk-s1', 'pk-s2', 'pk-s3'].forEach((id, i) => document.getElementById(id).classList.toggle('is-current', i + 1 === n));
+
+          const refresh = () => {
+            const m = pick.mun, ch = m && GEO.chainOf(m.id);
+            mapEl.classList.toggle('no-pin', !m);
+            document.getElementById('pk-err').hidden = true;
+            if (m && m.id !== lastMun) {           // otro municipio: lo de antes ya no vale
+              if (lastMun) { locIn.value = ''; dirIn.value = ''; locIn.dataset.auto = dirIn.dataset.auto = '1'; }
+              lastMun = m.id;
+              if (document.activeElement !== q) q.value = m.name;
+              GEO.fillLocalidades(document.getElementById('f-loc-list'), m.id);
+              GEO.loadNomen(m.prov).then(() => {
+                const o = document.querySelector('#f-loc-list option');
+                locIn.placeholder = o ? `Ej.: ${o.value}` : 'Ej.: nombre del barrio';
+              });
+            }
+            if (!m) {
+              status.innerHTML = `<span>${icon('search')}Busca tu municipio</span>`;
+              s2txt.textContent = 'Cuando encuentres el municipio, mueve el mapa hasta que el pin quede sobre el problema.';
+              setCurrent(1);
+            } else if (pick.zoom < 15) {
+              status.innerHTML = `<span>${icon('pin')}${esc(m.name)} · acerca el mapa</span>`;
+              s2txt.textContent = `Estás en ${m.name} (${ch.prov.name}). Acerca el mapa hasta ver las calles y arrástralo para dejar el pin sobre el problema.`;
+              setCurrent(2);
+            } else {
+              status.innerHTML = `<span class="ok">${icon('check')}Punto marcado en ${esc(m.name)}</span>`;
+              s2txt.textContent = `Punto marcado en ${m.name} (${ch.prov.name}). Si no es exacto, arrastra el mapa.`;
+              setCurrent(3);
+              clearTimeout(revTimer);
+              if (pick.zoom >= 16 && (locIn.dataset.auto === '1' || dirIn.dataset.auto === '1')) {
+                revTimer = setTimeout(async () => {
+                  const c = pick.coords, r = await GEO.reverse(c[0], c[1], m.id);
+                  if (!r || pick.coords !== c) return;
+                  if (dirIn.dataset.auto === '1') dirIn.value = r.dir;
+                  if (locIn.dataset.auto === '1') locIn.value = r.localidad;
+                }, 1200);
+              }
+            }
+          };
+          const pk = MapView.picker(mapEl, { center: d.coords, onPick: p => { pick = p; refresh(); } });
+          current = pk;
+          refresh();
+          bindPlaceSearch('pk-q', r => {
+            if (r.type === 'mun') pk.fitMun(r.id);
+            else { const f = GEO.featureOf(r.type, r.id); if (f) pk.map.fitBounds(L.geoJSON(f).getBounds()); }
+          });
+
+          const gpsBtn = document.getElementById('pk-gps');
+          gpsBtn.onclick = async () => {
+            if ((await geoState()) === 'denied') {
+              App.toast('Tienes la ubicación bloqueada para esta web. Actívala en los ajustes del navegador (el icono junto a la dirección) y vuelve a pulsar.', 'alert');
+              return;
+            }
+            startGps();
+          };
+          if (state === 'granted') gpsBtn.querySelector('svg').nextSibling.textContent = 'Volver a mi ubicación';
+
+          const tutoOk = document.getElementById('tuto-ok');
+          if (tutoOk) tutoOk.onclick = () => { markTuto(); document.getElementById('tuto-card').remove(); body.querySelector('.pk-layout').classList.remove('tuto'); };
+
+          document.getElementById('flow').onsubmit = e => {
+            e.preventDefault();
+            const err = document.getElementById('pk-err');
+            if (!pick.mun) { err.textContent = 'Busca tu municipio o usa tu ubicación para saber dónde está el problema.'; err.hidden = false; q.focus(); return; }
+            if (pick.zoom < 15) { err.textContent = 'Acerca más el mapa hasta ver las calles y deja el pin sobre el punto exacto.'; err.hidden = false; return; }
+            markTuto();
+            Object.assign(d, { coords: pick.coords, munId: pick.mun.id, municipio: pick.mun.name, via: 'mapa', precision: null,
+              dir: dirIn.value.trim(), localidad: locIn.value.trim(), step: 2 });
+            const hit = GEO.matchLocalidad(d.munId, d.localidad);   // nombre oficial y código INE si está en el nomenclátor
+            if (hit) [d.localidad, d.locId] = hit; else d.locId = '';
+            App.render();
+          };
+        }
+
+        /* ── Elegir modo ── */
+        if (d.mode === 'form' || (d.coords && d.via !== 'gps')) { d.mode = 'form'; showForm(); return; }
+        const st = await geoState();
+        if (st === 'granted') startGps();
+        else if (st === 'denied' || !navigator.geolocation) { d.mode = 'form'; showForm(); }
+        else showAsk();
       }
     };
   }
@@ -569,50 +751,63 @@ Views.denunciar = () => {
     return {
       title: 'Denunciar · qué ocurre · DenunciaTuCalle',
       html: `<div class="wrap"><form class="flow" id="flow" novalidate>${head}
-        <fieldset class="field" style="border:0;padding:0;margin:0" aria-describedby="e-cat">
-          <legend class="label" style="margin-bottom:10px">Categoría</legend>
-          <div class="choice-grid">${CATEGORIAS.map(c => `<label class="choice"><input type="radio" name="cat" value="${c.id}"${d.cat === c.id ? ' checked' : ''}>${icon(c.icon)}${esc(c.label)}</label>`).join('')}</div>
+        <fieldset class="flow-section" aria-describedby="e-cat">
+          <legend class="sec-title">¿Qué tipo de problema es?</legend>
+          <div class="choice-grid">${CATEGORIAS.map(c => `<label class="choice" data-cat="${c.id}"><input type="radio" name="cat" value="${c.id}"${d.cat === c.id ? ' checked' : ''}><span class="cat-chip">${icon(c.icon)}</span>${esc(c.label)}</label>`).join('')}</div>
           <p class="error" id="e-cat" hidden></p>
         </fieldset>
-        <div class="field"><label class="label" for="f-tit">Título</label>
-          <input class="input" id="f-tit" maxlength="100" value="${esc(d.titulo || '')}" aria-describedby="h-tit e-tit" placeholder="Ej.: Bache profundo junto al paso de peatones">
-          <span class="hint" id="h-tit">Una frase que se entienda sin ver la foto.</span><p class="error" id="e-tit" hidden></p></div>
-        <fieldset class="field" style="border:0;padding:0;margin:0" aria-describedby="e-urg">
-          <legend class="label" style="margin-bottom:10px">Gravedad</legend>
-          <div class="seg">${Object.entries(GRAVEDAD).map(([v, l]) => `<label><input type="radio" name="urg" value="${v}"${d.urgencia === v ? ' checked' : ''}>${l}</label>`).join('')}</div>
-          <span class="hint">Alta: hay riesgo para personas. Media: molesta o empeora. Baja: mejora deseable.</span>
-          <p class="error" id="e-urg" hidden></p>
-        </fieldset>
-        <div class="field"><span class="label">Foto <span class="hint">(opcional)</span></span>
+        <section class="flow-section" aria-labelledby="sec-desc">
+          <h2 class="sec-title" id="sec-desc">Cuéntanos qué pasa</h2>
+          <div class="field"><label class="label" for="f-tit">Título</label>
+            <input class="input" id="f-tit" maxlength="100" value="${esc(d.titulo || '')}" aria-describedby="h-tit e-tit" placeholder="Ej.: Bache profundo junto al paso de peatones">
+            <span class="hint" id="h-tit">Una frase que se entienda sin ver la foto.</span><p class="error" id="e-tit" hidden></p></div>
+          <div class="field"><label class="label" for="f-desc">Descripción <span class="hint">(opcional)</span></label>
+            <textarea class="input" id="f-desc" maxlength="600" placeholder="Desde cuándo pasa, a quién afecta…">${esc(d.desc || '')}</textarea></div>
+        </section>
+        <section class="flow-section" aria-labelledby="sec-foto">
+          <h2 class="sec-title" id="sec-foto">Foto <span class="hint">(opcional, pero ayuda mucho)</span></h2>
           <div id="photo-box">${d.foto ? `<div class="photo-preview"><img src="${esc(d.foto)}" alt="Foto seleccionada"><button type="button" class="btn btn-secondary" id="photo-del">Quitar</button></div>`
-            : `<label class="photo-drop" for="f-photo">${icon('camera')}Añadir foto</label>`}</div>
+            : `<label class="photo-drop" for="f-photo"><span class="photo-ico">${icon('camera')}</span><strong>Añadir foto</strong><span class="hint">Desde la cámara o la galería</span></label>`}</div>
           <input type="file" id="f-photo" accept="image/*" class="sr-only">
-          <span class="hint">Quitamos la ubicación y otros datos ocultos de la foto antes de guardarla. Evita que se vean caras o matrículas.</span></div>
-        <div class="field"><label class="label" for="f-desc">Descripción <span class="hint">(opcional)</span></label>
-          <textarea class="input" id="f-desc" maxlength="600" placeholder="Desde cuándo pasa, a quién afecta…">${esc(d.desc || '')}</textarea></div>
+          <span class="hint">Quitamos la ubicación y otros datos ocultos de la foto antes de guardarla. Evita que se vean caras o matrículas.</span>
+        </section>
+        ${d.via === 'gps' && !(d.dir && d.localidad) ? `<fieldset class="flow-section">
+          <legend class="sec-title">¿Dónde exactamente? <span class="hint">(opcional)</span></legend>
+          <p class="hint">No lo hemos reconocido del todo con tu ubicación.</p>
+          <div class="field"><label class="label" for="f-loc">Barrio, pedanía o aldea</label>
+            <input class="input" id="f-loc" maxlength="80" value="${esc(d.localidad || '')}" list="f-loc-list"><datalist id="f-loc-list"></datalist></div>
+          <div class="field"><label class="label" for="f-dir">Calle o referencia</label>
+            <input class="input" id="f-dir" maxlength="120" value="${esc(d.dir || '')}" placeholder="Ej.: Calle Mayor, 12, frente a la farmacia" autocomplete="street-address"></div>
+        </fieldset>` : ''}
         <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit">Continuar</button></div>
       </form></div>`,
       mount() {
         const save = () => Object.assign(d, {
           cat: (document.querySelector('input[name=cat]:checked') || {}).value || d.cat,
-          urgencia: (document.querySelector('input[name=urg]:checked') || {}).value || d.urgencia,
           titulo: document.getElementById('f-tit').value.trim(), desc: document.getElementById('f-desc').value.trim()
         });
+        const locIn = document.getElementById('f-loc'), dirIn = document.getElementById('f-dir');
+        const saveLoc = () => {
+          if (!locIn) return;
+          d.dir = dirIn.value.trim();
+          const hit = GEO.matchLocalidad(d.munId, locIn.value.trim());
+          if (hit) [d.localidad, d.locId] = hit; else { d.localidad = locIn.value.trim(); d.locId = ''; }
+        };
+        if (locIn) GEO.fillLocalidades(document.getElementById('f-loc-list'), d.munId);
         document.getElementById('f-photo').onchange = async e => {
           const file = e.target.files && e.target.files[0];
           if (!file) return;
-          try { save(); d.foto = await App.cleanPhoto(file); App.render(); }
+          try { save(); saveLoc(); d.foto = await App.cleanPhoto(file); App.render(); }
           catch (_) { App.toast('No hemos podido leer esa imagen. Prueba con otra.', 'alert'); }
         };
-        const del = document.getElementById('photo-del'); if (del) del.onclick = () => { save(); d.foto = null; App.render(); };
-        document.getElementById('btn-back').onclick = () => { save(); d.step = 1; App.render(); };
+        const del = document.getElementById('photo-del'); if (del) del.onclick = () => { save(); saveLoc(); d.foto = null; App.render(); };
+        document.getElementById('btn-back').onclick = () => { save(); saveLoc(); d.step = 1; App.render(); };
         document.getElementById('flow').onsubmit = e => {
-          e.preventDefault(); save();
+          e.preventDefault(); save(); saveLoc();
           const errs = [];
           const setErr = (id, msg, field) => { const el = document.getElementById(id); el.textContent = msg || ''; el.hidden = !msg; if (field) field.setAttribute('aria-invalid', msg ? 'true' : 'false'); if (msg) errs.push(field || el); };
           setErr('e-cat', d.cat ? '' : 'Elige una categoría.', document.querySelector('input[name=cat]'));
           setErr('e-tit', d.titulo.length >= 8 ? '' : 'Escribe un título de al menos 8 caracteres.', document.getElementById('f-tit'));
-          setErr('e-urg', d.urgencia ? '' : 'Indica la gravedad.', document.querySelector('input[name=urg]'));
           if (errs.length) { errs[0].focus(); return; }
           d.step = 3; App.render();
         };
@@ -636,7 +831,6 @@ Views.denunciar = () => {
         <dt>Dónde</dt><dd>${esc([d.dir, d.localidad, d.municipio].filter(Boolean).join(' · '))}${ch ? `<br><span class="muted" style="font-weight:500">${esc(ch.prov.name)} · ${esc(ch.ccaa.name)}</span>` : ''}</dd>
         <dt>Qué</dt><dd>${esc(d.titulo)}</dd>
         <dt>Categoría</dt><dd>${esc(cat.label)}</dd>
-        <dt>Gravedad</dt><dd>${esc(GRAVEDAD[d.urgencia])}</dd>
         <dt>Foto</dt><dd>${d.foto ? 'Sí' : 'No'}</dd>
       </dl>
       <div class="notice">${icon('info')}<span>Antes de publicarla, el equipo revisa que no haya datos personales ni contenido falso u ofensivo. Una denuncia aquí no sustituye a una denuncia formal ante el ayuntamiento o la policía.</span></div>
@@ -784,7 +978,7 @@ Views.comoFunciona = () => ({
     <header class="page-head"><h1>Cómo funciona</h1><p>De ver un problema en tu calle a que quede resuelto, en cuatro pasos.</p></header>
     <ol class="steps" style="grid-template-columns:repeat(2,minmax(0,1fr))">
       <li><span class="step-n">1</span><div class="stack" style="gap:8px"><h3>Crea tu cuenta</h3><p>Es gratis. La usamos para que puedas seguir tus denuncias y para evitar abusos.</p></div></li>
-      <li><span class="step-n">2</span><div class="stack" style="gap:8px"><h3>Denuncia con ubicación exacta</h3><p>Coloca el pin en el mapa, elige la categoría y la gravedad, y añade una foto si puedes. Puedes publicar con tu nombre o de forma anónima.</p></div></li>
+      <li><span class="step-n">2</span><div class="stack" style="gap:8px"><h3>Denuncia con ubicación exacta</h3><p>Coloca el pin en el mapa, elige la categoría y añade una foto si puedes. Puedes publicar con tu nombre o de forma anónima.</p></div></li>
       <li><span class="step-n">3</span><div class="stack" style="gap:8px"><h3>Moderación</h3><p>Revisamos cada denuncia antes de publicarla: que sea un problema real del espacio público, sin datos personales, insultos ni contenido falso.</p></div></li>
       <li><span class="step-n">4</span><div class="stack" style="gap:8px"><h3>Apoyos y seguimiento</h3><p>Los vecinos apoyan la causa para darle visibilidad. Te avisamos cada vez que cambia de estado.</p></div></li>
     </ol>
@@ -797,8 +991,8 @@ Views.comoFunciona = () => ({
         <li>${UI.badge('resuelta')}<span>El problema ya está solucionado.</span></li>
         <li>${UI.badge('rechazada')}<span>No cumple las normas de publicación. Te explicamos el motivo.</span></li>
       </ul>
-      <h2>Gravedad</h2>
-      <ul><li><strong>Alta:</strong> hay riesgo para la seguridad de las personas.</li><li><strong>Media:</strong> causa molestias o puede empeorar.</li><li><strong>Baja:</strong> es una mejora deseable.</li></ul>
+      <h2>Qué es más urgente</h2>
+      <p>No pedimos que marques la gravedad: los apoyos de los vecinos muestran qué preocupa más. Si hay peligro inmediato, llama al 112.</p>
       <h2>Qué no publicamos</h2>
       <ul><li>Caras, matrículas o datos que identifiquen a alguien.</li><li>Conflictos entre particulares o dentro de una vivienda.</li><li>Insultos, acusaciones o contenido falso.</li><li>Emergencias: si hay peligro inmediato, llama al 112.</li></ul>
       <p><a class="btn btn-primary btn-lg" href="#/denunciar">${icon('plus')}Denunciar un problema</a></p>
@@ -817,6 +1011,8 @@ Views.sobre = () => ({
       <ul><li>Que cualquier persona pueda denunciar un problema del espacio público en un minuto.</li><li>Que los ayuntamientos tengan una foto clara de lo que preocupa a sus vecinos.</li><li>Que el seguimiento sea público y transparente.</li></ul>
       <h2>Cómo nos financiamos</h2>
       <p>No vendemos datos ni ponemos muros de pago. [Pendiente: explicar las fuentes de financiación cuando estén definidas.]</p>
+      <h2>Fuentes de datos</h2>
+      <p>Mapa: © colaboradores de <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a>. Códigos de municipios y relación de pedanías y aldeas: <a href="https://www.ine.es/" rel="noopener">Instituto Nacional de Estadística (INE)</a>, Nomenclátor 2025, con licencia <a href="https://creativecommons.org/licenses/by/4.0/deed.es" rel="noopener">CC BY 4.0</a>. Los nombres de las localidades se han adaptado (mayúsculas y artículo al principio).</p>
       <h2>Contacto</h2>
       <p>No tenemos formulario de contacto: escríbenos a través de nuestras redes sociales, enlazadas en el pie de la página.</p>
     </div>
