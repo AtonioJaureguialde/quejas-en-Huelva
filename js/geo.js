@@ -182,13 +182,13 @@ const GEO = (() => {
     return Array.from(seen.values()).sort((a, b) => a.localeCompare(b, 'es'));
   }
 
-  /** Código INE de la localidad si el texto coincide con una entrada del nomenclátor; si no, ''. */
-  function codigoLocalidad(munId, nombre) {
+  /** Entrada del nomenclátor que coincide con el texto (sin tildes ni mayúsculas): [nombre oficial, código] o null. */
+  function matchLocalidad(munId, nombre) {
     const n = norm(nombre);
-    if (!n) return '';
-    const hit = nomenOf(munId).find(([name]) => norm(name) === n);
-    return hit ? hit[1] : '';
+    return (n && nomenOf(munId).find(([name]) => norm(name) === n)) || null;
   }
+  /** Código INE de la localidad si el texto coincide con una entrada del nomenclátor; si no, ''. */
+  const codigoLocalidad = (munId, nombre) => (matchLocalidad(munId, nombre) || [, ''])[1];
 
   /** Rellena un <datalist> con las localidades del municipio (ahora y otra vez al cargar el nomenclátor). */
   function fillLocalidades(datalist, munId) {
@@ -212,7 +212,7 @@ const GEO = (() => {
     ccaaById: id => ccaaById[id], provById: id => provById[id], munById: id => munById[id],
     ccaaOfProv, provsOfCcaa, munsOfProv, chainOf, search,
     ccaaFeatures, provFeatures, munFeatures, featureOf, locate,
-    loadNomen, localidadesDe, codigoLocalidad, fillLocalidades,
+    loadNomen, localidadesDe, matchLocalidad, codigoLocalidad, fillLocalidades,
     /** Nombre legible "Municipio (Provincia)" a partir de un informe. */
     labelOf(r) {
       const c = r && r.munId ? chainOf(r.munId) : null;
@@ -288,8 +288,9 @@ const GeoPicker = (() => {
     if (!sm || !sm.value) return null;
     const m = GEO.munById(sm.value);
     const loc = document.getElementById(`${p}-loc`);
-    const localidad = loc ? loc.value.trim() : '';
-    return { munId: sm.value, municipio: m ? m.name : '', localidad, locId: GEO.codigoLocalidad(sm.value, localidad) };
+    const txt = loc ? loc.value.trim() : '';
+    const hit = GEO.matchLocalidad(sm.value, txt);
+    return { munId: sm.value, municipio: m ? m.name : '', localidad: hit ? hit[0] : txt, locId: hit ? hit[1] : '' };
   }
 
   function clear(p) {

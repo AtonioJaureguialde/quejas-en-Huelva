@@ -22,7 +22,7 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - Votos = "Apoyo esta causa". Tema: por defecto el del dispositivo (claro si no hay preferencia); oscuro/claro manual. Estados públicos: abierta / en proceso / resuelta (+ en revisión / no publicada, solo autor). Gravedad: alta / media / baja.
 - Vocabulario: **denunciar** (acción del vecino, "Mis denuncias") e **incidencia** (lo público). Nada de reporte/feed/stats. Ver `docs/ARQUITECTURA.md`.
 - Geolocalización obligatoria; fotos en el almacenamiento del backend con EXIF eliminado (pendiente).
-- Territorio: CCAA > provincia > municipio (INE) + `localidad` libre (pedanía/aldea/barrio), con sugerencias del Nomenclátor del INE (`data/nomenclator/<prov>.json`, generado con `scripts/nomenclator.mjs`) y `locId` = código INE de la entidad cuando coincide.
+- Territorio: CCAA > provincia > municipio (INE) + `localidad` libre (pedanía/aldea/barrio), con sugerencias del Nomenclátor del INE (`data/nomenclator/<prov>.json`, generado con `scripts/nomenclator.mjs` desde el fichero nacional del INE; actualizar una vez al año) y `locId` = código INE de la entidad cuando coincide.
 - Sin página de contacto (redes en el pie). Header dual según sesión: sin cuenta Mapa · Incidencias · Cómo funciona · Sobre nosotros · FAQ; con cuenta Mapa · Incidencias · Mis denuncias · Estadísticas.
 - Paleta: #1a3a2a (marca) y #f4650c (acento). Fuentes: Lora (títulos) + Manrope.
 
@@ -35,4 +35,4 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - Nunca subir tokens ni claves al repo. Ver `SECURITY.md`.
 
 ## Pendiente
-Lista completa en `docs/TAREAS.md`. Ver `SECURITY.md` (seguridad), panel de moderación, votos y notificaciones, generar los datos del nomenclátor INE, SEO real (prerender/Astro), bot de X, verificar cifras del manifiesto antes de publicar.
+Lista completa en `docs/TAREAS.md`. Ver `SECURITY.md` (seguridad), panel de moderación, votos y notificaciones, SEO real (prerender/Astro), bot de X, verificar cifras del manifiesto antes de publicar.

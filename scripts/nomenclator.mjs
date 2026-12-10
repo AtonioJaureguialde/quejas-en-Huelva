@@ -3,8 +3,9 @@
  *
  * Fuente: INE, "Nomenclátor: Población del Padrón Continuo por Unidad Poblacional"
  *   (relación de unidades poblacionales). Descarga: https://www.ine.es/nomen2/
- *   Guarda el fichero en CSV o TXT (separado por ; , o tabulador). Si viene en Excel,
- *   ábrelo y guárdalo como CSV UTF-8.
+ *   En "Ficheros descargables" → "Fichero nacional (Comprimido ZIP)" → año. Dentro del ZIP
+ *   vale cualquiera de los TXT (p. ej. Nomdef2025_sex.txt, de ancho fijo: código de 11 dígitos,
+ *   nombre y poblaciones). También acepta CSV/TXT separado por ; , o tabulador.
  *
  * Uso:   node scripts/nomenclator.mjs <fichero.csv> [año]
  * Salida: data/nomenclator/<provincia INE>.json  (una por provincia, se cargan bajo demanda)
@@ -40,10 +41,16 @@ function readText(path) {
 /* "Torrejón (El)" / "Torrejón, El" → "El Torrejón"; MAYÚSCULAS → Tipo Título. */
 const LOWER = new Set(['de', 'del', 'la', 'las', 'el', 'los', 'y', 'e', 'o', 'a', 'en', 'da', 'do', 'das', 'dos', 'i', "d'", "l'", 'les', 'sa', 'ses', 'es', 'na']);
 function titleCase(s) {
-  return s.toLowerCase().split(/(\s+|-|\/)/).map((w, i) => {
+  return s.toLowerCase().split(/(\s+|-|\/)/).map((w, i, all) => {
+    const afterSpace = i > 0 && /^\s+$/.test(all[i - 1]);   // tras "-" o "/" va en mayúscula
     if (/^\s+$|^[-/]$/.test(w) || !w) return w;
-    if (i > 0 && LOWER.has(w)) return w;
-    return w.replace(/^(\p{L})/u, c => c.toUpperCase()).replace(/^([dl]')(\p{L})/u, (m, a, b) => a + b.toUpperCase());
+    if (w === 'i' && i === all.length - 1) return 'I';     // "Villacosta I" (al final es numeral, no "y")
+    if (afterSpace && LOWER.has(w)) return w;
+    if (/^(ii|iii|iv|vi|vii|viii|ix|xi|xii|xiii|xiv|xv)$/.test(w)) return w.toUpperCase();
+    const cap = t => t.replace(/^(\p{L})/u, c => c.toUpperCase());
+    const ap = w.match(/^(\p{L}')(.+)$/u);   // d'Andratx, l'Hospitalet, N'Amat, S'Arracó
+    if (ap) return (afterSpace && /^[dl]'$/.test(ap[1]) ? ap[1] : cap(ap[1])) + cap(ap[2]);
+    return cap(w);
   }).join('');
 }
 export function cleanName(raw) {
@@ -62,7 +69,12 @@ export function cleanName(raw) {
   return s;
 }
 
+/* Formato de ancho fijo del INE: "21041000200ALQUERÍA (LA)            45     24     21". */
+const FIXED = /^(\d{11})(.+?)\s{2,}[\d\s.-]*$/;
+
 function splitLine(line) {
+  const fx = line.match(FIXED);
+  if (fx) return [fx[1], fx[2].trim()];
   const sep = line.includes(';') ? ';' : line.includes('\t') ? '\t' : ',';
   const out = []; let cur = '', q = false;
   for (const ch of line) {

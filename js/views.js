@@ -526,7 +526,8 @@ Views.denunciar = () => {
         <div class="field"><label class="label" for="f-dir">Dirección o referencia <span class="hint">(opcional)</span></label>
           <input class="input" id="f-dir" maxlength="120" value="${esc(d.dir || '')}" placeholder="Ej.: Calle Rábida, 12, frente a la farmacia" autocomplete="street-address"></div>
         <div class="field"><label class="label" for="f-loc">Barrio, pedanía o aldea <span class="hint">(opcional)</span></label>
-          <input class="input" id="f-loc" maxlength="80" value="${esc(d.localidad || '')}" list="f-loc-list" placeholder="Ej.: El Torrejón"><datalist id="f-loc-list"></datalist></div>
+          <input class="input" id="f-loc" maxlength="80" value="${esc(d.localidad || '')}" list="f-loc-list" placeholder="Ej.: El Torrejón" aria-describedby="h-loc"><datalist id="f-loc-list"></datalist>
+          <span class="hint" id="h-loc">Te sugerimos las del Nomenclátor del INE; si no está la tuya, escríbela.</span></div>
         <p class="error" id="pk-err" role="alert" hidden></p>
         <div class="flow-actions"><a class="btn btn-secondary btn-lg" href="#/">Cancelar</a><button class="btn btn-primary btn-lg" type="submit">Continuar</button></div>
       </form></div>`,
@@ -560,7 +561,8 @@ Views.denunciar = () => {
           if (pick.zoom < 15) { err.textContent = 'Acerca más el mapa hasta ver las calles y coloca el pin en el punto exacto.'; err.hidden = false; return; }
           Object.assign(d, { coords: pick.coords, munId: pick.mun.id, municipio: pick.mun.name,
             dir: document.getElementById('f-dir').value.trim(), localidad: document.getElementById('f-loc').value.trim(), step: 2 });
-          d.locId = GEO.codigoLocalidad(d.munId, d.localidad);
+          const hit = GEO.matchLocalidad(d.munId, d.localidad);   // nombre oficial y código INE si está en el nomenclátor
+          if (hit) [d.localidad, d.locId] = hit; else d.locId = '';
           App.render();
         };
       }
@@ -819,6 +821,8 @@ Views.sobre = () => ({
       <ul><li>Que cualquier persona pueda denunciar un problema del espacio público en un minuto.</li><li>Que los ayuntamientos tengan una foto clara de lo que preocupa a sus vecinos.</li><li>Que el seguimiento sea público y transparente.</li></ul>
       <h2>Cómo nos financiamos</h2>
       <p>No vendemos datos ni ponemos muros de pago. [Pendiente: explicar las fuentes de financiación cuando estén definidas.]</p>
+      <h2>Fuentes de datos</h2>
+      <p>Mapa: © colaboradores de <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a>. Códigos de municipios y relación de pedanías y aldeas: <a href="https://www.ine.es/" rel="noopener">Instituto Nacional de Estadística (INE)</a>, Nomenclátor 2025, con licencia <a href="https://creativecommons.org/licenses/by/4.0/deed.es" rel="noopener">CC BY 4.0</a>. Los nombres de las localidades se han adaptado (mayúsculas y artículo al principio).</p>
       <h2>Contacto</h2>
       <p>No tenemos formulario de contacto: escríbenos a través de nuestras redes sociales, enlazadas en el pie de la página.</p>
     </div>
