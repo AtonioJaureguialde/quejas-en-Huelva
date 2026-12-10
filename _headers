@@ -1,0 +1,15 @@
+# Cabeceras para Cloudflare Pages (y Netlify, que usa el mismo formato)
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(self), camera=(), microphone=()
+  X-Frame-Options: DENY
+
+/sw.js
+  Cache-Control: no-cache
+
+/index.html
+  Cache-Control: no-cache
+
+/municipalities.json
+  Cache-Control: public, max-age=604800

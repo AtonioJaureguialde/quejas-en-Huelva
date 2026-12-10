@@ -28,7 +28,7 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 
 ## Flujo de trabajo
 - Desarrollo en local: doble clic en `iniciar.bat` (o `npx serve -l 3000 .`) y abrir http://localhost:3000. Primera instalación en Windows: `scripts/instalar.ps1`.
-- GitHub es la fuente de verdad; Netlify solo para revisar un deploy antes de fusionar.
+- GitHub es la fuente de verdad. Publicación: Cloudflare Pages (producción = `main`, vista previa automática por rama y PR). Cabeceras en `_headers`.
 - Una rama y un PR por tarea pequeña. Probar en el deploy de rama de Netlify antes de fusionar.
 - Tags de versión para poder volver atrás: `v0-huelva-main`, `v1-huelva-landing`, `v2-espana`.
 - Cambiar `sw.js` (CACHE_NAME) cuando cambien los assets.
