@@ -77,17 +77,26 @@ const GEO = (() => {
     return { mun: m, prov: p, ccaa: c };
   }
 
-  /** Búsqueda por texto en municipios, provincias y CCAA. */
+  /** Búsqueda por texto en municipios, provincias y CCAA.
+   *  Orden: coincidencia exacta > empieza por > alguna palabra empieza por > contiene;
+   *  a igualdad, comunidad > provincia > municipio y el nombre más corto. */
   function search(q, limit = 12) {
     const n = norm(q);
     if (n.length < 2) return [];
+    const rank = name => {
+      const t = norm(name);
+      if (t === n) return 0;
+      if (t.startsWith(n)) return 1;
+      if ((' ' + t).includes(' ' + n)) return 2;
+      return t.includes(n) ? 3 : -1;
+    };
     const out = [];
-    CCAA.forEach(c => { if (norm(c.name).includes(n)) out.push({ type: 'ccaa', id: c.id, name: c.name, sub: 'Comunidad autónoma' }); });
-    PROV.forEach(p => { if (norm(p.name).includes(n)) out.push({ type: 'prov', id: p.id, name: p.name, sub: ccaaById[p.ccaa].name }); });
-    const muns = MUN.filter(m => m.n.includes(n))
-      .sort((a, b) => (a.n.startsWith(n) ? 0 : 1) - (b.n.startsWith(n) ? 0 : 1) || a.n.length - b.n.length);
-    muns.forEach(m => out.push({ type: 'mun', id: m.id, name: m.name, sub: `${provById[m.prov].name} · ${ccaaById[provById[m.prov].ccaa].name}` }));
-    return out.slice(0, limit);
+    const add = (type, o, sub, ord) => { const r = rank(o.name); if (r >= 0) out.push({ type, id: o.id, name: o.name, sub, r, ord, len: o.name.length }); };
+    CCAA.forEach(c => add('ccaa', c, 'Comunidad autónoma', 0));
+    PROV.forEach(p => add('prov', p, `Provincia · ${ccaaById[p.ccaa].name}`, 1));
+    MUN.forEach(m => add('mun', m, `${provById[m.prov].name} · ${ccaaById[provById[m.prov].ccaa].name}`, 2));
+    return out.sort((a, b) => a.r - b.r || a.ord - b.ord || a.len - b.len).slice(0, limit)
+      .map(({ type, id, name, sub }) => ({ type, id, name, sub }));
   }
 
   /* ── Geometrías (bajo demanda) ── */

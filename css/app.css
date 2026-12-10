@@ -460,6 +460,8 @@ main:focus { outline: none; }
 .popup { display: flex; flex-direction: column; gap: 8px; }
 .popup strong { font-size: 15px; }
 .popup a.btn { min-height: 40px; color: var(--on-accent); }
+.leaflet-container { isolation: isolate; }   /* sus capas (z-index 400-1000) no tapan sugerencias ni la cabecera */
+.picker-map.no-pin .picker-pin { display: none; }
 .picker-pin { position: absolute; left: 50%; top: 50%; width: 44px; height: 56px; transform: translate(-50%, -100%); z-index: 500; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
 
 /* Detalle */
@@ -503,6 +505,12 @@ main:focus { outline: none; }
 .place-card { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--r); background: var(--surface-2); }
 .place-card .ico { width: 40px; height: 40px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; flex: none; }
 .place-card .ico svg { width: 20px; height: 20px; }
+.place-card .ico.ok { background: var(--st-resuelta-strong); color: #fff; }
+.pk-step { display: flex; flex-direction: column; gap: 12px; }
+.pk-step[hidden] { display: none; }
+.pk-h { display: flex; align-items: center; gap: 10px; font-size: 18px; margin: 0; }
+.pk-h .hint { font-family: var(--font); font-weight: 500; font-size: 14px; }
+.pk-n { width: 28px; height: 28px; border-radius: 50%; background: var(--brand, #1a3a2a); color: #fff; font: 800 14px/28px var(--font); text-align: center; flex: none; }
 .photo-drop { min-height: 56px; border: 1.5px dashed var(--subtle); border-radius: var(--r); background: var(--surface-2); display: flex; align-items: center; justify-content: center; gap: 10px; font-weight: 700; cursor: pointer; color: var(--heading); }
 .photo-drop svg { width: 22px; height: 22px; }
 .photo-preview { position: relative; border-radius: var(--r); overflow: hidden; max-height: 260px; }

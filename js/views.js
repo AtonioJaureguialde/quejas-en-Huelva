@@ -516,33 +516,50 @@ Views.denunciar = () => {
     return {
       title: 'Denunciar · ubicación · DenunciaTuCalle',
       html: `<div class="wrap"><form class="flow" id="flow" novalidate>${head}
-        <p class="muted">Mueve el mapa para colocar el pin justo donde está el problema. Necesitamos el punto exacto para que se pueda localizar.</p>
-        <div class="row" style="gap:8px">
-          <div style="flex:1;min-width:220px">${UI.searchbox('pk-q', 'Ir a un municipio', 'Buscar municipio')}</div>
-          <button type="button" class="btn btn-dark" id="pk-gps" style="min-height:52px">${icon('locate')}Usar mi ubicación</button>
-        </div>
-        <div class="picker-map" id="pk-map" aria-label="Mapa para elegir el punto. Arrástralo para mover el pin."></div>
-        <div class="place-card" id="pk-place" aria-live="polite"></div>
-        <div class="field"><label class="label" for="f-dir">Dirección o referencia <span class="hint">(opcional)</span></label>
-          <input class="input" id="f-dir" maxlength="120" value="${esc(d.dir || '')}" placeholder="Ej.: Calle Rábida, 12, frente a la farmacia" autocomplete="street-address"></div>
-        <div class="field"><label class="label" for="f-loc">Barrio, pedanía o aldea <span class="hint">(opcional)</span></label>
-          <input class="input" id="f-loc" maxlength="80" value="${esc(d.localidad || '')}" list="f-loc-list" placeholder="Ej.: El Torrejón" aria-describedby="h-loc"><datalist id="f-loc-list"></datalist>
-          <span class="hint" id="h-loc">Te sugerimos las del Nomenclátor del INE; si no está la tuya, escríbela.</span></div>
+        <section class="pk-step" aria-labelledby="pk-h1">
+          <h2 class="pk-h" id="pk-h1"><span class="pk-n" aria-hidden="true">1</span>¿En qué municipio está?</h2>
+          <div class="row" style="gap:8px">
+            <div style="flex:1;min-width:220px">${UI.searchbox('pk-q', 'Escribe tu municipio', 'Buscar municipio')}</div>
+            <button type="button" class="btn btn-dark" id="pk-gps" style="min-height:52px">${icon('locate')}Usar mi ubicación</button>
+          </div>
+        </section>
+        <section class="pk-step" aria-labelledby="pk-h2">
+          <h2 class="pk-h" id="pk-h2"><span class="pk-n" aria-hidden="true">2</span>Marca el punto exacto</h2>
+          <div class="place-card" id="pk-place" aria-live="polite"></div>
+          <div class="picker-map" id="pk-map" aria-label="Mapa para elegir el punto. Arrástralo para que el pin quede sobre el problema."></div>
+        </section>
+        <section class="pk-step" id="pk-more" aria-labelledby="pk-h3" hidden>
+          <h2 class="pk-h" id="pk-h3"><span class="pk-n" aria-hidden="true">3</span>Ayuda a encontrarlo <span class="hint">(opcional)</span></h2>
+          <div class="field"><label class="label" for="f-loc">Barrio, pedanía o aldea</label>
+            <input class="input" id="f-loc" maxlength="80" value="${esc(d.localidad || '')}" list="f-loc-list" aria-describedby="h-loc"><datalist id="f-loc-list"></datalist>
+            <span class="hint" id="h-loc">Déjalo vacío si está en el pueblo o ciudad principal. Te sugerimos las del Nomenclátor del INE.</span></div>
+          <div class="field"><label class="label" for="f-dir">Calle o referencia</label>
+            <input class="input" id="f-dir" maxlength="120" value="${esc(d.dir || '')}" placeholder="Ej.: Calle Mayor, 12, frente a la farmacia" autocomplete="street-address"></div>
+        </section>
         <p class="error" id="pk-err" role="alert" hidden></p>
         <div class="flow-actions"><a class="btn btn-secondary btn-lg" href="#/">Cancelar</a><button class="btn btn-primary btn-lg" type="submit">Continuar</button></div>
       </form></div>`,
       mount() {
         let pick = { coords: d.coords, mun: mun, zoom: d.coords ? 17 : 6 };
-        const place = document.getElementById('pk-place');
+        const place = document.getElementById('pk-place'), more = document.getElementById('pk-more');
+        const mapEl = document.getElementById('pk-map'), locIn = document.getElementById('f-loc');
+        const card = (ico, title, sub, ok) => `<span class="ico${ok ? ' ok' : ''}">${icon(ico)}</span><div><div style="font-weight:800">${title}</div><div class="muted" style="font-size:14px">${sub}</div></div>`;
         const showPlace = () => {
           const m = pick.mun, ch = m && GEO.chainOf(m.id);
-          place.innerHTML = `<span class="ico">${icon('pin')}</span><div>${m
-            ? `<div style="font-weight:800">${esc(m.name)}</div><div class="muted" style="font-size:14px">${esc(ch.prov.name)} · ${esc(ch.ccaa.name)}${pick.zoom < 15 ? ' · acerca más el mapa para marcar la calle' : ''}</div>`
-            : `<div style="font-weight:800">Elige el punto en el mapa</div><div class="muted" style="font-size:14px">Busca tu municipio o usa tu ubicación.</div>`}</div>`;
+          mapEl.classList.toggle('no-pin', !m);
+          document.getElementById('pk-err').hidden = true;
+          if (!m) place.innerHTML = card('search', 'Primero, busca tu municipio', 'Escríbelo arriba o pulsa «Usar mi ubicación». También puedes acercar el mapa tú mismo.');
+          else if (pick.zoom < 15) place.innerHTML = card('pin', `${esc(m.name)} <span class="muted" style="font-weight:600">· ${esc(ch.prov.name)}</span>`, 'Acerca el mapa hasta ver las calles y arrástralo para que el pin quede justo sobre el problema.');
+          else place.innerHTML = card('check', `Punto marcado en ${esc(m.name)}`, `${esc(ch.prov.name)} · ${esc(ch.ccaa.name)}. Si no es exacto, arrastra el mapa.`, true);
+          more.hidden = !m;
           const dl = document.getElementById('f-loc-list');
-          if (dl.dataset.mun !== (m ? m.id : '')) GEO.fillLocalidades(dl, m ? m.id : '');
+          if (dl.dataset.mun !== (m ? m.id : '')) {
+            GEO.fillLocalidades(dl, m ? m.id : '');
+            const ph = () => { const o = dl.querySelector('option'); locIn.placeholder = o ? `Ej.: ${o.value}` : 'Ej.: nombre del barrio'; };
+            ph(); if (m) GEO.loadNomen(m.prov).then(ph);
+          }
         };
-        const pk = MapView.picker(document.getElementById('pk-map'), { center: d.coords, onPick: p => { pick = p; showPlace(); } });
+        const pk = MapView.picker(mapEl, { center: d.coords, onPick: p => { pick = p; showPlace(); } });
         App.track(pk);
         showPlace();
         bindPlaceSearch('pk-q', r => {
@@ -557,8 +574,8 @@ Views.denunciar = () => {
         document.getElementById('flow').onsubmit = e => {
           e.preventDefault();
           const err = document.getElementById('pk-err');
-          if (!pick.mun) { err.textContent = 'Coloca el pin dentro de un municipio de España.'; err.hidden = false; return; }
-          if (pick.zoom < 15) { err.textContent = 'Acerca más el mapa hasta ver las calles y coloca el pin en el punto exacto.'; err.hidden = false; return; }
+          if (!pick.mun) { err.textContent = 'Busca tu municipio o usa tu ubicación para saber dónde está el problema.'; err.hidden = false; document.getElementById('pk-q').focus(); return; }
+          if (pick.zoom < 15) { err.textContent = 'Acerca más el mapa hasta ver las calles y deja el pin sobre el punto exacto.'; err.hidden = false; return; }
           Object.assign(d, { coords: pick.coords, munId: pick.mun.id, municipio: pick.mun.name,
             dir: document.getElementById('f-dir').value.trim(), localidad: document.getElementById('f-loc').value.trim(), step: 2 });
           const hit = GEO.matchLocalidad(d.munId, d.localidad);   // nombre oficial y código INE si está en el nomenclátor
