@@ -65,7 +65,7 @@ Barra inferior: **Inicio · Mapa · [＋ Denunciar] · Incidencias · Cuenta**. 
 | Botón principal | **Denunciar** | Reportar, Publicar reporte, Denuncia rápida |
 | Lista pública | **Incidencias** | Feed, Feed social |
 | Respaldo de otros vecinos | botón **Apoyo esta causa** · cifra "128 apoyos" | likes, votos, vecinos afectados |
-| Gravedad | **Alta · Media · Baja** | urgente, prioridad |
+| Prioridad | la marcan los **apoyos**; no se pide gravedad al denunciar (todos marcarían "alta") | gravedad, urgente |
 | Territorio | comunidad · provincia · municipio · localidad (pedanía, aldea o barrio; sugerida desde el Nomenclátor del INE) | provincia como sinónimo de "zona" |
 | Estadísticas | **Estadísticas** | Stats |
 | Tratamiento | **tú** (tuteo), frases cortas, sin tecnicismos | usted, "PWA", "tiempo real" |

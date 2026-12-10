@@ -62,7 +62,7 @@ const UI = {
       `<option value="${c.id}"${c.id === sel ? ' selected' : ''}>${esc(c.label)}</option>`).join('')}</select>`;
   },
   sortSelect(id, sel) {
-    return `<select class="select" id="${id}">${[['recientes', 'Más recientes'], ['apoyos', 'Más apoyos'], ['gravedad', 'Más graves']].map(([v, l]) =>
+    return `<select class="select" id="${id}">${[['recientes', 'Más recientes'], ['apoyos', 'Más apoyos']].map(([v, l]) =>
       `<option value="${v}"${v === sel ? ' selected' : ''}>${l}</option>`).join('')}</select>`;
   },
   crumbsHTML(items) {
@@ -74,10 +74,8 @@ const UI = {
 
 /* Ordena y filtra listas de incidencias. */
 function sortReports(list, orden) {
-  const rank = { alta: 3, media: 2, baja: 1 };
   const out = [...list];
   if (orden === 'apoyos') out.sort((a, b) => (b.apoyos || 0) - (a.apoyos || 0));
-  else if (orden === 'gravedad') out.sort((a, b) => (rank[b.urgencia] || 0) - (rank[a.urgencia] || 0) || (b.createdAt - a.createdAt));
   else out.sort((a, b) => b.createdAt - a.createdAt);
   return out;
 }
@@ -441,7 +439,7 @@ Views.incidencia = ([id]) => {
       <div class="detail">
         <article class="stack" style="gap:20px">
           ${r.foto ? UI.media(r, 'detail-media') : ''}
-          <div class="row" style="gap:10px;font-size:14px">${UI.badge(r.status)}<span class="muted" style="font-weight:700">${esc(cat.label)} · Gravedad ${esc((GRAVEDAD[r.urgencia] || '').toLowerCase())}</span></div>
+          <div class="row" style="gap:10px;font-size:14px">${UI.badge(r.status)}<span class="muted" style="font-weight:700">${esc(cat.label)}</span></div>
           <h1>${esc(r.titulo)}</h1>
           <p class="detail-meta">${esc([r.dir, r.localidad, ch ? GEO.labelOf(r) : r.municipio].filter(Boolean).join(' · '))}<br>Publicada el ${esc(fmtDate(r.createdAt))} por <strong style="color:var(--ink)">${esc(author)}</strong></p>
           ${isPublic(r) ? `<div class="support-box">
@@ -763,12 +761,6 @@ Views.denunciar = () => {
           <div class="field"><label class="label" for="f-tit">Título</label>
             <input class="input" id="f-tit" maxlength="100" value="${esc(d.titulo || '')}" aria-describedby="h-tit e-tit" placeholder="Ej.: Bache profundo junto al paso de peatones">
             <span class="hint" id="h-tit">Una frase que se entienda sin ver la foto.</span><p class="error" id="e-tit" hidden></p></div>
-          <fieldset class="field" style="border:0;padding:0;margin:0" aria-describedby="h-urg e-urg">
-            <legend class="label" style="margin-bottom:8px">Gravedad</legend>
-            <div class="seg seg-grav">${Object.entries(GRAVEDAD).map(([v, l]) => `<label data-grav="${v}"><input type="radio" name="urg" value="${v}"${d.urgencia === v ? ' checked' : ''}><span class="grav-dot" aria-hidden="true"></span>${l}</label>`).join('')}</div>
-            <span class="hint" id="h-urg">Alta: hay riesgo para personas. Media: molesta o empeora. Baja: mejora deseable.</span>
-            <p class="error" id="e-urg" hidden></p>
-          </fieldset>
           <div class="field"><label class="label" for="f-desc">Descripción <span class="hint">(opcional)</span></label>
             <textarea class="input" id="f-desc" maxlength="600" placeholder="Desde cuándo pasa, a quién afecta…">${esc(d.desc || '')}</textarea></div>
         </section>
@@ -792,7 +784,6 @@ Views.denunciar = () => {
       mount() {
         const save = () => Object.assign(d, {
           cat: (document.querySelector('input[name=cat]:checked') || {}).value || d.cat,
-          urgencia: (document.querySelector('input[name=urg]:checked') || {}).value || d.urgencia,
           titulo: document.getElementById('f-tit').value.trim(), desc: document.getElementById('f-desc').value.trim()
         });
         const locIn = document.getElementById('f-loc'), dirIn = document.getElementById('f-dir');
@@ -817,7 +808,6 @@ Views.denunciar = () => {
           const setErr = (id, msg, field) => { const el = document.getElementById(id); el.textContent = msg || ''; el.hidden = !msg; if (field) field.setAttribute('aria-invalid', msg ? 'true' : 'false'); if (msg) errs.push(field || el); };
           setErr('e-cat', d.cat ? '' : 'Elige una categoría.', document.querySelector('input[name=cat]'));
           setErr('e-tit', d.titulo.length >= 8 ? '' : 'Escribe un título de al menos 8 caracteres.', document.getElementById('f-tit'));
-          setErr('e-urg', d.urgencia ? '' : 'Indica la gravedad.', document.querySelector('input[name=urg]'));
           if (errs.length) { errs[0].focus(); return; }
           d.step = 3; App.render();
         };
@@ -841,7 +831,6 @@ Views.denunciar = () => {
         <dt>Dónde</dt><dd>${esc([d.dir, d.localidad, d.municipio].filter(Boolean).join(' · '))}${ch ? `<br><span class="muted" style="font-weight:500">${esc(ch.prov.name)} · ${esc(ch.ccaa.name)}</span>` : ''}</dd>
         <dt>Qué</dt><dd>${esc(d.titulo)}</dd>
         <dt>Categoría</dt><dd>${esc(cat.label)}</dd>
-        <dt>Gravedad</dt><dd>${esc(GRAVEDAD[d.urgencia])}</dd>
         <dt>Foto</dt><dd>${d.foto ? 'Sí' : 'No'}</dd>
       </dl>
       <div class="notice">${icon('info')}<span>Antes de publicarla, el equipo revisa que no haya datos personales ni contenido falso u ofensivo. Una denuncia aquí no sustituye a una denuncia formal ante el ayuntamiento o la policía.</span></div>
@@ -989,7 +978,7 @@ Views.comoFunciona = () => ({
     <header class="page-head"><h1>Cómo funciona</h1><p>De ver un problema en tu calle a que quede resuelto, en cuatro pasos.</p></header>
     <ol class="steps" style="grid-template-columns:repeat(2,minmax(0,1fr))">
       <li><span class="step-n">1</span><div class="stack" style="gap:8px"><h3>Crea tu cuenta</h3><p>Es gratis. La usamos para que puedas seguir tus denuncias y para evitar abusos.</p></div></li>
-      <li><span class="step-n">2</span><div class="stack" style="gap:8px"><h3>Denuncia con ubicación exacta</h3><p>Coloca el pin en el mapa, elige la categoría y la gravedad, y añade una foto si puedes. Puedes publicar con tu nombre o de forma anónima.</p></div></li>
+      <li><span class="step-n">2</span><div class="stack" style="gap:8px"><h3>Denuncia con ubicación exacta</h3><p>Coloca el pin en el mapa, elige la categoría y añade una foto si puedes. Puedes publicar con tu nombre o de forma anónima.</p></div></li>
       <li><span class="step-n">3</span><div class="stack" style="gap:8px"><h3>Moderación</h3><p>Revisamos cada denuncia antes de publicarla: que sea un problema real del espacio público, sin datos personales, insultos ni contenido falso.</p></div></li>
       <li><span class="step-n">4</span><div class="stack" style="gap:8px"><h3>Apoyos y seguimiento</h3><p>Los vecinos apoyan la causa para darle visibilidad. Te avisamos cada vez que cambia de estado.</p></div></li>
     </ol>
@@ -1002,8 +991,8 @@ Views.comoFunciona = () => ({
         <li>${UI.badge('resuelta')}<span>El problema ya está solucionado.</span></li>
         <li>${UI.badge('rechazada')}<span>No cumple las normas de publicación. Te explicamos el motivo.</span></li>
       </ul>
-      <h2>Gravedad</h2>
-      <ul><li><strong>Alta:</strong> hay riesgo para la seguridad de las personas.</li><li><strong>Media:</strong> causa molestias o puede empeorar.</li><li><strong>Baja:</strong> es una mejora deseable.</li></ul>
+      <h2>Qué es más urgente</h2>
+      <p>No pedimos que marques la gravedad: los apoyos de los vecinos muestran qué preocupa más. Si hay peligro inmediato, llama al 112.</p>
       <h2>Qué no publicamos</h2>
       <ul><li>Caras, matrículas o datos que identifiquen a alguien.</li><li>Conflictos entre particulares o dentro de una vivienda.</li><li>Insultos, acusaciones o contenido falso.</li><li>Emergencias: si hay peligro inmediato, llama al 112.</li></ul>
       <p><a class="btn btn-primary btn-lg" href="#/denunciar">${icon('plus')}Denunciar un problema</a></p>

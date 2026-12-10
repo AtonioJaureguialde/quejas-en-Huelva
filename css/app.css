@@ -41,8 +41,6 @@
   --cat-verdes: #dff5e5;      --cat-verdes-ink: #166534;
   --cat-ruidos: #ece8fd;      --cat-ruidos-ink: #5b21b6;
   --cat-otros: #eceff1;       --cat-otros-ink: #3d4a43;
-  --grav-alta: #dc2626; --grav-media: #d97706; --grav-baja: #16a34a;
-  --grav-alta-on: #b91c1c; --grav-media-on: #92400e; --grav-baja-on: #166534;
   --danger: #b91c1c;
   --on-dark: #ffffff;
   --on-dark-muted: #c9d6cf;
@@ -96,8 +94,6 @@
   --cat-verdes: #163a22;      --cat-verdes-ink: #86efac;
   --cat-ruidos: #2c2147;      --cat-ruidos-ink: #c4b5fd;
   --cat-otros: #26362c;       --cat-otros-ink: #cbd5d0;
-  --grav-alta: #dc2626; --grav-media: #d97706; --grav-baja: #16a34a;
-  --grav-alta-on: #b91c1c; --grav-media-on: #92400e; --grav-baja-on: #166534;
   --shadow: 0 2px 10px rgba(0, 0, 0, .45);
   --shadow-lg: 0 12px 40px rgba(0, 0, 0, .55);
   color-scheme: dark;
@@ -273,13 +269,6 @@ textarea.input { padding: 12px 14px; min-height: 110px; resize: vertical; line-h
 .seg input { position: absolute; opacity: 0; pointer-events: none; }
 .seg label:has(input:checked) { background: var(--brand); color: var(--on-dark); }
 .seg label:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: -3px; }
-.seg-grav label { gap: 8px; transition: background .15s, color .15s; background: var(--field); }
-.grav-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--g); flex: none; }
-.seg-grav [data-grav="alta"] { --g: var(--grav-alta); --g-on: var(--grav-alta-on); }
-.seg-grav [data-grav="media"] { --g: var(--grav-media); --g-on: var(--grav-media-on); }
-.seg-grav [data-grav="baja"] { --g: var(--grav-baja); --g-on: var(--grav-baja-on); }
-.seg-grav label:has(input:checked) { background: var(--g-on); color: #fff; }
-.seg-grav label:has(input:checked) .grav-dot { background: #fff; }
 
 /* Tarjeta de incidencia */
 .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }

@@ -19,7 +19,7 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 
 ## Decisiones de producto
 - Cuenta obligatoria para denunciar; público o anónimo a elección; moderación previa de todo.
-- Votos = "Apoyo esta causa". Tema: por defecto el del dispositivo (claro si no hay preferencia); oscuro/claro manual. Estados públicos: abierta / en proceso / resuelta (+ en revisión / no publicada, solo autor). Gravedad: alta / media / baja.
+- Votos = "Apoyo esta causa". Tema: por defecto el del dispositivo (claro si no hay preferencia); oscuro/claro manual. Estados públicos: abierta / en proceso / resuelta (+ en revisión / no publicada, solo autor). Sin gravedad: no se pide al denunciar (todos marcarían "alta"); la prioridad la dan los apoyos.
 - Vocabulario: **denunciar** (acción del vecino, "Mis denuncias") e **incidencia** (lo público). Nada de reporte/feed/stats. Ver `docs/ARQUITECTURA.md`.
 - Geolocalización obligatoria; fotos en el almacenamiento del backend con EXIF eliminado (pendiente).
 - Territorio: CCAA > provincia > municipio (INE) + `localidad` libre (pedanía/aldea/barrio), con sugerencias del Nomenclátor del INE (`data/nomenclator/<prov>.json`, generado con `scripts/nomenclator.mjs` desde el fichero nacional del INE; actualizar una vez al año) y `locId` = código INE de la entidad cuando coincide.
