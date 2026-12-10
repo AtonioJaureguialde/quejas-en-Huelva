@@ -17,7 +17,7 @@ const UI = {
   card(r) {
     const cat = getCat(r.cat);
     return `<a class="card" href="#/incidencia/${esc(r.id)}">
-      ${r.foto ? UI.media(r) : `<div class="card-cat-ico" aria-hidden="true">${icon(cat.icon)}</div>`}
+      ${r.foto ? UI.media(r) : `<div class="card-cat-ico" data-cat="${esc(cat.id)}" aria-hidden="true">${icon(cat.icon)}</div>`}
       <div class="card-body">
         <div class="card-top">${UI.badge(r.status)}<span class="card-cat">${esc(cat.label)}</span></div>
         <h3 class="card-title">${esc(r.titulo)}</h3>
@@ -753,29 +753,35 @@ Views.denunciar = () => {
     return {
       title: 'Denunciar · qué ocurre · DenunciaTuCalle',
       html: `<div class="wrap"><form class="flow" id="flow" novalidate>${head}
-        <fieldset class="field" style="border:0;padding:0;margin:0" aria-describedby="e-cat">
-          <legend class="label" style="margin-bottom:10px">Categoría</legend>
-          <div class="choice-grid">${CATEGORIAS.map(c => `<label class="choice"><input type="radio" name="cat" value="${c.id}"${d.cat === c.id ? ' checked' : ''}>${icon(c.icon)}${esc(c.label)}</label>`).join('')}</div>
+        <fieldset class="flow-section" aria-describedby="e-cat">
+          <legend class="sec-title">¿Qué tipo de problema es?</legend>
+          <div class="choice-grid">${CATEGORIAS.map(c => `<label class="choice" data-cat="${c.id}"><input type="radio" name="cat" value="${c.id}"${d.cat === c.id ? ' checked' : ''}><span class="cat-chip">${icon(c.icon)}</span>${esc(c.label)}</label>`).join('')}</div>
           <p class="error" id="e-cat" hidden></p>
         </fieldset>
-        <div class="field"><label class="label" for="f-tit">Título</label>
-          <input class="input" id="f-tit" maxlength="100" value="${esc(d.titulo || '')}" aria-describedby="h-tit e-tit" placeholder="Ej.: Bache profundo junto al paso de peatones">
-          <span class="hint" id="h-tit">Una frase que se entienda sin ver la foto.</span><p class="error" id="e-tit" hidden></p></div>
-        <fieldset class="field" style="border:0;padding:0;margin:0" aria-describedby="e-urg">
-          <legend class="label" style="margin-bottom:10px">Gravedad</legend>
-          <div class="seg">${Object.entries(GRAVEDAD).map(([v, l]) => `<label><input type="radio" name="urg" value="${v}"${d.urgencia === v ? ' checked' : ''}>${l}</label>`).join('')}</div>
-          <span class="hint">Alta: hay riesgo para personas. Media: molesta o empeora. Baja: mejora deseable.</span>
-          <p class="error" id="e-urg" hidden></p>
-        </fieldset>
-        <div class="field"><span class="label">Foto <span class="hint">(opcional)</span></span>
+        <section class="flow-section" aria-labelledby="sec-desc">
+          <h2 class="sec-title" id="sec-desc">Cuéntanos qué pasa</h2>
+          <div class="field"><label class="label" for="f-tit">Título</label>
+            <input class="input" id="f-tit" maxlength="100" value="${esc(d.titulo || '')}" aria-describedby="h-tit e-tit" placeholder="Ej.: Bache profundo junto al paso de peatones">
+            <span class="hint" id="h-tit">Una frase que se entienda sin ver la foto.</span><p class="error" id="e-tit" hidden></p></div>
+          <fieldset class="field" style="border:0;padding:0;margin:0" aria-describedby="h-urg e-urg">
+            <legend class="label" style="margin-bottom:8px">Gravedad</legend>
+            <div class="seg seg-grav">${Object.entries(GRAVEDAD).map(([v, l]) => `<label data-grav="${v}"><input type="radio" name="urg" value="${v}"${d.urgencia === v ? ' checked' : ''}><span class="grav-dot" aria-hidden="true"></span>${l}</label>`).join('')}</div>
+            <span class="hint" id="h-urg">Alta: hay riesgo para personas. Media: molesta o empeora. Baja: mejora deseable.</span>
+            <p class="error" id="e-urg" hidden></p>
+          </fieldset>
+          <div class="field"><label class="label" for="f-desc">Descripción <span class="hint">(opcional)</span></label>
+            <textarea class="input" id="f-desc" maxlength="600" placeholder="Desde cuándo pasa, a quién afecta…">${esc(d.desc || '')}</textarea></div>
+        </section>
+        <section class="flow-section" aria-labelledby="sec-foto">
+          <h2 class="sec-title" id="sec-foto">Foto <span class="hint">(opcional, pero ayuda mucho)</span></h2>
           <div id="photo-box">${d.foto ? `<div class="photo-preview"><img src="${esc(d.foto)}" alt="Foto seleccionada"><button type="button" class="btn btn-secondary" id="photo-del">Quitar</button></div>`
-            : `<label class="photo-drop" for="f-photo">${icon('camera')}Añadir foto</label>`}</div>
+            : `<label class="photo-drop" for="f-photo"><span class="photo-ico">${icon('camera')}</span><strong>Añadir foto</strong><span class="hint">Desde la cámara o la galería</span></label>`}</div>
           <input type="file" id="f-photo" accept="image/*" class="sr-only">
-          <span class="hint">Quitamos la ubicación y otros datos ocultos de la foto antes de guardarla. Evita que se vean caras o matrículas.</span></div>
-        <div class="field"><label class="label" for="f-desc">Descripción <span class="hint">(opcional)</span></label>
-          <textarea class="input" id="f-desc" maxlength="600" placeholder="Desde cuándo pasa, a quién afecta…">${esc(d.desc || '')}</textarea></div>
-        ${d.via === 'gps' && !(d.dir && d.localidad) ? `<fieldset class="field" style="border:0;padding:0;margin:0">
-          <legend class="label" style="margin-bottom:10px">¿Dónde exactamente? <span class="hint">(opcional; no lo hemos reconocido del todo con tu ubicación)</span></legend>
+          <span class="hint">Quitamos la ubicación y otros datos ocultos de la foto antes de guardarla. Evita que se vean caras o matrículas.</span>
+        </section>
+        ${d.via === 'gps' && !(d.dir && d.localidad) ? `<fieldset class="flow-section">
+          <legend class="sec-title">¿Dónde exactamente? <span class="hint">(opcional)</span></legend>
+          <p class="hint">No lo hemos reconocido del todo con tu ubicación.</p>
           <div class="field"><label class="label" for="f-loc">Barrio, pedanía o aldea</label>
             <input class="input" id="f-loc" maxlength="80" value="${esc(d.localidad || '')}" list="f-loc-list"><datalist id="f-loc-list"></datalist></div>
           <div class="field"><label class="label" for="f-dir">Calle o referencia</label>
