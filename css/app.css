@@ -446,6 +446,8 @@ main:focus { outline: none; }
 .leaflet-container { font-family: var(--font); background: var(--surface-2); }
 [data-theme="dark"] .leaflet-control-attribution { background: rgba(21, 33, 26, .9); color: var(--ink); }
 [data-theme="dark"] .leaflet-control-attribution a { color: var(--blue-ink); }
+/* Relleno de zonas sin incidencias: por CSS para que siga al tema al cambiarlo sin recargar */
+.leaflet-container path.zone-shape { fill: var(--zone); }
 .leaflet-tooltip.geo-tip { font-family: var(--font); font-weight: 700; border-radius: var(--r-sm); }
 .pt { border-radius: 50%; box-shadow: 0 1px 3px rgba(0, 0, 0, .28); }
 .pt.abierta { background: var(--st-abierta); }
