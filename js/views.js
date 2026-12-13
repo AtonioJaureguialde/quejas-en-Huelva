@@ -192,7 +192,7 @@ Views.home = () => {
           <p class="hero-lead">Denuncia baches, farolas apagadas o basura acumulada en cualquier municipio de España. Tus vecinos lo apoyan y el ayuntamiento lo ve.</p>
           <div class="hero-cta">
             <a class="btn btn-primary btn-lg" href="#/denunciar">${icon('plus')}Denunciar un problema</a>
-            <span class="muted">Gratis · Tarda un minuto</span>
+            <span class="muted">Es gratis, solo tardarás un minuto</span>
           </div>
         </div>
         <div class="hero-map">
