@@ -1,10 +1,11 @@
 /* sw.js — red primero para los archivos de la app (así cada despliegue se ve al instante)
  * y caché como respaldo sin conexión. Las teselas del mapa no se guardan. */
-const CACHE_NAME = 'dtc-v12';
+const CACHE_NAME = 'dtc-v13';
 const ASSETS = [
   './',
   './index.html',
   './css/app.css',
+  './js/theme-init.js',
   './js/geo.js',
   './js/data.js',
   './js/icons.js',
@@ -15,9 +16,12 @@ const ASSETS = [
   './manifest.json',
   './assets/icon-192.png',
   './assets/icon-512.png',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
-  'https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js'
+  './vendor/fonts/fonts.css',
+  './vendor/fonts/manrope-latin-wght-normal.woff2',
+  './vendor/fonts/lora-latin-700-normal.woff2',
+  './vendor/leaflet/leaflet.css',
+  './vendor/leaflet/leaflet.js',
+  './vendor/topojson.min.js'
 ];
 
 self.addEventListener('install', e => {

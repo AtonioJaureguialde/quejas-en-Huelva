@@ -6,6 +6,7 @@ Plataforma ciudadana sin ánimo de lucro para denunciar problemas urbanos en tod
 
 ## Stack actual
 HTML/CSS/JS vanilla (sin build), PWA (`sw.js`, `manifest.json`), Leaflet + OpenStreetMap, TopoJSON (`municipalities.json`, ids INE), datos en localStorage. Despliegue: Netlify (rama de producción = `main`).
+Sin CDNs: Leaflet, TopoJSON y las fuentes (Lora, Manrope) se sirven desde `vendor/`. La CSP de `_headers` solo permite nuestro dominio y las teselas de OSM: si añades un recurso externo, actualízala.
 Destino previsto: Astro (front) + backend por decidir; recomendación actual Supabase (Postgres + PostGIS, Auth, Storage, RLS, región UE). WordPress, si se usa, solo para blog/páginas. Banahosting solo sirve para Astro estático.
 
 ## Estructura del código

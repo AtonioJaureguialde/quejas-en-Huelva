@@ -21,6 +21,7 @@
   --accent: #c2410c;
   --accent-hover: #9a3412;
   --accent-decor: #f4650c;
+  --accent-text: #c2410c;
   --accent-soft: #fdeee4;
   --accent-ink: #9a3412;
   --on-accent: #ffffff;
@@ -62,6 +63,8 @@
   --surface-3: #24362b;
   --accent: #c2410c;
   --accent-hover: #d9520f;
+  --accent-text: #fb923c;
+  --on-dark-muted: #e3ece6;
   --accent-soft: #3a2014;
   --accent-ink: #fdba8c;
   --blue-soft: #1a2747;  --blue-ink: #a8c1ff;
@@ -90,7 +93,7 @@ h1, h2 { font-family: var(--font-title); color: var(--heading); font-weight: 700
 h3 { font-size: 18px; font-weight: 700; }
 p { margin: 0; }
 a { color: var(--heading); text-underline-offset: 3px; }
-a:hover { color: var(--accent); }
+a:hover { color: var(--accent-text); }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 ul, ol { margin: 0; padding: 0; }
@@ -367,7 +370,7 @@ body.drawer-open .drawer-backdrop { opacity: 1; pointer-events: auto; }
 }
 .bnav a { display: flex; flex-direction: column; align-items: center; gap: 4px; text-decoration: none; color: var(--muted); font-size: 11px; font-weight: 700; min-height: 56px; justify-content: center; }
 .bnav a svg { width: 22px; height: 22px; }
-.bnav a[aria-current="page"] { color: var(--accent); }
+.bnav a[aria-current="page"] { color: var(--accent-text); }
 [data-theme="dark"] .bnav a[aria-current="page"] { color: var(--accent-ink); }
 .bnav .bnav-cta { color: var(--accent-ink); }
 .bnav .bnav-cta span { width: 52px; height: 52px; margin-top: -24px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; border: 4px solid var(--surface); color: var(--on-accent); }
@@ -441,6 +444,8 @@ main:focus { outline: none; }
 
 /* Leaflet */
 .leaflet-container { font-family: var(--font); background: var(--surface-2); }
+[data-theme="dark"] .leaflet-control-attribution { background: rgba(21, 33, 26, .9); color: var(--ink); }
+[data-theme="dark"] .leaflet-control-attribution a { color: var(--blue-ink); }
 .leaflet-tooltip.geo-tip { font-family: var(--font); font-weight: 700; border-radius: var(--r-sm); }
 .pt { border-radius: 50%; box-shadow: 0 1px 3px rgba(0, 0, 0, .28); }
 .pt.abierta { background: var(--st-abierta); }
@@ -521,7 +526,7 @@ main:focus { outline: none; }
 
 /* Cuenta y perfiles */
 .auth { max-width: 520px; margin: 0 auto; padding: 32px 0 40px; display: flex; flex-direction: column; gap: 20px; }
-.profile-list { display: flex; flex-direction: column; gap: 8px; }
+.profile-list { display: flex; flex-direction: column; gap: 8px; list-style: none; margin: 0; padding: 0; }
 .profile-btn { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1.5px solid var(--line); border-radius: var(--r); background: var(--surface); text-align: left; min-height: 64px; }
 .profile-btn:hover { border-color: var(--heading); }
 .divider { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 14px; font-weight: 600; }
