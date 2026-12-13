@@ -38,7 +38,6 @@ const GEO = (() => {
     if (readyPromise) return readyPromise;
     readyPromise = fetch('municipalities.json')
       .then(r => { if (!r.ok) throw new Error('local'); return r.json(); })
-      .catch(() => fetch('https://cdn.jsdelivr.net/npm/es-atlas@0.6.0/es/municipalities.json').then(r => r.json()))
       .then(t => { topo = t; index(); return api; });
     return readyPromise;
   }

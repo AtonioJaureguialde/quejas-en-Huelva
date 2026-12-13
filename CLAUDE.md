@@ -6,6 +6,7 @@ Plataforma ciudadana sin ánimo de lucro para denunciar problemas urbanos en tod
 
 ## Stack actual
 HTML/CSS/JS vanilla (sin build), PWA (`sw.js`, `manifest.json`), Leaflet + OpenStreetMap, TopoJSON (`municipalities.json`, ids INE), datos en localStorage. Despliegue: Netlify (rama de producción = `main`).
+Sin CDNs: Leaflet, TopoJSON y las fuentes (Lora, Manrope) se sirven desde `vendor/`. La CSP de `_headers` solo permite nuestro dominio, las teselas de OSM y Nominatim (calle al denunciar): si añades un recurso externo, actualízala.
 Destino previsto: Astro (front) + backend por decidir; recomendación actual Supabase (Postgres + PostGIS, Auth, Storage, RLS, región UE). WordPress, si se usa, solo para blog/páginas. Banahosting solo sirve para Astro estático.
 
 ## Estructura del código
@@ -28,7 +29,7 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 
 ## Flujo de trabajo
 - Desarrollo en local: doble clic en `iniciar.bat` (o `npx serve -l 3000 .`) y abrir http://localhost:3000. Primera instalación en Windows: `scripts/instalar.ps1`.
-- GitHub es la fuente de verdad; Netlify solo para revisar un deploy antes de fusionar.
+- GitHub es la fuente de verdad. Publicación: Cloudflare Pages (producción = `main`, vista previa automática por rama y PR). Cabeceras en `_headers`.
 - Una rama y un PR por tarea pequeña. Probar en el deploy de rama de Netlify antes de fusionar.
 - Tags de versión para poder volver atrás: `v0-huelva-main`, `v1-huelva-landing`, `v2-espana`.
 - Cambiar `sw.js` (CACHE_NAME) cuando cambien los assets.

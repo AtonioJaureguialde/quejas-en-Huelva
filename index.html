@@ -10,12 +10,11 @@
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='12' fill='%23f4650c'/><path d='M24 10C18.48 10 14 14.48 14 20c0 8 10 18 10 18s10-10 10-18c0-5.52-4.48-10-10-10z' fill='%23ffffff'/><circle cx='24' cy='20' r='3.5' fill='%23f4650c'/></svg>"/>
   <link rel="apple-touch-icon" href="assets/icon-192.png"/>
   <link rel="manifest" href="manifest.json"/>
-  <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap"/>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <link rel="preload" href="vendor/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin/>
+  <link rel="stylesheet" href="vendor/fonts/fonts.css"/>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css"/>
   <link rel="stylesheet" href="css/app.css"/>
-  <script>try { var t = localStorage.getItem('dtc_theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+  <script src="js/theme-init.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Saltar al contenido</a>
@@ -50,8 +49,8 @@
 
   <div class="toast-region" id="toasts" role="status" aria-live="polite"></div>
 
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="vendor/topojson.min.js"></script>
   <script src="js/geo.js"></script>
   <script src="js/data.js"></script>
   <script src="js/icons.js"></script>
