@@ -190,16 +190,9 @@ Views.home = () => {
           <span class="eyebrow">Plataforma ciudadana sin ánimo de lucro</span>
           <h1 id="hero-title">Lo que falla en tu calle, a la vista de todos.</h1>
           <p class="hero-lead">Denuncia baches, farolas apagadas o basura acumulada en cualquier municipio de España. Tus vecinos lo apoyan y el ayuntamiento lo ve.</p>
-          <div class="field">
-            <label class="label" for="home-q">¿Dónde está el problema?</label>
-            <div class="hero-search">
-              ${UI.searchbox('home-q', 'Municipio o provincia', 'Buscar zona').replace('<label class="sr-only" for="home-q">Buscar zona</label>', '')}
-              <button type="button" class="btn btn-dark btn-lg" id="home-locate">${icon('locate')}Usar mi ubicación</button>
-            </div>
-          </div>
-          <div class="hero-links">
-            <a class="link-strong" href="#/denunciar" style="color:var(--accent-text)">Denunciar un problema →</a>
-            <span class="muted">Gratis · Tarda un minuto</span>
+          <div class="hero-cta">
+            <a class="btn btn-primary btn-lg" href="#/denunciar">${icon('plus')}Denunciar un problema</a>
+            <span class="muted">Es gratis, solo tardarás un minuto</span>
           </div>
         </div>
         <div class="hero-map">
@@ -267,8 +260,6 @@ Views.home = () => {
         a.textContent = `Canarias · ${m.groups[can.id].length}`;
         document.querySelector('.hero-map .legend').insertBefore(a, document.querySelector('.hero-map .legend a'));
       }
-      bindPlaceSearch('home-q', r => App.go('#/mapa/' + zoneSlugPath(r.type, r.id)));
-      document.getElementById('home-locate').onclick = () => App.locateAndGo();
     }
   };
 };
