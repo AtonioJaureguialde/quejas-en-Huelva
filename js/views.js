@@ -198,7 +198,7 @@ Views.home = () => {
             </div>
           </div>
           <div class="hero-links">
-            <a class="link-strong" href="#/denunciar" style="color:var(--accent)">Denunciar un problema →</a>
+            <a class="link-strong" href="#/denunciar" style="color:var(--accent-text)">Denunciar un problema →</a>
             <span class="muted">Gratis · Tarda un minuto</span>
           </div>
         </div>
@@ -395,6 +395,7 @@ Views.incidencias = (params, query) => {
         </div>
       </div>
       <p class="muted" id="inc-count" aria-live="polite" style="font-weight:700;margin-bottom:14px"></p>
+      <h2 class="sr-only">Resultados</h2>
       <div id="inc-results"></div>
     </div>`,
     mount() {
@@ -661,7 +662,7 @@ Views.entrar = (params, query) => {
       <header class="stack" style="gap:8px"><h1 style="font-size:34px">Entrar</h1>
         <p class="muted">Necesitas una cuenta para denunciar, apoyar y comentar.</p></header>
       <div class="notice">${icon('info')}<span>Versión de prueba: todavía no hay contraseñas. Elige un perfil de ejemplo o crea uno; se guarda solo en este navegador.</span></div>
-      ${users.length ? `<div class="profile-list" role="list">${users.map(x => `<button type="button" class="profile-btn" role="listitem" data-uid="${esc(x.id)}">${UI.avatar(x)}<span><strong>${esc(x.name)}</strong><br><span class="muted" style="font-size:14px">${esc(x.municipio || '')}</span></span></button>`).join('')}</div>
+      ${users.length ? `<ul class="profile-list" role="list">${users.map(x => `<li><button type="button" class="profile-btn" data-uid="${esc(x.id)}">${UI.avatar(x)}<span><strong>${esc(x.name)}</strong><br><span class="muted" style="font-size:14px">${esc(x.municipio || '')}</span></span></button></li>`).join('')}</ul>
       <div class="divider">o crea una cuenta</div>` : ''}
       <form class="stack" id="reg" novalidate>
         <div class="field"><label class="label" for="r-name">Nombre</label>
@@ -684,7 +685,7 @@ Views.entrar = (params, query) => {
         if (name.length < 2) { err.textContent = 'Escribe tu nombre (al menos 2 letras).'; err.hidden = false; document.getElementById('r-name').setAttribute('aria-invalid', 'true'); document.getElementById('r-name').focus(); return; }
         const g = GeoPicker.get('r') || {};
         const u = registerUser({ name, municipio: g.municipio, munId: g.munId, paletteIdx: +(document.querySelector('input[name=pal]:checked') || {}).value || 0 });
-        App.login(u.id, next, `Bienvenida, ${u.name.split(' ')[0]}.`);
+        App.login(u.id, next, `Te damos la bienvenida, ${u.name.split(' ')[0]}.`);
       };
     }
   };
@@ -782,6 +783,7 @@ Views.comoFunciona = () => ({
   desc: 'Cómo denunciar un problema en tu calle, cómo se modera y qué significa cada estado.',
   html: `<div class="wrap page">
     <header class="page-head"><h1>Cómo funciona</h1><p>De ver un problema en tu calle a que quede resuelto, en cuatro pasos.</p></header>
+    <h2 class="sr-only">Los cuatro pasos</h2>
     <ol class="steps" style="grid-template-columns:repeat(2,minmax(0,1fr))">
       <li><span class="step-n">1</span><div class="stack" style="gap:8px"><h3>Crea tu cuenta</h3><p>Es gratis. La usamos para que puedas seguir tus denuncias y para evitar abusos.</p></div></li>
       <li><span class="step-n">2</span><div class="stack" style="gap:8px"><h3>Denuncia con ubicación exacta</h3><p>Coloca el pin en el mapa, elige la categoría y la gravedad, y añade una foto si puedes. Puedes publicar con tu nombre o de forma anónima.</p></div></li>
@@ -852,7 +854,7 @@ Views.legal = ([kind]) => {
       <h2>Conservación</h2><p>[PENDIENTE]</p>
       <h2>Tus derechos</h2><p>Acceso, rectificación, supresión, oposición, limitación y portabilidad. [CÓMO EJERCERLOS]</p>`,
     'aviso-legal': `<h2>Titular</h2><p>[NOMBRE O ENTIDAD] · [NIF] · [DIRECCIÓN] · [CORREO]</p><h2>Condiciones de uso</h2><p>[PENDIENTE DE REVISIÓN PROFESIONAL]</p>`,
-    cookies: `<h2>Qué guardamos</h2><p>En esta versión de prueba solo se usa el almacenamiento del navegador para tu sesión, tus preferencias (como el tema) y los datos de ejemplo. No hay cookies de publicidad ni de analítica.</p><h2>Servicios de terceros</h2><p>Los mapas se cargan desde OpenStreetMap y las tipografías desde Google Fonts. [PENDIENTE DE REVISIÓN PROFESIONAL]</p>`
+    cookies: `<h2>Qué guardamos</h2><p>En esta versión de prueba solo se usa el almacenamiento del navegador para tu sesión, tus preferencias (como el tema) y los datos de ejemplo. No hay cookies de publicidad ni de analítica.</p><h2>Servicios de terceros</h2><p>Las teselas del mapa se cargan desde OpenStreetMap, que recibe tu dirección IP como cualquier servidor web. Las tipografías y las librerías se sirven desde nuestro propio dominio. [PENDIENTE DE REVISIÓN PROFESIONAL]</p>`
   }[kind];
   if (!body) return Views.notFound();
   return {

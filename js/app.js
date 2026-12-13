@@ -307,7 +307,8 @@ const App = (() => {
     document.getElementById('main').innerHTML = '<div class="wrap page"><p class="muted" style="padding:48px 0">Cargando…</p></div>';
     renderChrome(parse().name);
     GEO.load().then(render).catch(() => {
-      document.getElementById('main').innerHTML = '<div class="wrap page"><div class="empty" style="margin-top:40px"><h3>No se ha podido cargar el mapa de España</h3><p>Revisa tu conexión y vuelve a intentarlo.</p><button class="btn btn-primary" onclick="location.reload()">Reintentar</button></div></div>';
+      document.getElementById('main').innerHTML = '<div class="wrap page"><div class="empty" style="margin-top:40px"><h3>No se ha podido cargar el mapa de España</h3><p>Revisa tu conexión y vuelve a intentarlo.</p><button class="btn btn-primary" type="button" id="btn-retry">Reintentar</button></div></div>';
+      document.getElementById('btn-retry').onclick = () => location.reload();
     });
     if ('serviceWorker' in navigator && location.protocol.startsWith('http') && location.hostname !== 'localhost') {
       navigator.serviceWorker.register('sw.js').catch(() => {});
