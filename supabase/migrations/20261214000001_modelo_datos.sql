@@ -204,7 +204,7 @@ create table public.fotos (
   id            uuid primary key default gen_random_uuid(),
   incidencia_id bigint not null references public.incidencias on delete cascade,
   ruta          text not null unique,          -- objeto en Storage: fotos/<incidencia>/<uuid>.jpg
-  orden         smallint not null default 1 check (orden between 1 and 3),  -- hasta 3 (decidido por Antonio)
+  orden         smallint not null default 1 check (orden between 1 and 3),  -- hasta 3 (decisión pendiente)
   ancho         smallint, alto smallint,
   datos_tapados boolean not null default false, -- moderación pixeló caras o matrículas
   retirada_en   timestamptz,
