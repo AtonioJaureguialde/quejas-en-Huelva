@@ -40,10 +40,10 @@ const ESTADOS = {
   revision:  { label: 'En revisión',  plural: 'En revisión',  public: false },
   rechazada: { label: 'No publicada', plural: 'No publicadas', public: false }
 };
-const GRAVEDAD = { alta: 'Alta', media: 'Media', baja: 'Baja' };
 
-function seed(id, titulo, cat, munId, municipio, dir, desc, status, urgencia, days, apoyos, coords, extra = {}) {
-  return { id, titulo, cat, munId, municipio, dir, desc, status, urgencia, createdAt: daysAgo(days), apoyos, apoyadosPor: [],
+/* `_grav`: columna antigua de gravedad, ya no se usa (se quitó: todo el mundo marcaría "alta"). */
+function seed(id, titulo, cat, munId, municipio, dir, desc, status, _grav, days, apoyos, coords, extra = {}) {
+  return { id, titulo, cat, munId, municipio, dir, desc, status, createdAt: daysAgo(days), apoyos, apoyadosPor: [],
     comentarios: [], coords, uid: extra.uid || 'antonio', anon: !!extra.anon, localidad: extra.localidad || '', historial: extra.historial || null };
 }
 

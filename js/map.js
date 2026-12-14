@@ -5,6 +5,7 @@
  *                              o a zoom de calle) y pulsación larga para denunciar en un punto.
  *   MapView.mini(el, opts)     Vista previa de la portada: comunidades + pines, sin arrastre.
  *   MapView.picker(el, opts)   Elegir el punto al denunciar: pin fijo en el centro, detecta el municipio.
+ *   MapView.confirm(el, opts)  Confirmar la posición del GPS: pin arrastrable dentro de un radio (10 m).
  *   MapView.single(el, r)      Ubicación de una incidencia (detalle).
  */
 const MapView = (() => {
@@ -301,6 +302,33 @@ const MapView = (() => {
     };
   }
 
+  /* ════════ Confirmar ubicación GPS ════════
+   * Pin arrastrable que no puede salir de un círculo de `radius` metros alrededor del punto del GPS. */
+  function confirm(el, { center, radius = 10, onMove }) {
+    const origin = L.latLng(center[1], center[0]);
+    const map = L.map(el, { zoomControl: true, minZoom: 15, maxZoom: 19 });
+    tiles(map);
+    map.setView(origin, 19);
+    L.circle(origin, { radius, color: '#c2410c', weight: 2, dashArray: '4 4', fillOpacity: 0.08, interactive: false }).addTo(map);
+    const icon = L.divIcon({ className: 'confirm-pin', iconSize: [44, 56], iconAnchor: [22, 54],
+      html: '<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1C6 1 2 5.3 2 11c0 7.5 10 18 10 18s10-10.5 10-18C22 5.3 18 1 12 1z" fill="#c2410c" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="11" r="3.6" fill="#fff"/></svg>' });
+    const marker = L.marker(origin, { icon, draggable: true, autoPan: true, keyboard: false, title: 'Punto del problema' }).addTo(map);
+    const clamp = ll => {
+      const d = map.distance(origin, ll);
+      if (d <= radius) return ll;
+      const k = radius / d;   // a esta escala basta con interpolar lat/lng
+      return L.latLng(origin.lat + (ll.lat - origin.lat) * k, origin.lng + (ll.lng - origin.lng) * k);
+    };
+    marker.on('drag', () => { const c = clamp(marker.getLatLng()); marker.setLatLng(c); });
+    marker.on('dragend', () => { const c = clamp(marker.getLatLng()); marker.setLatLng(c); onMove && onMove([c.lng, c.lat]); });
+    setTimeout(() => map.invalidateSize(), 60);
+    return {
+      map,
+      get: () => { const c = marker.getLatLng(); return [c.lng, c.lat]; },
+      destroy: () => map.remove()
+    };
+  }
+
   /* ════════ Detalle ════════ */
   function single(el, r) {
     const p = posOf(r);
@@ -312,5 +340,5 @@ const MapView = (() => {
     return { map, destroy: () => map.remove() };
   }
 
-  return { explore, mini, picker, single };
+  return { explore, mini, picker, confirm, single };
 })();

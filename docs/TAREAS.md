@@ -15,11 +15,11 @@ Una tarea = una rama = un PR. Se marca `[x]` al fusionar. Orden: limpiar → red
 - [ ] **9. Accesibilidad de teclado y lector.** Casi hecha en el rediseño (axe sin errores salvo pines muy juntos en el mapa); falta probar con lector de pantalla real. 39 elementos clicables → botones/enlaces, foco en modales, `aria-live`.
 - [ ] **10. Páginas legales.** Estructura creada con campos [PENDIENTE]; falta el texto y la revisión profesional. Privacidad, aviso legal, cookies (borrador para revisión profesional).
 - [ ] **11. Datos de ejemplo y cifras.** Ejemplos ya repartidos por 10 comunidades; las cifras del manifiesto se han retirado. Falta: verificar o quitar cifras del manifiesto.
-- [ ] **12. Pedanías y aldeas.** Nomenclátor del INE.
-- [ ] **13. Modelo de datos final.** Esquema listo para backend.
+- [ ] **12. Pedanías y aldeas.** Hecha, pendiente de fusionar. `data/nomenclator/<provincia>.json` generado con `scripts/nomenclator.mjs` desde el Nomenclátor 2025 del INE (57.122 localidades en 8.132 municipios); se carga bajo demanda y alimenta las sugerencias de "Barrio, pedanía o aldea". Si coincide, se guarda el nombre oficial y su código INE en `locId`. Para actualizar: INE → Nomenclátor → Ficheros descargables → Fichero nacional (ZIP) → `node scripts/nomenclator.mjs Nomdef<año>_sex.txt <año>`. Atribución CC BY 4.0 en Sobre nosotros.
+- [ ] **13. Modelo de datos final.** Esquema listo para backend. Ya existen en la denuncia: `locId` (código INE de la localidad), `via` (`gps` o `mapa`) y `precision` (metros que indica el GPS).
 
 ## Fase 2 · Producción
-- [ ] **14. Astro + backend (Supabase recomendado).** Login real, moderación, fotos sin EXIF, notificaciones, SEO por zona, bot de X, monetización. Ver `SECURITY.md`.
+- [ ] **14. Astro + backend (Supabase recomendado).** Login real, moderación, fotos sin EXIF, notificaciones, SEO por zona, bot de X, monetización. Geocodificación inversa (calle y barrio a partir del GPS): hoy usa el Nominatim público de OpenStreetMap desde el navegador (máx. 1 petición/s); en producción, instancia propia o proveedor de pago. Ver `SECURITY.md`.
 
 ## Tareas del propietario
 - [ ] Redes sociales: pasar las URL reales (se muestran en el pie al añadirlas en `SOCIAL`, `js/views.js`).

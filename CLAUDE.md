@@ -6,7 +6,7 @@ Plataforma ciudadana sin ánimo de lucro para denunciar problemas urbanos en tod
 
 ## Stack actual
 HTML/CSS/JS vanilla (sin build), PWA (`sw.js`, `manifest.json`), Leaflet + OpenStreetMap, TopoJSON (`municipalities.json`, ids INE), datos en localStorage. Despliegue: Netlify (rama de producción = `main`).
-Sin CDNs: Leaflet, TopoJSON y las fuentes (Lora, Manrope) se sirven desde `vendor/`. La CSP de `_headers` solo permite nuestro dominio y las teselas de OSM: si añades un recurso externo, actualízala.
+Sin CDNs: Leaflet, TopoJSON y las fuentes (Lora, Manrope) se sirven desde `vendor/`. La CSP de `_headers` solo permite nuestro dominio, las teselas de OSM y Nominatim (calle al denunciar): si añades un recurso externo, actualízala.
 Destino previsto: Astro (front) + backend por decidir; recomendación actual Supabase (Postgres + PostGIS, Auth, Storage, RLS, región UE). WordPress, si se usa, solo para blog/páginas. Banahosting solo sirve para Astro estático.
 
 ## Estructura del código
@@ -20,10 +20,10 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 
 ## Decisiones de producto
 - Cuenta obligatoria para denunciar; público o anónimo a elección; moderación previa de todo.
-- Votos = "Apoyo esta causa". Tema: por defecto el del dispositivo (claro si no hay preferencia); oscuro/claro manual. Estados públicos: abierta / en proceso / resuelta (+ en revisión / no publicada, solo autor). Gravedad: alta / media / baja.
+- Votos = "Apoyo esta causa". Tema: por defecto el del dispositivo (claro si no hay preferencia); oscuro/claro manual. Estados públicos: abierta / en proceso / resuelta (+ en revisión / no publicada, solo autor). Sin gravedad: no se pide al denunciar (todos marcarían "alta"); la prioridad la dan los apoyos.
 - Vocabulario: **denunciar** (acción del vecino, "Mis denuncias") e **incidencia** (lo público). Nada de reporte/feed/stats. Ver `docs/ARQUITECTURA.md`.
 - Geolocalización obligatoria; fotos en el almacenamiento del backend con EXIF eliminado (pendiente).
-- Territorio: CCAA > provincia > municipio (INE) + `localidad` libre (pedanía/aldea/barrio).
+- Territorio: CCAA > provincia > municipio (INE) + `localidad` libre (pedanía/aldea/barrio), con sugerencias del Nomenclátor del INE (`data/nomenclator/<prov>.json`, generado con `scripts/nomenclator.mjs` desde el fichero nacional del INE; actualizar una vez al año) y `locId` = código INE de la entidad cuando coincide.
 - Sin página de contacto (redes en el pie). Header dual según sesión: sin cuenta Mapa · Incidencias · Cómo funciona · Sobre nosotros · FAQ; con cuenta Mapa · Incidencias · Mis denuncias · Estadísticas.
 - Paleta: #1a3a2a (marca) y #f4650c (acento). Fuentes: Lora (títulos) + Manrope.
 
@@ -36,4 +36,4 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - Nunca subir tokens ni claves al repo. Ver `SECURITY.md`.
 
 ## Pendiente
-Lista completa en `docs/TAREAS.md`. Ver `SECURITY.md` (seguridad), panel de moderación, votos y notificaciones, nomenclátor INE de pedanías/aldeas, SEO real (prerender/Astro), bot de X, verificar cifras del manifiesto antes de publicar.
+Lista completa en `docs/TAREAS.md`. Ver `SECURITY.md` (seguridad), panel de moderación, votos y notificaciones, SEO real (prerender/Astro), bot de X, verificar cifras del manifiesto antes de publicar.
