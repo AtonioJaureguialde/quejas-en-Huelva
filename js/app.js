@@ -1,7 +1,7 @@
 /* app.js — enrutador, cabecera/menús, sesión y acciones.
  * Rutas (hash): #/  #/mapa[/ccaa/prov/mun]  #/incidencias  #/incidencia/:id  #/denunciar
  *               #/estadisticas  #/como-funciona  #/sobre-nosotros  #/preguntas-frecuentes
- *               #/entrar  #/mi-cuenta[/tab]  #/privacidad  #/aviso-legal  #/cookies
+ *               #/entrar  #/mi-cuenta[/tab]  #/aviso-legal  #/condiciones  #/privacidad  #/cookies
  */
 const App = (() => {
   let user = null;
@@ -21,9 +21,10 @@ const App = (() => {
     'preguntas-frecuentes': Views.faq,
     entrar: Views.entrar,
     'mi-cuenta': Views.cuenta,
-    privacidad: () => Views.legal(['privacidad']),
-    'aviso-legal': () => Views.legal(['aviso-legal']),
-    cookies: () => Views.legal(['cookies'])
+    'aviso-legal': p => Views.legal(['aviso-legal', p[0]]),
+    condiciones: p => Views.legal(['condiciones', p[0]]),
+    privacidad: p => Views.legal(['privacidad', p[0]]),
+    cookies: p => Views.legal(['cookies', p[0]])
   };
 
   function parse() {
@@ -96,7 +97,7 @@ const App = (() => {
       + dn('preguntas-frecuentes', 'Preguntas frecuentes', 'help')
       + `<button type="button" id="dr-theme">${icon(isDark() ? 'moon' : 'sun')}Tema: ${{ '': 'automático (el del móvil)', light: 'claro', dark: 'oscuro' }[theme()]}</button>`
       + (user ? `<button type="button" id="dr-logout">${icon('logout')}Cerrar sesión</button>` : '')
-      + dn('privacidad', 'Privacidad', 'doc') + dn('aviso-legal', 'Aviso legal', 'doc') + dn('cookies', 'Cookies', 'doc');
+      + dn('aviso-legal', 'Aviso legal', 'doc') + dn('condiciones', 'Condiciones de uso', 'doc') + dn('privacidad', 'Privacidad', 'doc') + dn('cookies', 'Cookies', 'doc');
     document.getElementById('dr-theme').onclick = () => { setTheme({ '': 'light', light: 'dark', dark: '' }[theme()]); document.getElementById('dr-theme').focus(); };
     const lo = document.getElementById('dr-logout'); if (lo) lo.onclick = () => { closeDrawer(); logout(); };
 
@@ -114,7 +115,7 @@ const App = (() => {
           ${SOCIAL.length ? `<div class="footer-social">${SOCIAL.map(s => `<a href="${esc(s.url)}" aria-label="${esc(s.label)}" rel="noopener" target="_blank">${icon(s.icon)}</a>`).join('')}</div>` : ''}</div>
         <nav aria-label="Explorar"><h2>Explorar</h2><ul><li><a href="#/mapa">Mapa</a></li><li><a href="#/incidencias">Incidencias</a></li><li><a href="#/estadisticas">Estadísticas</a></li></ul></nav>
         <nav aria-label="Información"><h2>Información</h2><ul><li><a href="#/como-funciona">Cómo funciona</a></li><li><a href="#/sobre-nosotros">Sobre nosotros</a></li><li><a href="#/preguntas-frecuentes">Preguntas frecuentes</a></li></ul></nav>
-        <nav aria-label="Legal"><h2>Legal</h2><ul><li><a href="#/privacidad">Privacidad</a></li><li><a href="#/aviso-legal">Aviso legal</a></li><li><a href="#/cookies">Cookies</a></li></ul></nav>
+        <nav aria-label="Legal"><h2>Legal</h2><ul><li><a href="#/aviso-legal">Aviso legal</a></li><li><a href="#/condiciones">Condiciones de uso</a></li><li><a href="#/privacidad">Privacidad</a></li><li><a href="#/cookies">Cookies</a></li></ul></nav>
       </div>
       <div class="footer-bottom">© ${new Date().getFullYear()} DenunciaTuCalle · No sustituye a una denuncia formal ante el ayuntamiento o la policía · Versión de prueba con datos de ejemplo</div>
     </div>`;
