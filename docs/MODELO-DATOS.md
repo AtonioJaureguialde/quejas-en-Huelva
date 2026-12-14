@@ -97,11 +97,11 @@ erDiagram
 | Denuncias repetidas | Avisar antes con las cercanas y unir duplicadas en moderación | **Elegido por Antonio** (14-12) |
 | Borrar la cuenta | Sus incidencias quedan como «Vecino anónimo»; sus apoyos se borran | **Elegido por Antonio** (14-12) |
 | Quién cambia el estado | El autor (abierta/en proceso/resuelta) y moderación | **Elegido por Antonio** (14-12) |
-| Fotos | Hasta 3 por denuncia, JPEG o WebP, máx. 3 MB | Recomendado, pendiente |
+| Fotos | Hasta 3 por denuncia, JPEG o WebP, máx. 3 MB | **Elegido por Antonio** (14-12) |
 | Comentarios | Moderación previa, como todo (ya decidido) | Hecho |
 | Ids | Números cortos para la URL (`/incidencia/1234`) | Técnica |
 
-Cambiar cualquiera de las pendientes es tocar una o dos líneas del SQL.
+Todas decididas el 14-12-2026.
 
 ## 7. Probarlo
 
