@@ -153,13 +153,14 @@ select pg_temp.ok((select count(*) = 0 from storage.objects), 'la foto no se ve 
 reset role; select pg_temp.como('a0000000-0000-0000-0000-000000000003'); set role authenticated;
 select moderar_incidencia(:far, 'publicar', 'conforme', 'ok');
 reset role; select pg_temp.como(null); set role anon;
+select pg_temp.ok((select autor = 'Vecino anónimo' from incidencias_publicas where titulo like 'Agujero%') is not false, 'anónima elegida = «Vecino anónimo»');
 select pg_temp.ok((select count(*) = 1 from storage.objects), 'la foto se ve al publicarse');
 
--- 13 · Borrar la cuenta: la incidencia queda como «Vecino anónimo»
+-- 13 · Borrar la cuenta: la incidencia queda como «Vecino anónimo verificado»
 reset role;
 delete from auth.users where id = 'a0000000-0000-0000-0000-000000000001';
 select pg_temp.como(null); set role anon;
-select pg_temp.ok((select autor = 'Vecino anónimo' from incidencias_publicas where id = 1), 'al borrar la cuenta la incidencia sigue, sin nombre');
+select pg_temp.ok((select autor = 'Vecino anónimo verificado' from incidencias_publicas where id = 1), 'al borrar la cuenta la incidencia sigue como «Vecino anónimo verificado»');
 reset role;
 select pg_temp.ok((select count(*) = 0 from perfiles where nombre = 'Antonio'), 'el perfil se borra');
 \echo 'Todas las pruebas han pasado'

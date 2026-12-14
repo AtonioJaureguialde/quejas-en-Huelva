@@ -96,7 +96,7 @@ insert into public.categorias (id, nombre, icono, orden) values
 -- ─── Personas ───────────────────────────────────────────────────────────────
 -- El correo y la contraseña viven en auth.users (Supabase Auth). Aquí, lo demás.
 -- Este perfil es PRIVADO: solo lo ve su dueño y moderación. En público solo se
--- muestra «Nombre I.» o «Vecino anónimo», calculado en las vistas.
+-- muestra «Nombre I.», «Vecino anónimo» o, si borró la cuenta, «Vecino anónimo verificado», calculado en las vistas.
 create table public.perfiles (
   id               uuid primary key references auth.users on delete cascade,
   nombre           text not null check (char_length(nombre) between 1 and 60),
@@ -157,7 +157,7 @@ create trigger al_crear_usuario after insert on auth.users
 create table public.incidencias (
   id            bigint generated always as identity primary key,  -- URL corta: /incidencia/1234
   autor_id      uuid references auth.users on delete set null default auth.uid(),
-                -- on delete set null: al borrar la cuenta queda como «Vecino anónimo» (decidido por Antonio)
+                -- on delete set null: al borrar la cuenta queda como «Vecino anónimo verificado» (decidido por Antonio)
   anonima       boolean not null default false,
   categoria_id  text not null references public.categorias,
   titulo        text not null check (char_length(titulo) between 5 and 120),
@@ -706,7 +706,8 @@ select i.id, i.titulo, i.descripcion, i.categoria_id, i.estado,
        extensions.st_x(i.punto::extensions.geometry) as lng,
        i.direccion, i.municipio_id, m.nombre as municipio, i.provincia_id, p.comunidad_id,
        i.localidad, i.localidad_id,
-       case when i.anonima or i.autor_id is null or pf.id is null then 'Vecino anónimo' else pf.nombre_publico end as autor,
+       case when i.autor_id is null or pf.id is null then 'Vecino anónimo verificado'  -- cuenta borrada
+            when i.anonima then 'Vecino anónimo' else pf.nombre_publico end as autor,
        case when i.anonima or i.autor_id is null or pf.id is null then null else pf.color end as autor_color,
        i.apoyos, i.comentarios, i.publicada_en, i.resuelta_en, i.actualizada_en
 from public.incidencias i
@@ -722,7 +723,8 @@ where f.retirada_en is null and i.estado in ('abierta', 'proceso', 'resuelta');
 
 create view public.comentarios_publicos with (security_barrier) as
 select c.id, c.incidencia_id, c.texto, c.publicado_en,
-       case when c.anonimo or c.autor_id is null or pf.id is null then 'Vecino anónimo' else pf.nombre_publico end as autor,
+       case when c.autor_id is null or pf.id is null then 'Vecino anónimo verificado'  -- cuenta borrada
+            when c.anonimo then 'Vecino anónimo' else pf.nombre_publico end as autor,
        case when c.anonimo or c.autor_id is null or pf.id is null then null else pf.color end as autor_color
 from public.comentarios c
 join public.incidencias i on i.id = c.incidencia_id

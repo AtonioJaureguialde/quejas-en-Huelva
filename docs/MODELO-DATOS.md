@@ -8,7 +8,7 @@ Esquema listo para Supabase (Postgres + PostGIS). Hoy la web sigue usando `local
 | `supabase/migrations/20261214000001_modelo_datos.sql` | Tablas, permisos (RLS), triggers, funciones de moderación y del mapa |
 | `supabase/migrations/20261214000002_fotos_storage.sql` | Fotos en Supabase Storage y quién puede verlas o subirlas |
 | `scripts/territorio-sql.mjs` | Genera `supabase/seed.sql` con 19 comunidades, 52 provincias, 8.131 municipios (con su límite) y 57.122 localidades del INE |
-| `supabase/tests/` | 48 pruebas de permisos, anonimato, moderación y contadores en un Postgres con PostGIS |
+| `supabase/tests/` | 49 pruebas de permisos, anonimato, moderación y contadores en un Postgres con PostGIS |
 
 ## 1. En una frase por tabla
 
@@ -49,7 +49,7 @@ erDiagram
 | `decisiones` | Cada medida de moderación con su motivo (RSD art. 17) | El afectado y moderación |
 | `reclamaciones` | Recurso contra una decisión, 6 meses (RSD art. 20) | El afectado y moderación |
 
-**Lo público se lee solo por vistas** (`incidencias_publicas`, `comentarios_publicos`, `fotos_publicas`, `historial_publico`, `resumen_*`, `ranking_municipios`). Ninguna tiene el id del autor, su correo ni su municipio: como autor muestran «Antonio G.» o «Vecino anónimo».
+**Lo público se lee solo por vistas** (`incidencias_publicas`, `comentarios_publicos`, `fotos_publicas`, `historial_publico`, `resumen_*`, `ranking_municipios`). Ninguna tiene el id del autor, su correo ni su municipio: como autor muestran «Antonio G.», «Vecino anónimo» (si lo elige al denunciar) o «Vecino anónimo verificado» (si borró su cuenta).
 
 ## 2. Estados
 
@@ -95,7 +95,7 @@ erDiagram
 | Tema | Decisión | Estado |
 |---|---|---|
 | Denuncias repetidas | Avisar antes con las cercanas y unir duplicadas en moderación | **Elegido por Antonio** (14-12) |
-| Borrar la cuenta | Sus incidencias quedan como «Vecino anónimo»; sus apoyos se borran | **Elegido por Antonio** (14-12) |
+| Borrar la cuenta | Sus incidencias y comentarios quedan como «Vecino anónimo verificado»; sus apoyos se borran | **Elegido por Antonio** (14-12) |
 | Quién cambia el estado | El autor (abierta/en proceso/resuelta) y moderación | **Elegido por Antonio** (14-12) |
 | Fotos | Hasta 3 por denuncia, JPEG o WebP, máx. 3 MB | **Elegido por Antonio** (14-12) |
 | Comentarios | Moderación previa, como todo (ya decidido) | Hecho |
@@ -111,7 +111,7 @@ Con un Postgres 15/16 con PostGIS (no hace falta cuenta de Supabase):
 PGHOST=... PGUSER=postgres supabase/tests/probar.sh
 ```
 
-Crea una base de datos `dtc_pruebas`, simula lo mínimo de Supabase (`00_simular_supabase.sql`: roles, `auth.uid()`, Storage), aplica las migraciones y el territorio, y ejecuta las 48 comprobaciones de `01_pruebas.sql`. Termina con «Todas las pruebas han pasado».
+Crea una base de datos `dtc_pruebas`, simula lo mínimo de Supabase (`00_simular_supabase.sql`: roles, `auth.uid()`, Storage), aplica las migraciones y el territorio, y ejecuta las 49 comprobaciones de `01_pruebas.sql`. Termina con «Todas las pruebas han pasado».
 
 ## 8. Equivalencias con el borrador actual (`js/data.js`)
 
