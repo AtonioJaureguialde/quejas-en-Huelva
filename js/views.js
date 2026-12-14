@@ -444,6 +444,7 @@ Views.incidencia = ([id]) => {
           </div>` : ''}
           ${r.desc ? `<section class="stack" style="gap:8px"><h2 style="font-family:var(--font);font-size:18px;color:var(--ink)">Descripción</h2><p>${esc(r.desc)}</p></section>` : ''}
           <section class="stack" style="gap:12px"><h2 style="font-family:var(--font);font-size:18px;color:var(--ink)">Seguimiento</h2><ol class="timeline">${timeline}</ol></section>
+          ${isPublic(r) ? `<p class="flag-link">${icon('info')}<a href="#/condiciones/avisar">¿Ves datos personales o algo ilegal? Avísanos</a></p>` : ''}
         </article>
         <aside class="stack" style="gap:20px">
           <section class="side-card"><h2>Ubicación</h2><div class="detail-map" id="detail-map"></div>
@@ -825,7 +826,7 @@ Views.denunciar = () => {
         <dt>Categoría</dt><dd>${esc(cat.label)}</dd>
         <dt>Foto</dt><dd>${d.foto ? 'Sí' : 'No'}</dd>
       </dl>
-      <div class="notice">${icon('info')}<span>Antes de publicarla, el equipo revisa que no haya datos personales ni contenido falso u ofensivo. Una denuncia aquí no sustituye a una denuncia formal ante el ayuntamiento o la policía.</span></div>
+      <div class="notice">${icon('info')}<span>Antes de publicarla, el equipo revisa que no haya datos personales ni contenido falso u ofensivo. Una denuncia aquí no sustituye a una denuncia formal ante el ayuntamiento o la policía. Al enviarla aceptas las <a href="#/condiciones/normas">normas de publicación</a>.</span></div>
       <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit">Enviar denuncia</button></div>
     </form></div>`,
     mount() {
@@ -856,7 +857,9 @@ Views.entrar = (params, query) => {
         <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label" style="margin-bottom:8px">Color de tu avatar</legend>
           <div class="swatches">${AVATAR_PALETTES.map((p, i) => `<label class="swatch" style="background:${p.bg};color:${p.fg}"><input type="radio" name="pal" value="${i}"${i === 0 ? ' checked' : ''}><span class="sr-only">Color ${i + 1}</span>Aa</label>`).join('')}</div>
         </fieldset>
+        <div class="field"><label class="check" for="r-ok"><input type="checkbox" id="r-ok" aria-describedby="r-ok-e"><span>Tengo ${LEGAL.EDAD} años o más y acepto las <a href="#/condiciones">condiciones de uso</a>.</span></label><p class="error" id="r-ok-e" hidden></p></div>
         <button class="btn btn-primary btn-lg" type="submit">Crear cuenta y entrar</button>
+        <p class="legal-basic"><strong>Protección de datos.</strong> Responsable: ${LEGAL.TITULAR}. Finalidad: gestionar tu cuenta y tus denuncias. Base legal: las condiciones de uso. No cedemos tus datos salvo obligación legal. Puedes acceder, corregir y borrar tus datos, entre otros derechos. Más información en la <a href="#/privacidad">política de privacidad</a>.</p>
       </form>
     </div></div>`,
     mount() {
@@ -868,6 +871,9 @@ Views.entrar = (params, query) => {
         const name = document.getElementById('r-name').value.trim();
         const err = document.getElementById('r-name-e');
         if (name.length < 2) { err.textContent = 'Escribe tu nombre (al menos 2 letras).'; err.hidden = false; document.getElementById('r-name').setAttribute('aria-invalid', 'true'); document.getElementById('r-name').focus(); return; }
+        const ok = document.getElementById('r-ok'), okErr = document.getElementById('r-ok-e');
+        if (!ok.checked) { okErr.textContent = `Para crear la cuenta debes tener ${LEGAL.EDAD} años o más y aceptar las condiciones de uso.`; okErr.hidden = false; ok.setAttribute('aria-invalid', 'true'); ok.focus(); return; }
+        okErr.hidden = true; ok.removeAttribute('aria-invalid');
         const g = GeoPicker.get('r') || {};
         const u = registerUser({ name, municipio: g.municipio, munId: g.munId, paletteIdx: +(document.querySelector('input[name=pal]:checked') || {}).value || 0 });
         App.login(u.id, next, `Te damos la bienvenida, ${u.name.split(' ')[0]}.`);
@@ -1032,23 +1038,21 @@ Views.faq = () => {
   };
 };
 
-Views.legal = ([kind]) => {
-  const titles = { privacidad: 'Política de privacidad', 'aviso-legal': 'Aviso legal', cookies: 'Política de cookies' };
-  const body = {
-    privacidad: `<h2>Responsable</h2><p>[NOMBRE O ENTIDAD RESPONSABLE] · [NIF] · [DIRECCIÓN] · [CORREO DE CONTACTO]</p>
-      <h2>Qué datos tratamos y para qué</h2><ul><li>Datos de la cuenta (nombre y municipio) para gestionar tu participación.</li><li>Contenido de las denuncias (ubicación, texto y fotos) para publicarlas tras moderación.</li></ul>
-      <h2>Base legal</h2><p>[PENDIENTE DE REVISIÓN PROFESIONAL]</p>
-      <h2>Conservación</h2><p>[PENDIENTE]</p>
-      <h2>Tus derechos</h2><p>Acceso, rectificación, supresión, oposición, limitación y portabilidad. [CÓMO EJERCERLOS]</p>`,
-    'aviso-legal': `<h2>Titular</h2><p>[NOMBRE O ENTIDAD] · [NIF] · [DIRECCIÓN] · [CORREO]</p><h2>Condiciones de uso</h2><p>[PENDIENTE DE REVISIÓN PROFESIONAL]</p>`,
-    cookies: `<h2>Qué guardamos</h2><p>En esta versión de prueba solo se usa el almacenamiento del navegador para tu sesión, tus preferencias (como el tema) y los datos de ejemplo. No hay cookies de publicidad ni de analítica.</p><h2>Servicios de terceros</h2><p>Las teselas del mapa se cargan desde OpenStreetMap, que recibe tu dirección IP como cualquier servidor web. Las tipografías y las librerías se sirven desde nuestro propio dominio. [PENDIENTE DE REVISIÓN PROFESIONAL]</p>`
-  }[kind];
-  if (!body) return Views.notFound();
+Views.legal = ([kind, section]) => {
+  const d = LEGAL.docs[kind];
+  if (!d) return Views.notFound();
   return {
-    title: `${titles[kind]} · DenunciaTuCalle`,
-    html: `<div class="wrap page"><header class="page-head"><h1>${titles[kind]}</h1></header>
-      <div class="notice" style="max-width:760px;margin-bottom:24px">${icon('info')}<span>Borrador pendiente de revisión legal. Los campos entre corchetes se completarán antes del lanzamiento.</span></div>
-      <div class="prose">${body}</div></div>`
+    title: `${d.title} · DenunciaTuCalle`,
+    desc: d.desc,
+    html: `<div class="wrap page"><header class="page-head"><h1>${d.title}</h1><p class="muted">Última actualización: ${LEGAL.UPDATED}</p></header>
+      <div class="notice" style="max-width:760px;margin-bottom:24px">${icon('info')}<span>Borrador pendiente de revisión por un profesional. Lo marcado como [PENDIENTE] se completará antes del lanzamiento.</span></div>
+      <nav class="legal-toc" aria-label="En esta página"><h2>En esta página</h2><ul>${d.toc.map(([id, l]) => `<li><a href="#/${kind}/${id}">${l}</a></li>`).join('')}</ul></nav>
+      <div class="prose legal">${d.body}</div></div>`,
+    mount() {
+      if (!section) return;
+      const el = document.getElementById(section);
+      if (el) setTimeout(() => { el.setAttribute('tabindex', '-1'); el.scrollIntoView(); el.focus({ preventScroll: true }); }, 0);
+    }
   };
 };
 

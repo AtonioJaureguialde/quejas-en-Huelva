@@ -10,6 +10,7 @@ const ASSETS = [
   './js/data.js',
   './js/icons.js',
   './js/map.js',
+  './js/legal.js',
   './js/views.js',
   './js/app.js',
   './municipalities.json',
