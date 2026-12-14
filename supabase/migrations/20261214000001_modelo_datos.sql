@@ -157,7 +157,7 @@ create trigger al_crear_usuario after insert on auth.users
 create table public.incidencias (
   id            bigint generated always as identity primary key,  -- URL corta: /incidencia/1234
   autor_id      uuid references auth.users on delete set null default auth.uid(),
-                -- on delete set null: al borrar la cuenta queda como «Vecino anónimo» (decisión pendiente)
+                -- on delete set null: al borrar la cuenta queda como «Vecino anónimo» (decidido por Antonio)
   anonima       boolean not null default false,
   categoria_id  text not null references public.categorias,
   titulo        text not null check (char_length(titulo) between 5 and 120),
@@ -204,7 +204,7 @@ create table public.fotos (
   id            uuid primary key default gen_random_uuid(),
   incidencia_id bigint not null references public.incidencias on delete cascade,
   ruta          text not null unique,          -- objeto en Storage: fotos/<incidencia>/<uuid>.jpg
-  orden         smallint not null default 1 check (orden between 1 and 3),  -- hasta 3 (decisión pendiente)
+  orden         smallint not null default 1 check (orden between 1 and 3),  -- hasta 3 (decidido por Antonio)
   ancho         smallint, alto smallint,
   datos_tapados boolean not null default false, -- moderación pixeló caras o matrículas
   retirada_en   timestamptz,
