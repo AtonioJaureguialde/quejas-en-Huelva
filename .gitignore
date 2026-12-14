@@ -14,3 +14,6 @@ npm-debug.log*
 # Variables de entorno sensibles (nunca subir)
 .env
 .env.local
+
+# Generado por scripts/territorio-sql.mjs
+supabase/seed.sql

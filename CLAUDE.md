@@ -15,6 +15,7 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - `js/views.js`: una función por pantalla que devuelve `{ title, desc, html, mount }`.
 - `js/map.js`: `MapView.explore / mini / picker / single` (Leaflet). El nivel lo marca el zoom (<7 comunidades, <10 provincias, <12 municipios, ≥12 puntos); cada zona con incidencias lleva una capa del color del estado mayoritario y un contador; los puntos solapados se agrupan con su número. Colores de estado: abierta rojo, en proceso azul claro, resuelta verde (`--st-*`).
 - `js/data.js`: datos, estados (`ESTADOS`), categorías y persistencia. `js/geo.js`: territorio (INE). `js/icons.js`: iconos SVG.
+- `supabase/`: esquema de la base de datos para la migración (tablas, RLS, moderación, mapa) y sus pruebas. Ver `docs/MODELO-DATOS.md`.
 - `css/app.css`: tokens (claro/oscuro) → componentes → páginas. Naranja de texto y botones `#c2410c`; `#f4650c` solo decorativo.
 - Diseño de referencia: lienzo "DenunciaTuCalle · Rediseño" en Claude.
 

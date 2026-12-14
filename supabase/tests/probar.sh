@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Prueba las migraciones en un Postgres local con PostGIS (no hace falta Supabase).
+# Uso: PGHOST=... PGPORT=... PGUSER=postgres supabase/tests/probar.sh
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+DB=dtc_pruebas
+psql -q -c "drop database if exists $DB" -c "create database $DB"
+P="psql -q -v ON_ERROR_STOP=1 -d $DB"
+$P -f supabase/tests/00_simular_supabase.sql
+for f in supabase/migrations/*.sql; do $P -f "$f"; done
+[ -f supabase/seed.sql ] || node scripts/territorio-sql.mjs
+$P -f supabase/seed.sql 2>&1 | grep -v NOTICE || true
+$P -f supabase/tests/01_pruebas.sql
