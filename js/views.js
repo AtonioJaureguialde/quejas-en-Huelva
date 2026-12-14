@@ -205,37 +205,37 @@ Views.home = () => {
         `<div><div class="stat-n">${n.toLocaleString('es-ES')}</div><div class="stat-l">${l}</div></div>`).join('')}</div>
     </section>` : ''}
 
-    <div class="wrap">
-      <section class="section" aria-labelledby="como-title">
+    <div class="bands">
+      <section class="band" aria-labelledby="como-title"><div class="wrap">
         <div class="section-head"><h2 id="como-title">Así funciona</h2><a class="link-strong" href="#/como-funciona">Cómo funciona en detalle →</a></div>
         <ol class="steps">
           <li><span class="step-n">1</span><div class="stack" style="gap:8px"><h3>Denuncia</h3><p>Marca el punto en el mapa, elige la categoría y añade una foto. Puedes publicar con tu nombre o de forma anónima.</p></div></li>
           <li><span class="step-n">2</span><div class="stack" style="gap:8px"><h3>Revisamos y publicamos</h3><p>Cada denuncia pasa por moderación antes de hacerse pública, para evitar datos personales y contenido falso.</p></div></li>
           <li><span class="step-n">3</span><div class="stack" style="gap:8px"><h3>Los vecinos la apoyan</h3><p>Cuantos más apoyos, más visible. Te avisamos cuando cambie de estado hasta que quede resuelta.</p></div></li>
         </ol>
-      </section>
+      </div></section>
 
-      <section class="section" aria-labelledby="near-title">
+      <section class="band" aria-labelledby="near-title"><div class="wrap">
         <div class="section-head"><div><h2 id="near-title">${esc(nearLabel)}</h2></div><a class="link-strong" href="#/incidencias">Ver todas las incidencias →</a></div>
         ${near.length ? `<div class="cards">${near.map(UI.card).join('')}</div>` : UI.empty('Aún no hay incidencias', 'Sé la primera persona en denunciar un problema.', '<a class="btn btn-primary" href="#/denunciar">Denunciar</a>')}
-      </section>
+      </div></section>
 
-      ${top.length ? `<section class="section" aria-labelledby="top-title">
+      ${top.length ? `<section class="band" aria-labelledby="top-title"><div class="wrap">
         <div class="section-head"><h2 id="top-title">Las más apoyadas</h2><a class="link-strong" href="#/incidencias?orden=apoyos">Ver ranking completo →</a></div>
         <div class="cards">${top.map(UI.card).join('')}</div>
-      </section>` : ''}
+      </div></section>` : ''}
 
-      ${rank.length ? `<section class="section" aria-labelledby="rank-title">
+      ${rank.length ? `<section class="band" aria-labelledby="rank-title"><div class="wrap">
         <div class="section-head"><div><h2 id="rank-title">Municipios que más atienden</h2><p>Porcentaje de incidencias en proceso o resueltas.</p></div><a class="link-strong" href="#/estadisticas">Ver ranking completo →</a></div>
         ${rankTable(rank)}
-      </section>` : ''}
+      </div></section>` : ''}
 
-      ${solved.length ? `<section class="section" aria-labelledby="solved-title">
+      ${solved.length ? `<section class="band" aria-labelledby="solved-title"><div class="wrap">
         <div class="section-head"><h2 id="solved-title">Resueltas gracias a los vecinos</h2><a class="link-strong" href="#/incidencias?estado=resuelta">Ver resueltas →</a></div>
         <div class="cards">${solved.map(UI.card).join('')}</div>
-      </section>` : ''}
+      </div></section>` : ''}
 
-      <section class="section" aria-labelledby="cta-title">
+      <section class="band" aria-labelledby="cta-title"><div class="wrap">
         <div class="cta-box">
           <div><h2 id="cta-title">Tu calle también es tu derecho.</h2>
           <p>${u ? 'Denuncia lo que veas, apoya las causas de tus vecinos y recibe avisos cuando algo cambie.' : 'Crea tu cuenta gratis para denunciar, apoyar las causas de tus vecinos y recibir avisos cuando algo cambie.'}</p></div>
@@ -243,7 +243,7 @@ Views.home = () => {
             ? `<a class="btn btn-primary btn-lg" href="#/denunciar">${icon('plus')}Denunciar</a><a class="btn btn-secondary btn-lg" href="#/mi-cuenta">Ver mis denuncias</a>`
             : `<a class="btn btn-primary btn-lg" href="#/entrar?crear=1">Crear cuenta</a><a class="btn btn-secondary btn-lg" href="#/entrar">Ya tengo cuenta</a>`}</div>
         </div>
-      </section>
+      </div></section>
     </div>`,
     mount() {
       const m = MapView.mini(document.getElementById('home-map'), {
