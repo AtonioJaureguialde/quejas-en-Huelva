@@ -8,7 +8,7 @@ Esquema listo para Supabase (Postgres + PostGIS). Hoy la web sigue usando `local
 | `supabase/migrations/20261214000001_modelo_datos.sql` | Tablas, permisos (RLS), triggers, funciones de moderación y del mapa |
 | `supabase/migrations/20261214000002_fotos_storage.sql` | Fotos en Supabase Storage y quién puede verlas o subirlas |
 | `scripts/territorio-sql.mjs` | Genera `supabase/seed.sql` con 19 comunidades, 52 provincias, 8.131 municipios (con su límite) y 57.122 localidades del INE |
-| `supabase/tests/` | 49 pruebas de permisos, anonimato, moderación y contadores en un Postgres con PostGIS |
+| `supabase/tests/` | 56 pruebas de permisos, anonimato, moderación y contadores en un Postgres con PostGIS |
 
 ## 1. En una frase por tabla
 
@@ -86,7 +86,8 @@ erDiagram
 | `moderar_incidencia(id, medida, motivo, explicación…)` | Publicar, no publicar, retirar, restaurar o cambiar estado |
 | `moderar_comentario(...)` | Lo mismo para comentarios |
 | `unir_duplicada(repetida, original)` | Pasa los apoyos (y el del autor) a la original y retira la repetida |
-| `suspender_cuenta(usuario, hasta, motivo, explicación)` | Suspende o levanta la suspensión |
+| `suspender_cuenta(usuario, hasta, motivo, explicación)` | Suspende o levanta la suspensión. Con `hasta = 'infinity'`, expulsión |
+| `retirar_publicaciones(usuario, motivo, explicación, [incidencias], [comentarios])` | Retira **todas** las publicaciones de un vecino o **solo las elegidas**. Lo publicado pasa a retirada y lo que estaba en revisión a no publicada; cada una deja su decisión |
 | `avisar_contenido(...)` | Cualquiera, con declaración de buena fe. En producción, detrás de una Edge Function con captcha |
 | `resolver_aviso`, `resolver_reclamacion` | La reclamación la tiene que resolver **otra persona** distinta de quien decidió |
 
@@ -111,7 +112,7 @@ Con un Postgres 15/16 con PostGIS (no hace falta cuenta de Supabase):
 PGHOST=... PGUSER=postgres supabase/tests/probar.sh
 ```
 
-Crea una base de datos `dtc_pruebas`, simula lo mínimo de Supabase (`00_simular_supabase.sql`: roles, `auth.uid()`, Storage), aplica las migraciones y el territorio, y ejecuta las 49 comprobaciones de `01_pruebas.sql`. Termina con «Todas las pruebas han pasado».
+Crea una base de datos `dtc_pruebas`, simula lo mínimo de Supabase (`00_simular_supabase.sql`: roles, `auth.uid()`, Storage), aplica las migraciones y el territorio, y ejecuta las 56 comprobaciones de `01_pruebas.sql`. Termina con «Todas las pruebas han pasado».
 
 ## 8. Equivalencias con el borrador actual (`js/data.js`)
 

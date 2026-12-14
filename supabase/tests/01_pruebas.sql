@@ -140,6 +140,35 @@ reset role; select pg_temp.como('a0000000-0000-0000-0000-000000000002'); set rol
 select pg_temp.debe_fallar($$insert into incidencias (categoria_id, titulo, punto, municipio_id) values ('otros', 'Algo durante la suspensión', 'SRID=4326;POINT(-5.99 37.399)', '41091')$$, 'cuenta suspendida no puede denunciar');
 select pg_temp.debe_fallar($$update perfiles set suspendida_hasta = null$$, 'nadie se quita la suspensión a sí mismo');
 
+-- 11b · Retirar publicaciones de un vecino (parcial y total)
+reset role;
+select pg_temp.como('a0000000-0000-0000-0000-000000000005');
+insert into auth.users (id, raw_user_meta_data) values
+  ('a0000000-0000-0000-0000-000000000005', '{"nombre":"Troll","edad_confirmada":true,"condiciones_version":"2026-12"}');
+set role authenticated;
+insert into incidencias (categoria_id, titulo, punto, municipio_id) values
+  ('otros', 'Primera denuncia del troll', 'SRID=4326;POINT(-6.95 37.26)', '21041'),
+  ('otros', 'Segunda denuncia del troll', 'SRID=4326;POINT(-6.95 37.26)', '21041'),
+  ('otros', 'Tercera denuncia del troll', 'SRID=4326;POINT(-6.95 37.26)', '21041');
+reset role;
+select id as t1 from incidencias where titulo = 'Primera denuncia del troll' \gset
+select id as t2 from incidencias where titulo = 'Segunda denuncia del troll' \gset
+select pg_temp.como('a0000000-0000-0000-0000-000000000003'); set role authenticated;
+select moderar_incidencia(:t1, 'publicar', 'conforme', 'ok');
+select moderar_incidencia(:t2, 'publicar', 'conforme', 'ok');
+select pg_temp.ok(retirar_publicaciones('a0000000-0000-0000-0000-000000000005', 'ofensivo', 'Insultos', array[:t1]::bigint[], array[]::bigint[]) = 1, 'retirada parcial: solo la elegida');
+reset role;
+select pg_temp.ok((select estado = 'abierta' from incidencias where id = :t2), 'las no elegidas siguen publicadas');
+select pg_temp.como('a0000000-0000-0000-0000-000000000003'); set role authenticated;
+select suspender_cuenta('a0000000-0000-0000-0000-000000000005', 'infinity', 'ofensivo', 'Expulsado por insultos repetidos');
+select pg_temp.ok(retirar_publicaciones('a0000000-0000-0000-0000-000000000005', 'ofensivo', 'Insultos') = 2, 'retirada total: el resto de sus denuncias');
+reset role;
+select pg_temp.ok((select count(*) = 0 from incidencias where autor_id = 'a0000000-0000-0000-0000-000000000005' and estado in ('revision', 'abierta', 'proceso', 'resuelta')), 'no le queda nada publicado ni en revisión');
+select pg_temp.ok((select count(*) = 3 from decisiones where afectado_id = 'a0000000-0000-0000-0000-000000000005' and objeto_tipo = 'incidencia' and medida in ('retirar', 'no_publicar')), 'cada retirada deja su decisión con motivo');
+select pg_temp.ok(esta_suspendido('a0000000-0000-0000-0000-000000000005'), 'expulsión = suspensión sin fecha de fin');
+select pg_temp.como('a0000000-0000-0000-0000-000000000002'); set role authenticated;
+select pg_temp.debe_fallar($$select retirar_publicaciones('a0000000-0000-0000-0000-000000000005', 'ofensivo', 'x')$$, 'solo moderación retira publicaciones de otros');
+
 -- 12 · Fotos en Storage
 reset role; select pg_temp.como('a0000000-0000-0000-0000-000000000001'); set role authenticated;
 insert into incidencias (categoria_id, titulo, punto, municipio_id) values ('alumbrado', 'Farola apagada en la plaza', 'SRID=4326;POINT(-6.95 37.26)', '21041');

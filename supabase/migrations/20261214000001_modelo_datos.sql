@@ -635,6 +635,41 @@ begin
   return dec_id;
 end $$;
 
+-- Retirar publicaciones de un vecino (al suspenderlo o expulsarlo, o por separado).
+--   · p_incidencias / p_comentarios = null → TODAS las suyas.
+--   · Con una lista de ids → solo esas (retirada parcial). Lista vacía → ninguna.
+-- Lo publicado pasa a «retirada»; lo que estaba en revisión, a «no publicada».
+-- Cada elemento deja su propia decisión con el motivo. Devuelve cuántos se han retirado.
+-- Para expulsar del todo: suspender_cuenta(usuario, 'infinity', ...).
+create or replace function public.retirar_publicaciones(
+  p_usuario uuid, p_motivo public.motivo_moderacion, p_explicacion text,
+  p_incidencias bigint[] default null, p_comentarios bigint[] default null)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare r record; n integer := 0;
+begin
+  perform interno.exigir_moderador();
+  for r in select id, estado from public.incidencias
+           where autor_id = p_usuario
+             and estado in ('revision', 'abierta', 'proceso', 'resuelta')
+             and (p_incidencias is null or id = any (p_incidencias))
+  loop
+    perform public.moderar_incidencia(r.id,
+      case when r.estado = 'revision' then 'no_publicar'::public.medida_moderacion else 'retirar' end,
+      p_motivo, p_explicacion, null, null, 'de_oficio');
+    n := n + 1;
+  end loop;
+  for r in select id, estado from public.comentarios
+           where autor_id = p_usuario and estado in ('revision', 'publicado')
+             and (p_comentarios is null or id = any (p_comentarios))
+  loop
+    perform public.moderar_comentario(r.id,
+      case when r.estado = 'revision' then 'no_publicar'::public.medida_moderacion else 'retirar' end,
+      p_motivo, p_explicacion, 'de_oficio');
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+
 -- Avisar de un contenido (con o sin cuenta). En producción se llama desde una
 -- Edge Function con captcha (Cloudflare Turnstile) y límite por IP.
 create or replace function public.avisar_contenido(
@@ -920,6 +955,7 @@ grant execute on function
   public.moderar_comentario(bigint, public.medida_moderacion, public.motivo_moderacion, text, public.origen_moderacion, bigint),
   public.unir_duplicada(bigint, bigint, text),
   public.suspender_cuenta(uuid, timestamptz, public.motivo_moderacion, text),
+  public.retirar_publicaciones(uuid, public.motivo_moderacion, text, bigint[], bigint[]),
   public.resolver_aviso(bigint, bigint, boolean),
   public.resolver_reclamacion(bigint, boolean, text)
   to authenticated;  -- dentro comprueban que seas del equipo
