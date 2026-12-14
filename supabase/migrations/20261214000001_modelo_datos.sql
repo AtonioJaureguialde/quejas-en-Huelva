@@ -4,7 +4,7 @@
 --
 -- Principios:
 --   · RLS activado en TODAS las tablas. Lo público se lee solo a través de vistas
---     que nunca exponen quién es el autor (anonimato) ni datos privados.
+--     que solo muestran el apodo del autor, nunca su correo ni otros datos personales.
 --   · Toda medida de moderación pasa por una función que deja una «decisión»
 --     con motivo (Reglamento de Servicios Digitales, art. 17).
 --   · Los contadores (apoyos, comentarios) y el historial los mantiene la base
@@ -95,15 +95,15 @@ insert into public.categorias (id, nombre, icono, orden) values
 
 -- ─── Personas ───────────────────────────────────────────────────────────────
 -- El correo y la contraseña viven en auth.users (Supabase Auth). Aquí, lo demás.
--- Este perfil es PRIVADO: solo lo ve su dueño y moderación. En público solo se
--- muestra «Nombre I.», «Vecino anónimo» o, si borró la cuenta, «Vecino anónimo verificado», calculado en las vistas.
+-- Este perfil es PRIVADO: solo lo ve su dueño y moderación. No hay denuncias anónimas:
+-- cada vecino se registra con nombre y apellidos (responde de lo que denuncia), y en
+-- público se muestra solo su APODO. Si borra la cuenta y conserva sus denuncias, en
+-- público pasan a «Vecino verificado» (calculado en las vistas).
 create table public.perfiles (
   id               uuid primary key references auth.users on delete cascade,
   nombre           text not null check (char_length(nombre) between 1 and 60),
-  apellidos        text not null default '' check (char_length(apellidos) <= 80),
-  nombre_publico   text generated always as (
-                     trim(nombre || coalesce(' ' || nullif(left(apellidos, 1), '') || '.', ''))
-                   ) stored,
+  apellidos        text not null check (char_length(trim(apellidos)) between 1 and 80),
+  apodo            text not null check (apodo ~ '^[[:alnum:]_. -]{3,30}$'),  -- lo único público; sin @ (no puede ser un correo)
   color            smallint not null default 0 check (color between 0 and 5),  -- paleta del avatar
   municipio_id     char(5) references public.municipios,  -- «tu zona» (no se publica)
   avisos_email     boolean not null default true,         -- recibir avisos por correo
@@ -113,6 +113,8 @@ create table public.perfiles (
   suspendida_hasta timestamptz,                            -- solo moderación (por función)
   creado_en        timestamptz not null default now()
 );
+
+create unique index perfiles_apodo_unico on public.perfiles (lower(trim(apodo)));
 
 -- Equipo (moderación). Solo se asigna desde el panel de Supabase o por un admin.
 create table public.equipo (
@@ -140,10 +142,17 @@ begin
   if coalesce((m->>'edad_confirmada')::boolean, false) is not true then
     raise exception 'Para crear una cuenta debes tener 16 años o más y aceptar las condiciones';
   end if;
-  insert into public.perfiles (id, nombre, apellidos, municipio_id, color, edad_confirmada, condiciones_version)
+  if nullif(trim(m->>'nombre'), '') is null or nullif(trim(m->>'apellidos'), '') is null then
+    raise exception 'Indica tu nombre y apellidos (no se publican)';
+  end if;
+  if exists (select 1 from public.perfiles where lower(trim(apodo)) = lower(trim(m->>'apodo'))) then
+    raise exception 'Ese apodo ya está en uso';
+  end if;
+  insert into public.perfiles (id, nombre, apellidos, apodo, municipio_id, color, edad_confirmada, condiciones_version)
   values (new.id,
-          coalesce(nullif(trim(m->>'nombre'), ''), 'Vecino'),
-          coalesce(trim(m->>'apellidos'), ''),
+          trim(m->>'nombre'),
+          trim(m->>'apellidos'),
+          trim(m->>'apodo'),
           nullif(m->>'municipio_id', ''),
           coalesce((m->>'color')::smallint, 0),
           true,
@@ -157,8 +166,7 @@ create trigger al_crear_usuario after insert on auth.users
 create table public.incidencias (
   id            bigint generated always as identity primary key,  -- URL corta: /incidencia/1234
   autor_id      uuid references auth.users on delete set null default auth.uid(),
-                -- on delete set null: al borrar la cuenta queda como «Vecino anónimo verificado» (decidido por Antonio)
-  anonima       boolean not null default false,
+                -- on delete set null: si al borrar la cuenta la conserva, queda como «Vecino verificado»
   categoria_id  text not null references public.categorias,
   titulo        text not null check (char_length(titulo) between 5 and 120),
   descripcion   text not null default '' check (char_length(descripcion) <= 2000),
@@ -224,7 +232,6 @@ create table public.comentarios (
   id            bigint generated always as identity primary key,
   incidencia_id bigint not null references public.incidencias on delete cascade,
   autor_id      uuid references auth.users on delete set null default auth.uid(),
-  anonimo       boolean not null default false,
   texto         text not null check (char_length(trim(texto)) between 1 and 1000),
   estado        public.estado_comentario not null default 'revision',  -- moderación previa de todo
   creado_en     timestamptz not null default now(),
@@ -374,10 +381,10 @@ begin
     elsif public.es_publica(old.estado) then
       if new.estado not in ('abierta', 'proceso', 'resuelta', 'retirada') then raise exception 'Estado no permitido'; end if;
       if (new.categoria_id, new.titulo, new.descripcion, new.punto::text, new.direccion, new.municipio_id,
-          new.localidad, new.localidad_id, new.anonima)
+          new.localidad, new.localidad_id)
          is distinct from
          (old.categoria_id, old.titulo, old.descripcion, old.punto::text, old.direccion, old.municipio_id,
-          old.localidad, old.localidad_id, old.anonima) then
+          old.localidad, old.localidad_id) then
         raise exception 'Una incidencia publicada no se puede editar; puedes retirarla y volver a denunciar';
       end if;
     else
@@ -510,8 +517,8 @@ begin
   if coalesce(current_setting('dtc.moderacion', true), '') = 'on'
      or current_user not in ('anon', 'authenticated') then return new; end if;
   if old.autor_id is distinct from auth.uid() then raise exception 'Solo el autor puede retirar su comentario'; end if;
-  if new.estado <> 'retirado' or (new.texto, new.anonimo, new.autor_id, new.incidencia_id)
-     is distinct from (old.texto, old.anonimo, old.autor_id, old.incidencia_id) then
+  if new.estado <> 'retirado' or (new.texto, new.autor_id, new.incidencia_id)
+     is distinct from (old.texto, old.autor_id, old.incidencia_id) then
     raise exception 'Solo puedes retirar tu comentario';
   end if;
   return new;
@@ -670,6 +677,31 @@ begin
   return n;
 end $$;
 
+-- Darse de baja (pantalla «Borrar mi cuenta»). Antes de borrar, el vecino elige:
+--   · conservar todo  → retirar_mis_publicaciones(array[]::bigint[], array[]::bigint[])
+--   · eliminar todo   → retirar_mis_publicaciones()            (null = todas)
+--   · elegir cuáles   → retirar_mis_publicaciones(array[ids], array[ids])
+-- Después, una Edge Function borra la cuenta (Supabase Auth). Lo que conserve
+-- queda en público como «Vecino verificado», sin ningún dato suyo.
+create or replace function public.retirar_mis_publicaciones(
+  p_incidencias bigint[] default null, p_comentarios bigint[] default null)
+returns integer language plpgsql security definer set search_path = '' as $$
+declare n1 integer; n2 integer;
+begin
+  if auth.uid() is null then raise exception 'Necesitas iniciar sesión'; end if;
+  update public.incidencias set estado = 'retirada'
+   where autor_id = auth.uid() and estado in ('revision', 'abierta', 'proceso', 'resuelta')
+     and (p_incidencias is null or id = any (p_incidencias));
+  get diagnostics n1 = row_count;
+  perform set_config('dtc.moderacion', 'on', true);  -- permite el cambio sin pasar por la regla del autor
+  update public.comentarios set estado = 'retirado'
+   where autor_id = auth.uid() and estado in ('revision', 'publicado')
+     and (p_comentarios is null or id = any (p_comentarios));
+  get diagnostics n2 = row_count;
+  perform set_config('dtc.moderacion', 'off', true);
+  return n1 + n2;
+end $$;
+
 -- Avisar de un contenido (con o sin cuenta). En producción se llama desde una
 -- Edge Function con captcha (Cloudflare Turnstile) y límite por IP.
 create or replace function public.avisar_contenido(
@@ -741,9 +773,8 @@ select i.id, i.titulo, i.descripcion, i.categoria_id, i.estado,
        extensions.st_x(i.punto::extensions.geometry) as lng,
        i.direccion, i.municipio_id, m.nombre as municipio, i.provincia_id, p.comunidad_id,
        i.localidad, i.localidad_id,
-       case when i.autor_id is null or pf.id is null then 'Vecino anónimo verificado'  -- cuenta borrada
-            when i.anonima then 'Vecino anónimo' else pf.nombre_publico end as autor,
-       case when i.anonima or i.autor_id is null or pf.id is null then null else pf.color end as autor_color,
+       coalesce(pf.apodo, 'Vecino verificado') as autor,  -- cuenta borrada: «Vecino verificado»
+       pf.color as autor_color,
        i.apoyos, i.comentarios, i.publicada_en, i.resuelta_en, i.actualizada_en
 from public.incidencias i
 join public.municipios m on m.id = i.municipio_id
@@ -758,9 +789,8 @@ where f.retirada_en is null and i.estado in ('abierta', 'proceso', 'resuelta');
 
 create view public.comentarios_publicos with (security_barrier) as
 select c.id, c.incidencia_id, c.texto, c.publicado_en,
-       case when c.autor_id is null or pf.id is null then 'Vecino anónimo verificado'  -- cuenta borrada
-            when c.anonimo then 'Vecino anónimo' else pf.nombre_publico end as autor,
-       case when c.anonimo or c.autor_id is null or pf.id is null then null else pf.color end as autor_color
+       coalesce(pf.apodo, 'Vecino verificado') as autor,
+       pf.color as autor_color
 from public.comentarios c
 join public.incidencias i on i.id = c.incidencia_id
 left join public.perfiles pf on pf.id = c.autor_id
@@ -879,7 +909,7 @@ grant select on public.incidencias_publicas, public.fotos_publicas, public.comen
 
 -- Perfil: cada uno el suyo (moderación también lo ve)
 grant select on public.perfiles to authenticated;
-grant update (nombre, apellidos, color, municipio_id, avisos_email) on public.perfiles to authenticated;
+grant update (nombre, apellidos, apodo, color, municipio_id, avisos_email) on public.perfiles to authenticated;
 create policy ver_propio on public.perfiles for select using (id = auth.uid() or public.es_moderador());
 create policy editar_propio on public.perfiles for update using (id = auth.uid()) with check (id = auth.uid());
 
@@ -888,7 +918,7 @@ create policy ver_equipo on public.equipo for select using (usuario_id = auth.ui
 
 -- Incidencias (tabla): el autor ve las suyas («Mis denuncias»), moderación todas.
 grant select, insert on public.incidencias to authenticated;
-grant update (categoria_id, titulo, descripcion, estado, anonima, punto, origen_ubicacion, precision_m,
+grant update (categoria_id, titulo, descripcion, estado, punto, origen_ubicacion, precision_m,
               direccion, municipio_id, localidad, localidad_id) on public.incidencias to authenticated;
 create policy ver_mias on public.incidencias for select using (autor_id = auth.uid() or public.es_moderador());
 create policy denunciar on public.incidencias for insert to authenticated with check (true);  -- el trigger fija autor y estado
@@ -956,6 +986,7 @@ grant execute on function
   public.unir_duplicada(bigint, bigint, text),
   public.suspender_cuenta(uuid, timestamptz, public.motivo_moderacion, text),
   public.retirar_publicaciones(uuid, public.motivo_moderacion, text, bigint[], bigint[]),
+  public.retirar_mis_publicaciones(bigint[], bigint[]),
   public.resolver_aviso(bigint, bigint, boolean),
   public.resolver_reclamacion(bigint, boolean, text)
   to authenticated;  -- dentro comprueban que seas del equipo

@@ -8,7 +8,7 @@ Esquema listo para Supabase (Postgres + PostGIS). Hoy la web sigue usando `local
 | `supabase/migrations/20261214000001_modelo_datos.sql` | Tablas, permisos (RLS), triggers, funciones de moderación y del mapa |
 | `supabase/migrations/20261214000002_fotos_storage.sql` | Fotos en Supabase Storage y quién puede verlas o subirlas |
 | `scripts/territorio-sql.mjs` | Genera `supabase/seed.sql` con 19 comunidades, 52 provincias, 8.131 municipios (con su límite) y 57.122 localidades del INE |
-| `supabase/tests/` | 56 pruebas de permisos, anonimato, moderación y contadores en un Postgres con PostGIS |
+| `supabase/tests/` | 62 pruebas de permisos, privacidad, moderación y contadores en un Postgres con PostGIS |
 
 ## 1. En una frase por tabla
 
@@ -49,7 +49,7 @@ erDiagram
 | `decisiones` | Cada medida de moderación con su motivo (RSD art. 17) | El afectado y moderación |
 | `reclamaciones` | Recurso contra una decisión, 6 meses (RSD art. 20) | El afectado y moderación |
 
-**Lo público se lee solo por vistas** (`incidencias_publicas`, `comentarios_publicos`, `fotos_publicas`, `historial_publico`, `resumen_*`, `ranking_municipios`). Ninguna tiene el id del autor, su correo ni su municipio: como autor muestran «Antonio G.», «Vecino anónimo» (si lo elige al denunciar) o «Vecino anónimo verificado» (si borró su cuenta).
+**Lo público se lee solo por vistas** (`incidencias_publicas`, `comentarios_publicos`, `fotos_publicas`, `historial_publico`, `resumen_*`, `ranking_municipios`). Ninguna tiene el id del autor, su correo ni su municipio: como autor muestran solo el **apodo** del vecino, o «Vecino verificado» si borró su cuenta y conservó sus denuncias.
 
 ## 2. Estados
 
@@ -65,7 +65,7 @@ erDiagram
 
 - **RLS en todas las tablas**: cada consulta se filtra según quién eres. Lo hemos probado (ver §7).
 - **Contadores a prueba de trampas**: apoyos y comentarios los suma la base de datos; nadie puede escribir «500 apoyos».
-- **Anonimato real**: en anónimo, ni siquiera la API pública sabe quién es el autor. Moderación sí lo sabe.
+- **Sin denuncias anónimas, pero con privacidad**: cada vecino se registra con nombre y apellidos (no se publican) y elige un apodo único, que es lo único que se ve. El apodo no puede ser un correo.
 - **Columnas bloqueadas**: un vecino no puede tocar su suspensión, ni los contadores, ni las fechas.
 - **Límites anti-abuso**: 10 denuncias al día y 20 comentarios por hora por cuenta; las cuentas suspendidas no pueden denunciar, apoyar ni comentar.
 - **El punto tiene que estar en el municipio** (con 2 km de margen porque la costa del atlas está simplificada), y la localidad tiene que ser de ese municipio.
@@ -96,7 +96,8 @@ erDiagram
 | Tema | Decisión | Estado |
 |---|---|---|
 | Denuncias repetidas | Avisar antes con las cercanas y unir duplicadas en moderación | **Elegido por Antonio** (14-12) |
-| Borrar la cuenta | Sus incidencias y comentarios quedan como «Vecino anónimo verificado»; sus apoyos se borran | **Elegido por Antonio** (14-12) |
+| Denuncias anónimas | No se permiten: todo el mundo da la cara. Nombre y apellidos obligatorios y privados; en público, apodo | **Decidido por Antonio** (14-12) |
+| Borrar la cuenta | Antes de irse elige: conservar todo (queda como «Vecino verificado»), eliminar todo o elegir qué eliminar (`retirar_mis_publicaciones`). Sus apoyos se borran | **Decidido por Antonio** (14-12) |
 | Quién cambia el estado | El autor (abierta/en proceso/resuelta) y moderación | **Elegido por Antonio** (14-12) |
 | Fotos | Hasta 3 por denuncia, JPEG o WebP, máx. 3 MB | **Elegido por Antonio** (14-12) |
 | Comentarios | Moderación previa, como todo (ya decidido) | Hecho |
@@ -112,7 +113,7 @@ Con un Postgres 15/16 con PostGIS (no hace falta cuenta de Supabase):
 PGHOST=... PGUSER=postgres supabase/tests/probar.sh
 ```
 
-Crea una base de datos `dtc_pruebas`, simula lo mínimo de Supabase (`00_simular_supabase.sql`: roles, `auth.uid()`, Storage), aplica las migraciones y el territorio, y ejecuta las 56 comprobaciones de `01_pruebas.sql`. Termina con «Todas las pruebas han pasado».
+Crea una base de datos `dtc_pruebas`, simula lo mínimo de Supabase (`00_simular_supabase.sql`: roles, `auth.uid()`, Storage), aplica las migraciones y el territorio, y ejecuta las 62 comprobaciones de `01_pruebas.sql`. Termina con «Todas las pruebas han pasado».
 
 ## 8. Equivalencias con el borrador actual (`js/data.js`)
 
@@ -129,7 +130,9 @@ Crea una base de datos `dtc_pruebas`, simula lo mínimo de Supabase (`00_simular
 | `apoyos`, `apoyadosPor` | `apoyos` (contador) + tabla `apoyos` |
 | `comentarios[]` | tabla `comentarios` |
 | `historial[]` | tabla `historial_estados` |
-| `uid`, `anon` | `autor_id`, `anonima` |
+| `uid` | `autor_id` |
+| `anon` (publicar anónimo) | desaparece: no hay denuncias anónimas |
+| `name` del usuario | `nombre` + `apellidos` (privados) y `apodo` (público) |
 | `guardados` del usuario | tabla `guardadas` |
 
 ## 9. Pendiente para la tarea 14 (Astro + Supabase)

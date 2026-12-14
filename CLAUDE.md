@@ -20,7 +20,8 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - Diseño de referencia: lienzo "DenunciaTuCalle · Rediseño" en Claude.
 
 ## Decisiones de producto
-- Cuenta obligatoria para denunciar; público o anónimo a elección; moderación previa de todo.
+- Cuenta obligatoria para denunciar, con nombre y apellidos (privados); **sin denuncias anónimas** (todo el mundo da la cara); en público solo se ve el **apodo**, nunca el correo ni otros datos. Moderación previa de todo.
+- Al borrar la cuenta el vecino elige: conservar sus denuncias (quedan como «Vecino verificado»), eliminarlas todas o elegir cuáles.
 - Votos = "Apoyo esta causa". Tema: por defecto el del dispositivo (claro si no hay preferencia); oscuro/claro manual. Estados públicos: abierta / en proceso / resuelta (+ en revisión / no publicada, solo autor). Sin gravedad: no se pide al denunciar (todos marcarían "alta"); la prioridad la dan los apoyos.
 - Vocabulario: **denunciar** (acción del vecino, "Mis denuncias") e **incidencia** (lo público). Nada de reporte/feed/stats. Ver `docs/ARQUITECTURA.md`.
 - Geolocalización obligatoria; fotos en el almacenamiento del backend con EXIF eliminado (pendiente).

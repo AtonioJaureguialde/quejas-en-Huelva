@@ -1,4 +1,4 @@
--- Pruebas del modelo de datos: permisos, anonimato, moderación y contadores.
+-- Pruebas del modelo de datos: permisos, privacidad, moderación y contadores.
 -- Uso: supabase/tests/probar.sh (crea una base de datos temporal y lo ejecuta todo).
 \set ON_ERROR_STOP 1
 \set QUIET 1
@@ -26,12 +26,17 @@ set client_min_messages = notice;
 select pg_temp.debe_fallar($$insert into auth.users (id, raw_user_meta_data) values
   ('a0000000-0000-0000-0000-000000000009', '{"nombre":"Peque"}')$$, 'registro sin confirmar 16 años');
 insert into auth.users (id, raw_user_meta_data) values
-  ('a0000000-0000-0000-0000-000000000001', '{"nombre":"Antonio","apellidos":"García","municipio_id":"21041","edad_confirmada":true,"condiciones_version":"2026-12"}'),
-  ('a0000000-0000-0000-0000-000000000002', '{"nombre":"Lucía","apellidos":"Fernández","municipio_id":"41091","edad_confirmada":true,"condiciones_version":"2026-12"}'),
-  ('a0000000-0000-0000-0000-000000000003', '{"nombre":"Mod","apellidos":"Uno","edad_confirmada":true,"condiciones_version":"2026-12"}'),
-  ('a0000000-0000-0000-0000-000000000004', '{"nombre":"Mod","apellidos":"Dos","edad_confirmada":true,"condiciones_version":"2026-12"}');
+  ('a0000000-0000-0000-0000-000000000001', '{"nombre":"Antonio","apellidos":"García","apodo":"AntonioHuelva","municipio_id":"21041","edad_confirmada":true,"condiciones_version":"2026-12"}'),
+  ('a0000000-0000-0000-0000-000000000002', '{"nombre":"Lucía","apellidos":"Fernández","apodo":"LuciaSevilla","municipio_id":"41091","edad_confirmada":true,"condiciones_version":"2026-12"}'),
+  ('a0000000-0000-0000-0000-000000000003', '{"nombre":"Mod","apellidos":"Uno","apodo":"Moderacion1","edad_confirmada":true,"condiciones_version":"2026-12"}'),
+  ('a0000000-0000-0000-0000-000000000004', '{"nombre":"Mod","apellidos":"Dos","apodo":"Moderacion2","edad_confirmada":true,"condiciones_version":"2026-12"}');
 insert into public.equipo values ('a0000000-0000-0000-0000-000000000003', 'moderador'), ('a0000000-0000-0000-0000-000000000004', 'moderador');
-select pg_temp.ok((select nombre_publico from perfiles where nombre = 'Antonio') = 'Antonio G.', 'nombre público = «Antonio G.»');
+select pg_temp.debe_fallar($$insert into auth.users (id, raw_user_meta_data) values
+  ('a0000000-0000-0000-0000-000000000008', '{"nombre":"Otro","apodo":"Otro","edad_confirmada":true}')$$, 'registro sin apellidos');
+select pg_temp.debe_fallar($$insert into auth.users (id, raw_user_meta_data) values
+  ('a0000000-0000-0000-0000-000000000008', '{"nombre":"Otro","apellidos":"López","apodo":"antoniohuelva","edad_confirmada":true}')$$, 'apodo repetido (sin distinguir mayúsculas)');
+select pg_temp.debe_fallar($$insert into auth.users (id, raw_user_meta_data) values
+  ('a0000000-0000-0000-0000-000000000008', '{"nombre":"Otro","apellidos":"López","apodo":"otro@correo.es","edad_confirmada":true}')$$, 'el apodo no puede ser un correo');
 
 -- 2 · Denunciar
 select pg_temp.como('a0000000-0000-0000-0000-000000000001'); set role authenticated;
@@ -58,7 +63,7 @@ select pg_temp.debe_fallar($$select public.moderar_incidencia(1, 'publicar', 'co
 reset role; select pg_temp.como('a0000000-0000-0000-0000-000000000003'); set role authenticated;
 select public.moderar_incidencia(1, 'publicar', 'conforme', 'Cumple las normas');
 reset role; select pg_temp.como(null); set role anon;
-select pg_temp.ok((select autor = 'Antonio G.' and estado = 'abierta' from incidencias_publicas where id = 1), 'publicada: se ve con «Antonio G.»');
+select pg_temp.ok((select autor = 'AntonioHuelva' and estado = 'abierta' from incidencias_publicas where id = 1), 'publicada: se ve con su apodo');
 select pg_temp.ok(not exists (select 1 from information_schema.columns where table_name = 'incidencias_publicas' and column_name like '%autor_id%'), 'la vista pública no tiene autor_id');
 select pg_temp.ok((select count(*) = 1 from historial_publico where incidencia_id = 1), 'historial público solo con estados públicos');
 reset role;
@@ -77,8 +82,8 @@ select pg_temp.debe_fallar($$insert into apoyos (incidencia_id) values (1)$$, 's
 -- 6 · Incidencias cercanas al denunciar (duplicadas)
 reset role; select pg_temp.como('a0000000-0000-0000-0000-000000000002'); set role authenticated;
 select pg_temp.ok((select count(*) = 1 from incidencias_cercanas(37.2615, -6.9505, 'calzada')), 'al denunciar se sugiere la incidencia cercana');
-insert into incidencias (categoria_id, titulo, punto, municipio_id, anonima)
-values ('calzada', 'Agujero en la avenida de Andalucía', 'SRID=4326;POINT(-6.9505 37.2615)', '21041', true);
+insert into incidencias (categoria_id, titulo, punto, municipio_id)
+values ('calzada', 'Agujero en la avenida de Andalucía', 'SRID=4326;POINT(-6.9505 37.2615)', '21041');
 reset role;
 select id as dup from incidencias where titulo like 'Agujero%' \gset
 select pg_temp.como('a0000000-0000-0000-0000-000000000003'); set role authenticated;
@@ -95,7 +100,7 @@ select pg_temp.ok((select count(*) = 0 from comentarios_publicos), 'el comentari
 reset role; select pg_temp.como('a0000000-0000-0000-0000-000000000003'); set role authenticated;
 select public.moderar_comentario(1, 'publicar', 'conforme', 'ok');
 reset role; select pg_temp.como(null); set role anon;
-select pg_temp.ok((select autor = 'Lucía F.' from comentarios_publicos), 'comentario publicado con «Lucía F.»');
+select pg_temp.ok((select autor = 'LuciaSevilla' from comentarios_publicos), 'comentario publicado con su apodo');
 select pg_temp.ok((select comentarios = 1 from incidencias_publicas where id = 1), 'el contador de comentarios sube solo');
 reset role;
 select pg_temp.ok((select count(*) = 1 from notificaciones where usuario_id = 'a0000000-0000-0000-0000-000000000001' and tipo = 'comentario'), 'el autor recibe aviso del comentario');
@@ -144,7 +149,7 @@ select pg_temp.debe_fallar($$update perfiles set suspendida_hasta = null$$, 'nad
 reset role;
 select pg_temp.como('a0000000-0000-0000-0000-000000000005');
 insert into auth.users (id, raw_user_meta_data) values
-  ('a0000000-0000-0000-0000-000000000005', '{"nombre":"Troll","edad_confirmada":true,"condiciones_version":"2026-12"}');
+  ('a0000000-0000-0000-0000-000000000005', '{"nombre":"Troll","apellidos":"Pérez","apodo":"Troll","edad_confirmada":true,"condiciones_version":"2026-12"}');
 set role authenticated;
 insert into incidencias (categoria_id, titulo, punto, municipio_id) values
   ('otros', 'Primera denuncia del troll', 'SRID=4326;POINT(-6.95 37.26)', '21041'),
@@ -182,14 +187,24 @@ select pg_temp.ok((select count(*) = 0 from storage.objects), 'la foto no se ve 
 reset role; select pg_temp.como('a0000000-0000-0000-0000-000000000003'); set role authenticated;
 select moderar_incidencia(:far, 'publicar', 'conforme', 'ok');
 reset role; select pg_temp.como(null); set role anon;
-select pg_temp.ok((select autor = 'Vecino anónimo' from incidencias_publicas where titulo like 'Agujero%') is not false, 'anónima elegida = «Vecino anónimo»');
 select pg_temp.ok((select count(*) = 1 from storage.objects), 'la foto se ve al publicarse');
 
--- 13 · Borrar la cuenta: la incidencia queda como «Vecino anónimo verificado»
+-- 13 · Darse de baja eligiendo qué conservar
 reset role;
+select id as far from incidencias where titulo like 'Farola%' \gset
+select pg_temp.como('a0000000-0000-0000-0000-000000000001'); set role authenticated;
+select pg_temp.ok(retirar_mis_publicaciones(array[:far]::bigint[], array[]::bigint[]) = 1, 'antes de irse retira solo las que elige');
+reset role;
+select pg_temp.ok((select estado = 'retirada' from incidencias where id = :far), 'la elegida queda retirada');
 delete from auth.users where id = 'a0000000-0000-0000-0000-000000000001';
 select pg_temp.como(null); set role anon;
-select pg_temp.ok((select autor = 'Vecino anónimo verificado' from incidencias_publicas where id = 1), 'al borrar la cuenta la incidencia sigue como «Vecino anónimo verificado»');
+select pg_temp.ok((select autor = 'Vecino verificado' from incidencias_publicas where id = 1), 'la conservada sigue como «Vecino verificado»');
+select pg_temp.ok((select count(*) = 0 from incidencias_publicas where id = :far), 'la retirada ya no se ve');
 reset role;
-select pg_temp.ok((select count(*) = 0 from perfiles where nombre = 'Antonio'), 'el perfil se borra');
+select pg_temp.ok((select count(*) = 0 from perfiles where nombre = 'Antonio'), 'el perfil (nombre, apellidos, apodo) se borra');
+select pg_temp.como('a0000000-0000-0000-0000-000000000002'); set role authenticated;
+select pg_temp.ok(retirar_mis_publicaciones() >= 1, 'o lo retira todo de una vez');
+reset role;
+select pg_temp.ok((select count(*) = 0 from incidencias where autor_id = 'a0000000-0000-0000-0000-000000000002' and estado in ('revision', 'abierta', 'proceso', 'resuelta'))
+  and (select count(*) = 0 from comentarios where autor_id = 'a0000000-0000-0000-0000-000000000002' and estado in ('revision', 'publicado')), 'no le queda nada publicado');
 \echo 'Todas las pruebas han pasado'
