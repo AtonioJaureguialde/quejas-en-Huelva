@@ -68,7 +68,8 @@ const LEGAL = (() => {
           <li>Necesitas una cuenta para denunciar, apoyar y comentar. Así podemos avisarte de cómo avanza tu denuncia y evitar abusos.</li>
           <li>Debes tener <strong>${EDAD} años o más</strong>.</li>
           <li>Usa datos reales, una sola cuenta por persona, y no compartas tu acceso.</li>
-          <li>Puedes publicar con tu nombre (se ve tu nombre y la inicial del apellido) o de forma anónima (se ve «Vecino anónimo»). Aunque publiques de forma anónima, el equipo de moderación sabe quién envía la denuncia.</li>
+          <li>No hay denuncias anónimas: quien denuncia da la cara y responde de lo que publica. Por eso la cuenta lleva tu nombre y apellidos reales.</li>
+          <li>En público solo se ve el <strong>apodo</strong> que elijas, nunca tu nombre, tu correo ni otros datos. El apodo debe ser único y no puede suplantar a otra persona ni contener datos personales o insultos.</li>
         </ul>
 
         <h2 id="normas">Qué puedes publicar</h2>
@@ -112,7 +113,8 @@ const LEGAL = (() => {
         <p>Antes de guardar tus fotos eliminamos sus datos ocultos (como la ubicación GPS del móvil) y reducimos su tamaño.</p>
 
         <h2 id="baja">Retirar denuncias y borrar la cuenta</h2>
-        <p>Puedes retirar tus denuncias desde «Mis denuncias» cuando quieras. Para borrar tu cuenta, escríbenos a ${CORREO_PRIV}. ${P('opción para borrar la cuenta desde «Mi perfil» cuando haya servidor')}</p>
+        <p>Puedes retirar tus denuncias desde «Mis denuncias» cuando quieras.</p>
+        <p>Puedes borrar tu cuenta desde «Mi perfil». Antes eliges qué hacer con tus denuncias: <strong>conservarlas</strong> (siguen publicadas como «Vecino verificado», sin ningún dato tuyo), <strong>eliminarlas todas</strong> o <strong>elegir cuáles eliminar</strong>. Tus apoyos se borran.</p>
         <p>Lo que ya hayamos compartido en redes sociales puede seguir visible allí; si nos lo pides, lo retiraremos de nuestras cuentas.</p>
 
         <h2 id="cambios">Cambios en estas condiciones</h2>
@@ -129,7 +131,7 @@ const LEGAL = (() => {
           <li><strong>Responsable:</strong> ${TITULAR}.</li>
           <li><strong>Para qué:</strong> gestionar tu cuenta, publicar tus denuncias tras revisarlas, avisarte de su estado y evitar abusos.</li>
           <li><strong>Base legal:</strong> las condiciones de uso que aceptas, nuestro interés legítimo en mantener la plataforma segura y las obligaciones legales.</li>
-          <li><strong>Qué se publica:</strong> la incidencia y tu nombre abreviado, o «Vecino anónimo» si lo eliges. Nunca tu correo.</li>
+          <li><strong>Qué se publica:</strong> la incidencia y tu apodo. Nunca tu nombre, tus apellidos ni tu correo.</li>
           <li><strong>No vendemos tus datos</strong> ni los usamos para publicidad.</li>
           <li><strong>Tus derechos:</strong> acceder, corregir, borrar, oponerte, limitar y llevarte tus datos, escribiendo a ${CORREO_PRIV}.</li>
         </ul>
@@ -140,8 +142,8 @@ const LEGAL = (() => {
 
         <h2 id="datos">Qué datos tratamos</h2>
         <ul>
-          <li><strong>Cuenta:</strong> nombre, correo electrónico, municipio y color del avatar.</li>
-          <li><strong>Denuncias:</strong> ubicación del problema, dirección aproximada, localidad, categoría, título, descripción, fotos y si quieres aparecer con tu nombre o de forma anónima.</li>
+          <li><strong>Cuenta:</strong> nombre y apellidos, apodo, correo electrónico, municipio y color del avatar.</li>
+          <li><strong>Denuncias:</strong> ubicación del problema, dirección aproximada, localidad, categoría, título, descripción y fotos.</li>
           <li><strong>Actividad:</strong> apoyos, comentarios, incidencias guardadas y avisos.</li>
           <li><strong>Moderación:</strong> decisiones sobre tus denuncias, avisos que envíes o recibas y reclamaciones.</li>
           <li><strong>Datos técnicos:</strong> dirección IP y registros de acceso necesarios para la seguridad del servicio.</li>
@@ -164,7 +166,7 @@ const LEGAL = (() => {
         <p>No tomamos decisiones automatizadas ni elaboramos perfiles sobre ti.</p>
 
         <h2 id="publico">Qué se ve en público</h2>
-        <p>Las incidencias publicadas son públicas para cualquiera: ubicación, dirección aproximada, categoría, título, descripción, fotos, estado, fecha y número de apoyos. Como autor se muestra tu nombre y la inicial de tu apellido, o «Vecino anónimo». En los comentarios se ve tu nombre abreviado. Tu correo y tu municipio no se publican.</p>
+        <p>Las incidencias publicadas son públicas para cualquiera: ubicación, dirección aproximada, categoría, título, descripción, fotos, estado, fecha y número de apoyos. Como autor, y en los comentarios, se muestra solo tu apodo. Tu nombre, tus apellidos, tu correo y tu municipio no se publican.</p>
 
         <h2 id="destinatarios">Quién más recibe datos</h2>
         <ul>
@@ -177,7 +179,7 @@ const LEGAL = (() => {
         <h2 id="conservacion">Cuánto tiempo los guardamos</h2>
         <ul>
           <li><strong>Cuenta y actividad:</strong> mientras tengas la cuenta.</li>
-          <li><strong>Incidencias publicadas:</strong> mientras sigan publicadas. Si borras tu cuenta, ${P('decidir: se retiran o se mantienen como «Vecino anónimo»')}</li>
+          <li><strong>Incidencias publicadas:</strong> mientras sigan publicadas. Si borras tu cuenta, tú eliges cuáles conservar: las que conserves quedan como «Vecino verificado», sin ningún dato tuyo.</li>
           <li><strong>Avisos, reclamaciones y decisiones de moderación:</strong> ${P('plazo')}</li>
           <li><strong>Registros de seguridad:</strong> ${P('plazo')}</li>
         </ul>

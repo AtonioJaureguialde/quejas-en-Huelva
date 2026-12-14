@@ -16,9 +16,13 @@ const AVATAR_PALETTES = [
   { bg: '#e2e8f0', fg: '#334155' }
 ];
 
+/* Personas: `name` (nombre) y `apellidos` son privados; en público solo se ve el `apodo`.
+   No hay denuncias anónimas. Si alguien borra su cuenta y conserva sus denuncias, salen como «Vecino verificado». */
+const VECINO_VERIFICADO = 'Vecino verificado';
+const APODO_RE = /^[\p{L}\p{N}_. -]{3,30}$/u;
 const DEFAULT_USERS = {
-  antonio: { id: 'antonio', name: 'Antonio García', initials: 'AG', bg: '#dbe7ff', fg: '#1e40af', municipio: 'Huelva', munId: '21041', guardados: [] },
-  lucia:   { id: 'lucia',   name: 'Lucía Fernández', initials: 'LF', bg: '#fdeee4', fg: '#9a3412', municipio: 'Sevilla', munId: '41091', guardados: [] }
+  antonio: { id: 'antonio', name: 'Antonio', apellidos: 'García', apodo: 'AntonioHuelva', bg: '#dbe7ff', fg: '#1e40af', municipio: 'Huelva', munId: '21041', guardados: [] },
+  lucia:   { id: 'lucia',   name: 'Lucía', apellidos: 'Fernández', apodo: 'LuciaSevilla', bg: '#fdeee4', fg: '#9a3412', municipio: 'Sevilla', munId: '41091', guardados: [] }
 };
 
 /* Categorías. `icon` es una clave de ICONS (app.js). */
@@ -44,7 +48,7 @@ const ESTADOS = {
 /* `_grav`: columna antigua de gravedad, ya no se usa (se quitó: todo el mundo marcaría "alta"). */
 function seed(id, titulo, cat, munId, municipio, dir, desc, status, _grav, days, apoyos, coords, extra = {}) {
   return { id, titulo, cat, munId, municipio, dir, desc, status, createdAt: daysAgo(days), apoyos, apoyadosPor: [],
-    comentarios: [], coords, uid: extra.uid || 'antonio', anon: !!extra.anon, localidad: extra.localidad || '', historial: extra.historial || null };
+    comentarios: [], coords, uid: extra.uid === undefined ? 'antonio' : extra.uid, localidad: extra.localidad || '', historial: extra.historial || null };
 }
 
 const SEED = [
@@ -53,7 +57,7 @@ const SEED = [
   seed('s2', 'Tres farolas apagadas junto al colegio', 'alumbrado', '21044', 'Lepe', 'Calle Real, 23',
     'Llevan más de dos semanas apagadas. Los niños salen de actividades cuando ya es de noche.', 'proceso', 'media', 5, 31, [-7.2023, 37.2541], { uid: 'lucia' }),
   seed('s3', 'Escombros vertidos en el paraje El Chorrito', 'limpieza', '21055', 'Palos de la Frontera', 'Paraje El Chorrito',
-    'Restos de obra vertidos en una zona protegida cerca del río.', 'abierta', 'alta', 8, 8, [-6.8931, 37.2289], { anon: true }),
+    'Restos de obra vertidos en una zona protegida cerca del río.', 'abierta', 'alta', 8, 8, [-6.8931, 37.2289], { uid: null }),
   seed('s4', 'Paso de peatones borrado frente al mercado', 'seguridad', '28079', 'Madrid', 'Calle de Toledo, 120',
     'Las líneas apenas se ven y los coches no paran. Pasan muchas personas mayores.', 'abierta', 'alta', 1, 9, [-3.7108, 40.4089], { uid: 'lucia' }),
   seed('s5', 'Contenedores desbordados en la plaza', 'limpieza', '08019', 'Barcelona', 'Plaça del Sortidor',
@@ -63,7 +67,7 @@ const SEED = [
   seed('s7', 'Acera levantada por las raíces', 'calzada', '41091', 'Sevilla', 'Calle Feria, 88',
     'Las losetas están levantadas y hay riesgo de tropiezo para carritos y sillas de ruedas.', 'abierta', 'media', 3, 6, [-5.9900, 37.3990], { uid: 'lucia', localidad: 'Macarena' }),
   seed('s8', 'Obra con ruido de madrugada', 'ruidos', '48020', 'Bilbao', 'Calle Autonomía, 30',
-    'La obra empieza a las 6 de la mañana, antes del horario permitido.', 'proceso', 'baja', 6, 11, [-2.9420, 43.2570], { anon: true }),
+    'La obra empieza a las 6 de la mañana, antes del horario permitido.', 'proceso', 'baja', 6, 11, [-2.9420, 43.2570], { uid: 'lucia' }),
   seed('s9', 'Semáforo averiado en un cruce con mucho tráfico', 'seguridad', '50297', 'Zaragoza', 'Avenida de Madrid con calle Delicias',
     'El semáforo para peatones está en ámbar intermitente desde el lunes.', 'abierta', 'alta', 0, 4, [-0.9050, 41.6450]),
   seed('s10', 'Farola caída en el paseo marítimo', 'alumbrado', '15030', 'A Coruña', 'Paseo Marítimo Alcalde Francisco Vázquez',
@@ -74,8 +78,8 @@ const SEED = [
     'Varias papeleras están rotas y la basura acaba en la arena.', 'abierta', 'baja', 9, 5, [-15.4310, 28.1250], { uid: 'lucia' })
 ];
 SEED[0].comentarios = [
-  { id: 'c1', uid: 'lucia', authorName: 'Lucía Fernández', authorInitials: 'LF', authorBg: '#fdeee4', authorFg: '#9a3412', text: 'Confirmo, esta mañana seguía igual.', createdAt: daysAgo(1, 9) },
-  { id: 'c2', uid: null, authorName: 'Vecino anónimo', authorInitials: '?', authorBg: '#e7ece9', authorFg: '#3d4a43', text: 'Lo he comunicado también al 010.', createdAt: daysAgo(1, 18) }
+  { id: 'c1', uid: 'lucia', text: 'Confirmo, esta mañana seguía igual.', createdAt: daysAgo(1, 9) },
+  { id: 'c2', uid: null, text: 'Lo he comunicado también al 010.', createdAt: daysAgo(1, 18) }
 ];
 
 /* ════════════════════════════════════════
@@ -84,11 +88,35 @@ SEED[0].comentarios = [
 let USERS = loadLocalUsers();
 let _reports = loadLocalReports();
 function loadLocalUsers() {
+  let all = JSON.parse(JSON.stringify(DEFAULT_USERS));
   try {
     const raw = localStorage.getItem(LS_USERS);
-    if (raw) return { ...DEFAULT_USERS, ...JSON.parse(raw) };
+    if (raw) all = JSON.parse(raw);  // ya incluye los de ejemplo (y no resucita cuentas borradas)
   } catch (_) {}
-  return JSON.parse(JSON.stringify(DEFAULT_USERS));
+  Object.values(all).forEach(normalizeUser);
+  return all;
+}
+
+/* Cuentas guardadas antes de existir el apodo: separa nombre y apellidos y crea un apodo. */
+function normalizeUser(u) {
+  if (!u.apodo) {
+    const parts = String(u.name || 'Vecino').trim().split(/\s+/);
+    u.name = parts.shift(); u.apellidos = u.apellidos || parts.join(' ');
+    u.apodo = (u.name + (u.apellidos ? u.apellidos[0] : '')).slice(0, 30);
+  }
+  u.apellidos = u.apellidos || '';
+  u.initials = computeInitials(u.apodo);
+  return u;
+}
+
+/* Lo único que se muestra en público como autor. */
+function publicName(uid) { return uid && USERS[uid] ? USERS[uid].apodo : VECINO_VERIFICADO; }
+function publicUser(uid) {
+  return uid && USERS[uid] ? USERS[uid] : { apodo: VECINO_VERIFICADO, initials: 'VV', bg: '#e7ece9', fg: '#3d4a43' };
+}
+function apodoLibre(apodo, exceptUid) {
+  const k = String(apodo || '').trim().toLowerCase();
+  return !Object.values(USERS).some(u => u.id !== exceptUid && String(u.apodo || '').trim().toLowerCase() === k);
 }
 
 function saveLocalUsers() {
@@ -185,9 +213,9 @@ function getAllUsers() {
   return Object.values(USERS);
 }
 
-function registerUser({ name, municipio, munId, paletteIdx = 0 }) {
+function registerUser({ name, apellidos, apodo, municipio, munId, paletteIdx = 0 }) {
   const cleanName = (name || '').trim();
-  if (!cleanName) return null;
+  if (!cleanName || !apodoLibre(apodo)) return null;
   const slugBase = cleanName.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
   let id = slugBase || ('user' + Date.now());
   if (USERS[id]) id = id + '_' + String(Date.now()).slice(-4);
@@ -195,8 +223,9 @@ function registerUser({ name, municipio, munId, paletteIdx = 0 }) {
   const userObj = {
     id,
     name: cleanName,
-    handle: '@' + id,
-    initials: computeInitials(cleanName),
+    apellidos: (apellidos || '').trim(),
+    apodo: (apodo || '').trim(),
+    initials: computeInitials(apodo),
     bg: pal.bg,
     fg: pal.fg,
     municipio: municipio || '',
@@ -216,7 +245,7 @@ function updateUserProfile(uid, updates) {
     ...current,
     ...updates,
     name: nextName,
-    initials: computeInitials(nextName)
+    initials: computeInitials(updates.apodo || current.apodo)
   };
   USERS[uid] = updated;
   saveLocalUsers();
@@ -294,10 +323,6 @@ function addComment(reportId, user, text) {
   const comment = {
     id: 'cm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
     uid: user.id,
-    authorName: user.name,
-    authorInitials: user.initials,
-    authorBg: user.bg,
-    authorFg: user.fg,
     text: cleanText,
     fecha: nowStr(),
     createdAt: Date.now()
@@ -372,4 +397,25 @@ function setStatus(reportId, status) {
   r.historial = (r.historial || []).concat({ status, at: Date.now() });
   saveLocalReports();
   return r;
+}
+
+/* Borrar la cuenta (en la demo, solo en este navegador). Antes, el vecino elige:
+   keep = 'all' (conservar todo como «Vecino verificado»), 'none' (eliminar todo) o una lista de ids a conservar.
+   Sus apoyos se quitan. Lo que conserve, incluidos sus comentarios, sale como «Vecino verificado». */
+function deleteAccount(uid, keep = 'all') {
+  const keepIds = keep === 'all' ? null : keep === 'none' ? [] : keep;
+  _reports = _reports.filter(r => r.uid !== uid || !keepIds || keepIds.includes(r.id));
+  _reports.forEach(r => {
+    if (r.uid === uid) r.uid = null;
+    (r.comentarios || []).forEach(c => { if (c.uid === uid) c.uid = null; });
+    if (Array.isArray(r.apoyadosPor) && r.apoyadosPor.includes(uid)) {
+      r.apoyadosPor = r.apoyadosPor.filter(x => x !== uid);
+      r.apoyos = Math.max(0, (r.apoyos || 0) - 1);
+      try { localStorage.removeItem('ap_' + r.id + '_' + uid); } catch (_) {}
+    }
+  });
+  delete USERS[uid];
+  saveLocalReports();
+  saveLocalUsers();
+  try { localStorage.removeItem('dtc3_seen_' + uid); } catch (_) {}
 }

@@ -172,7 +172,7 @@ const App = (() => {
         const text = h.status === 'abierta' ? 'Tu denuncia se ha publicado' : h.status === 'rechazada' ? 'Tu denuncia no se ha publicado' : `Tu denuncia está ${ESTADOS[h.status].label.toLowerCase()}`;
         out.push({ id: r.id, title: r.titulo, text, at: h.at, icon: h.status === 'resuelta' ? 'check' : 'info' });
       });
-      (r.comentarios || []).filter(c => c.uid !== user.id).forEach(c => out.push({ id: r.id, title: r.titulo, text: `${c.authorName} ha comentado`, at: c.createdAt, icon: 'comment' }));
+      (r.comentarios || []).filter(c => c.uid !== user.id).forEach(c => out.push({ id: r.id, title: r.titulo, text: `${publicName(c.uid)} ha comentado`, at: c.createdAt, icon: 'comment' }));
     });
     return out.sort((a, b) => b.at - a.at).slice(0, 30);
   }
@@ -181,13 +181,22 @@ const App = (() => {
   function login(uid, next = '#/', msg) {
     user = getUser(uid);
     try { localStorage.setItem(LS_SESSION, uid); } catch (_) {}
-    toast(msg || `Hola, ${user.name.split(' ')[0]}.`);
+    toast(msg || `Hola, ${user.name}.`);
     go(next);
   }
   function logout() {
     user = null;
     try { localStorage.removeItem(LS_SESSION); } catch (_) {}
     toast('Has cerrado sesión.');
+    go('#/');
+  }
+  /* Borrar la cuenta: keep = 'all' | 'none' | [ids a conservar] (ver deleteAccount en data.js). */
+  function deleteAccountNow(keep) {
+    if (!user) return;
+    deleteAccount(user.id, keep);
+    user = null;
+    try { localStorage.removeItem(LS_SESSION); } catch (_) {}
+    toast('Tu cuenta se ha borrado.');
     go('#/');
   }
   function requireUser(next) {
@@ -251,7 +260,7 @@ const App = (() => {
     const r = createReport({
       id: 'r' + Date.now().toString(36), titulo: d.titulo, cat: d.cat, desc: d.desc || '',
       munId: d.munId, municipio: d.municipio, localidad: d.localidad || '', locId: d.locId || '', via: d.via || 'mapa', precision: d.precision || null, dir: d.dir || '', coords: d.coords,
-      foto: d.foto || null, anon: !!d.anon, uid: user.id, status: 'revision', createdAt: Date.now(),
+      foto: d.foto || null, uid: user.id, status: 'revision', createdAt: Date.now(),
       apoyos: 0, apoyadosPor: [], comentarios: []
     });
     app.draft = { done: r.id };
@@ -319,7 +328,7 @@ const App = (() => {
   Object.defineProperty(app, 'user', { get: () => user, set: u => { user = u; }, enumerable: true });
   Object.assign(app, {
     render, go, setMeta, replaceHash, track: m => mounted.push(m), toast,
-    login, logout, support, bookmark, share, comment, withdraw,
+    login, logout, deleteAccount: deleteAccountNow, support, bookmark, share, comment, withdraw,
     startReport, submitReport, cleanPhoto, locateAndGo,
     notifications, markNotificationsSeen, theme, setTheme, init
   });
