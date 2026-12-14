@@ -96,7 +96,7 @@ erDiagram
 |---|---|---|
 | Denuncias repetidas | Avisar antes con las cercanas y unir duplicadas en moderación | **Elegido por Antonio** (14-12) |
 | Borrar la cuenta | Sus incidencias quedan como «Vecino anónimo»; sus apoyos se borran | **Elegido por Antonio** (14-12) |
-| Quién cambia el estado | El autor (abierta/en proceso/resuelta) y moderación | Recomendado, pendiente |
+| Quién cambia el estado | El autor (abierta/en proceso/resuelta) y moderación | **Elegido por Antonio** (14-12) |
 | Fotos | Hasta 3 por denuncia, JPEG o WebP, máx. 3 MB | Recomendado, pendiente |
 | Comentarios | Moderación previa, como todo (ya decidido) | Hecho |
 | Ids | Números cortos para la URL (`/incidencia/1234`) | Técnica |
