@@ -209,7 +209,7 @@ Views.home = () => {
       <section class="band" aria-labelledby="como-title"><div class="wrap">
         <div class="section-head"><h2 id="como-title">Así funciona</h2><a class="link-strong" href="#/como-funciona">Cómo funciona en detalle →</a></div>
         <ol class="steps">
-          <li><span class="step-n">1</span><div class="stack" style="gap:8px"><h3>Denuncia</h3><p>Marca el punto en el mapa, elige la categoría y añade una foto. Puedes publicar con tu nombre o de forma anónima.</p></div></li>
+          <li><span class="step-n">1</span><div class="stack" style="gap:8px"><h3>Denuncia</h3><p>Marca el punto en el mapa, elige la categoría y añade una foto. Se publica con tu apodo, nunca con tus datos.</p></div></li>
           <li><span class="step-n">2</span><div class="stack" style="gap:8px"><h3>Revisamos y publicamos</h3><p>Cada denuncia pasa por moderación antes de hacerse pública, para evitar datos personales y contenido falso.</p></div></li>
           <li><span class="step-n">3</span><div class="stack" style="gap:8px"><h3>Los vecinos la apoyan</h3><p>Cuantos más apoyos, más visible. Te avisamos cuando cambie de estado hasta que quede resuelta.</p></div></li>
         </ol>
@@ -407,7 +407,7 @@ Views.incidencia = ([id]) => {
   const u = App.user;
   if (!r || (!isPublic(r) && (!u || r.uid !== u.id))) return Views.notFound();
   const cat = getCat(r.cat), mine = u && r.uid === u.id;
-  const author = r.anon ? 'Vecino anónimo' : getUser(r.uid).name.replace(/^(\S+)\s+(\S).*$/, '$1 $2.');
+  const author = publicName(r.uid);
   const supported = u && hasUserSupported(r, u.id);
   const saved = u && isBookmarked(u.id, r.id);
   const ch = GEO.chainOf(r.munId);
@@ -450,9 +450,9 @@ Views.incidencia = ([id]) => {
           <section class="side-card"><h2>Ubicación</h2><div class="detail-map" id="detail-map"></div>
             ${ch ? `<a class="link-strong" href="#/mapa/${zoneSlugPath('mun', r.munId)}">Ver en el mapa →</a>` : ''}</section>
           ${isPublic(r) ? `<section class="side-card" aria-labelledby="com-title"><h2 id="com-title">Comentarios · ${comments.length}</h2>
-            <div class="comments">${comments.length ? comments.map(c => `<div class="comment">
-              <span class="avatar sm" style="background:${esc(c.authorBg)};color:${esc(c.authorFg)}" aria-hidden="true">${esc(c.authorInitials)}</span>
-              <div><div style="font-size:14px"><strong>${esc(c.authorName)}</strong> <span class="muted">· ${esc(relativeTime(c.createdAt))}</span></div><p>${esc(c.text)}</p></div></div>`).join('')
+            <div class="comments">${comments.length ? comments.map(c => { const cu = publicUser(c.uid); return `<div class="comment">
+              ${UI.avatar(cu, 'sm')}
+              <div><div style="font-size:14px"><strong>${esc(cu.apodo)}</strong> <span class="muted">· ${esc(relativeTime(c.createdAt))}</span></div><p>${esc(c.text)}</p></div></div>`; }).join('')
               : '<p class="muted">Todavía no hay comentarios.</p>'}</div>
             ${u ? `<form class="comment-form" id="com-form"><label class="sr-only" for="com-text">Escribe un comentario</label>
               <input class="input" id="com-text" maxlength="500" placeholder="Escribe un comentario" required><button class="btn btn-dark" type="submit">Enviar</button></form>`
@@ -813,14 +813,8 @@ Views.denunciar = () => {
   return {
     title: 'Denunciar · publicar · DenunciaTuCalle',
     html: `<div class="wrap"><form class="flow" id="flow">${head}
-      <fieldset class="field" style="border:0;padding:0;margin:0">
-        <legend class="label" style="margin-bottom:10px">¿Cómo quieres aparecer?</legend>
-        <div class="stack" style="gap:8px">
-          <label class="choice"><input type="radio" name="anon" value="0"${!d.anon ? ' checked' : ''}>${icon('user')}<span>Con mi nombre<span class="choice-sub">Se verá «${esc(u.name.replace(/^(\S+)\s+(\S).*$/, '$1 $2.'))}»</span></span></label>
-          <label class="choice"><input type="radio" name="anon" value="1"${d.anon ? ' checked' : ''}>${icon('help')}<span>De forma anónima<span class="choice-sub">Se verá «Vecino anónimo». El equipo de moderación sí sabe quién la envía.</span></span></label>
-        </div>
-      </fieldset>
       <dl class="review">
+        <dt>Autor</dt><dd>${esc(u.apodo)} <span class="muted" style="font-weight:500">(tu apodo; tu nombre y tu correo no se publican)</span></dd>
         <dt>Dónde</dt><dd>${esc([d.dir, d.localidad, d.municipio].filter(Boolean).join(' · '))}${ch ? `<br><span class="muted" style="font-weight:500">${esc(ch.prov.name)} · ${esc(ch.ccaa.name)}</span>` : ''}</dd>
         <dt>Qué</dt><dd>${esc(d.titulo)}</dd>
         <dt>Categoría</dt><dd>${esc(cat.label)}</dd>
@@ -830,11 +824,17 @@ Views.denunciar = () => {
       <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit">Enviar denuncia</button></div>
     </form></div>`,
     mount() {
-      const save = () => { d.anon = (document.querySelector('input[name=anon]:checked') || {}).value === '1'; };
-      document.getElementById('btn-back').onclick = () => { save(); d.step = 2; App.render(); };
-      document.getElementById('flow').onsubmit = e => { e.preventDefault(); save(); App.submitReport(); };
+      document.getElementById('btn-back').onclick = () => { d.step = 2; App.render(); };
+      document.getElementById('flow').onsubmit = e => { e.preventDefault(); App.submitReport(); };
     }
   };
+};
+
+/* Valida un apodo; devuelve el mensaje de error o '' si vale. */
+Views.apodoError = (apodo, exceptUid) => {
+  if (!APODO_RE.test(apodo)) return 'El apodo debe tener de 3 a 30 letras, números, espacios, puntos o guiones (sin @).';
+  if (!apodoLibre(apodo, exceptUid)) return 'Ese apodo ya lo usa otra persona. Prueba con otro.';
+  return '';
 };
 
 /* ── Entrar ── */
@@ -848,11 +848,16 @@ Views.entrar = (params, query) => {
       <header class="stack" style="gap:8px"><h1 style="font-size:34px">Entrar</h1>
         <p class="muted">Necesitas una cuenta para denunciar, apoyar y comentar.</p></header>
       <div class="notice">${icon('info')}<span>Versión de prueba: todavía no hay contraseñas. Elige un perfil de ejemplo o crea uno; se guarda solo en este navegador.</span></div>
-      ${users.length ? `<ul class="profile-list" role="list">${users.map(x => `<li><button type="button" class="profile-btn" data-uid="${esc(x.id)}">${UI.avatar(x)}<span><strong>${esc(x.name)}</strong><br><span class="muted" style="font-size:14px">${esc(x.municipio || '')}</span></span></button></li>`).join('')}</ul>
+      ${users.length ? `<ul class="profile-list" role="list">${users.map(x => `<li><button type="button" class="profile-btn" data-uid="${esc(x.id)}">${UI.avatar(x)}<span><strong>${esc(x.apodo)}</strong><br><span class="muted" style="font-size:14px">${esc([x.name + ' ' + (x.apellidos || ''), x.municipio].filter(Boolean).join(' · '))}</span></span></button></li>`).join('')}</ul>
       <div class="divider">o crea una cuenta</div>` : ''}
       <form class="stack" id="reg" novalidate>
+        <p class="muted" style="font-size:15px">Aquí todo el mundo da la cara: tu nombre y apellidos son obligatorios, pero <strong>no se publican</strong>. En público solo se ve tu apodo.</p>
         <div class="field"><label class="label" for="r-name">Nombre</label>
-          <input class="input" id="r-name" maxlength="40" autocomplete="name" placeholder="Ej.: Lucía Fernández" aria-describedby="r-name-e"><p class="error" id="r-name-e" hidden></p></div>
+          <input class="input" id="r-name" maxlength="60" autocomplete="given-name" placeholder="Ej.: Lucía" aria-describedby="r-name-e"><p class="error" id="r-name-e" hidden></p></div>
+        <div class="field"><label class="label" for="r-ape">Apellidos</label>
+          <input class="input" id="r-ape" maxlength="80" autocomplete="family-name" placeholder="Ej.: Fernández Ruiz" aria-describedby="r-ape-e"><p class="error" id="r-ape-e" hidden></p></div>
+        <div class="field"><label class="label" for="r-apodo">Apodo <span class="hint">(lo único que se verá en público)</span></label>
+          <input class="input" id="r-apodo" maxlength="30" autocomplete="nickname" placeholder="Ej.: LuciaDeTriana" aria-describedby="r-apodo-h r-apodo-e"><span class="hint" id="r-apodo-h">De 3 a 30 letras, números, espacios, puntos o guiones. No uses tu correo.</span><p class="error" id="r-apodo-e" hidden></p></div>
         <div class="field"><span class="label" id="r-geo-l">Tu municipio <span class="hint">(para mostrarte lo que pasa cerca)</span></span><div class="geo-picker" id="r-geo" role="group" aria-labelledby="r-geo-l"></div></div>
         <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label" style="margin-bottom:8px">Color de tu avatar</legend>
           <div class="swatches">${AVATAR_PALETTES.map((p, i) => `<label class="swatch" style="background:${p.bg};color:${p.fg}"><input type="radio" name="pal" value="${i}"${i === 0 ? ' checked' : ''}><span class="sr-only">Color ${i + 1}</span>Aa</label>`).join('')}</div>
@@ -868,15 +873,21 @@ Views.entrar = (params, query) => {
       if (query.crear) setTimeout(() => document.getElementById('r-name').focus(), 50);
       document.getElementById('reg').onsubmit = e => {
         e.preventDefault();
+        const fail = (id, msg) => { const el = document.getElementById(id), er = document.getElementById(id + '-e'); er.textContent = msg; er.hidden = false; el.setAttribute('aria-invalid', 'true'); el.focus(); };
+        ['r-name', 'r-ape', 'r-apodo'].forEach(id => { document.getElementById(id + '-e').hidden = true; document.getElementById(id).removeAttribute('aria-invalid'); });
         const name = document.getElementById('r-name').value.trim();
-        const err = document.getElementById('r-name-e');
-        if (name.length < 2) { err.textContent = 'Escribe tu nombre (al menos 2 letras).'; err.hidden = false; document.getElementById('r-name').setAttribute('aria-invalid', 'true'); document.getElementById('r-name').focus(); return; }
+        const apellidos = document.getElementById('r-ape').value.trim();
+        const apodo = document.getElementById('r-apodo').value.trim();
+        if (name.length < 2) return fail('r-name', 'Escribe tu nombre (al menos 2 letras).');
+        if (apellidos.length < 2) return fail('r-ape', 'Escribe tus apellidos. No se publican.');
+        const apErr = Views.apodoError(apodo);
+        if (apErr) return fail('r-apodo', apErr);
         const ok = document.getElementById('r-ok'), okErr = document.getElementById('r-ok-e');
         if (!ok.checked) { okErr.textContent = `Para crear la cuenta debes tener ${LEGAL.EDAD} años o más y aceptar las condiciones de uso.`; okErr.hidden = false; ok.setAttribute('aria-invalid', 'true'); ok.focus(); return; }
         okErr.hidden = true; ok.removeAttribute('aria-invalid');
         const g = GeoPicker.get('r') || {};
-        const u = registerUser({ name, municipio: g.municipio, munId: g.munId, paletteIdx: +(document.querySelector('input[name=pal]:checked') || {}).value || 0 });
-        App.login(u.id, next, `Te damos la bienvenida, ${u.name.split(' ')[0]}.`);
+        const u = registerUser({ name, apellidos, apodo, municipio: g.municipio, munId: g.munId, paletteIdx: +(document.querySelector('input[name=pal]:checked') || {}).value || 0 });
+        App.login(u.id, next, `Te damos la bienvenida, ${u.name}.`);
       };
     }
   };
@@ -898,17 +909,33 @@ Views.cuenta = ([tab = 'denuncias']) => {
   if (tab === 'guardadas') body = saved.length ? `<div class="cards">${saved.map(UI.card).join('')}</div>` : UI.empty('No tienes incidencias guardadas', 'Usa «Guardar» para tenerlas a mano.');
   if (tab === 'avisos') body = notifs.length ? `<div>${notifs.map(n => `<a class="notif" href="#/incidencia/${esc(n.id)}"><span class="ico">${icon(n.icon)}</span><span><strong>${esc(n.text)}</strong><br><span class="muted" style="font-size:14px">${esc(n.title)} · ${esc(relativeTime(n.at))}</span></span></a>`).join('')}</div>`
     : UI.empty('No tienes avisos', 'Te avisaremos cuando tus denuncias cambien de estado o reciban comentarios.');
-  if (tab === 'perfil') body = `<form class="stack" id="prof" style="max-width:520px">
-      <div class="field"><label class="label" for="p-name">Nombre</label><input class="input" id="p-name" maxlength="40" value="${esc(u.name)}" autocomplete="name"></div>
+  if (tab === 'perfil') body = `<form class="stack" id="prof" style="max-width:520px" novalidate>
+      <div class="field"><label class="label" for="p-name">Nombre</label><input class="input" id="p-name" maxlength="60" value="${esc(u.name)}" autocomplete="given-name"></div>
+      <div class="field"><label class="label" for="p-ape">Apellidos</label><input class="input" id="p-ape" maxlength="80" value="${esc(u.apellidos || '')}" autocomplete="family-name"></div>
+      <div class="field"><label class="label" for="p-apodo">Apodo <span class="hint">(lo único que se ve en público)</span></label><input class="input" id="p-apodo" maxlength="30" value="${esc(u.apodo)}" autocomplete="nickname" aria-describedby="p-apodo-e"><p class="error" id="p-apodo-e" hidden></p></div>
       <div class="field"><span class="label" id="p-geo-l">Tu municipio</span><div class="geo-picker" id="p-geo" role="group" aria-labelledby="p-geo-l"></div></div>
       <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label" style="margin-bottom:8px">Tema</legend>
         <div class="seg">${[['', 'Como el móvil'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}"${(App.theme() || '') === v ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
       <div class="row"><button class="btn btn-primary" type="submit">Guardar cambios</button><button class="btn btn-ghost" type="button" id="btn-logout">${icon('logout')}Cerrar sesión</button></div>
-    </form>`;
+    </form>
+    <section class="stack baja" aria-labelledby="baja-t" style="max-width:520px;margin-top:40px;gap:12px">
+      <h2 id="baja-t" style="font-family:var(--font);font-size:18px">Borrar mi cuenta</h2>
+      <p class="muted">Se borran tu nombre, apellidos, apodo, correo y apoyos. Antes, elige qué hacer con tus denuncias:</p>
+      <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="sr-only">Qué hacer con tus denuncias</legend>
+        <div class="stack" style="gap:8px">
+          <label class="choice"><input type="radio" name="baja" value="all" checked>${icon('check')}<span>Conservarlas<span class="choice-sub">Siguen publicadas como «${VECINO_VERIFICADO}», sin ningún dato tuyo.</span></span></label>
+          <label class="choice"><input type="radio" name="baja" value="none">${icon('trash2')}<span>Eliminarlas todas</span></label>
+          <label class="choice"><input type="radio" name="baja" value="pick"${mine.length ? '' : ' disabled'}>${icon('list')}<span>Elegir cuáles eliminar</span></label>
+        </div></fieldset>
+      <fieldset class="field" id="baja-pick" hidden style="border:0;padding:0;margin:0"><legend class="label" style="margin-bottom:8px">Marca las que quieres eliminar</legend>
+        <div class="stack" style="gap:6px">${mine.map(r => `<label class="check"><input type="checkbox" name="baja-del" value="${esc(r.id)}"><span>${esc(r.titulo)} <span class="muted">· ${esc(ESTADOS[r.status] ? ESTADOS[r.status].label : '')}</span></span></label>`).join('')}</div></fieldset>
+      <div class="row"><button type="button" class="btn btn-ghost" id="btn-baja" style="color:var(--danger)">${icon('trash2')}Borrar mi cuenta</button></div>
+      <div class="notice" id="baja-ok" hidden>${icon('info')}<span>Esto no se puede deshacer. <button type="button" class="btn btn-ghost" id="btn-baja-ok" style="color:var(--danger)">Sí, borrar mi cuenta</button></span></div>
+    </section>`;
   return {
     title: 'Mi cuenta · DenunciaTuCalle',
     html: `<div class="wrap page">
-      <header class="account-head">${UI.avatar(u, 'lg')}<div><h1>${esc(u.name)}</h1><p class="muted">${esc(u.municipio || 'Sin municipio')}</p></div>
+      <header class="account-head">${UI.avatar(u, 'lg')}<div><h1>${esc(u.apodo)}</h1><p class="muted">${esc([u.name + ' ' + (u.apellidos || '') + ' (privado)', u.municipio || 'Sin municipio'].join(' · '))}</p></div>
         <a class="btn btn-primary only-desktop" style="margin-left:auto" href="#/denunciar">${icon('plus')}Denunciar</a></header>
       <nav class="tabs" aria-label="Secciones de tu cuenta">${tabs.map(([id, l, n]) => `<a href="#/mi-cuenta/${id}"${id === tab ? ' aria-current="page"' : ''}>${l}${n !== null ? `<span class="count">${n}</span>` : ''}</a>`).join('')}</nav>
       <div style="padding-top:24px">${body}</div>
@@ -922,8 +949,21 @@ Views.cuenta = ([tab = 'denuncias']) => {
       document.getElementById('prof').onsubmit = e => {
         e.preventDefault();
         const g = GeoPicker.get('p');
-        App.user = updateUserProfile(u.id, { name: document.getElementById('p-name').value.trim() || u.name, ...(g ? { munId: g.munId, municipio: g.municipio } : {}) });
+        const apodo = document.getElementById('p-apodo').value.trim(), apE = document.getElementById('p-apodo-e');
+        const apErr = Views.apodoError(apodo, u.id);
+        if (apErr) { apE.textContent = apErr; apE.hidden = false; document.getElementById('p-apodo').setAttribute('aria-invalid', 'true'); document.getElementById('p-apodo').focus(); return; }
+        App.user = updateUserProfile(u.id, { name: document.getElementById('p-name').value.trim() || u.name,
+          apellidos: document.getElementById('p-ape').value.trim() || u.apellidos, apodo, ...(g ? { munId: g.munId, municipio: g.municipio } : {}) });
         App.toast('Cambios guardados.'); App.render();
+      };
+      const pick = document.getElementById('baja-pick');
+      document.querySelectorAll('input[name=baja]').forEach(r => r.onchange = () => { pick.hidden = r.value !== 'pick' || !r.checked; });
+      document.getElementById('btn-baja').onclick = () => { const ok = document.getElementById('baja-ok'); ok.hidden = false; document.getElementById('btn-baja-ok').focus(); };
+      document.getElementById('btn-baja-ok').onclick = () => {
+        const mode = (document.querySelector('input[name=baja]:checked') || {}).value || 'all';
+        const del = [...document.querySelectorAll('input[name=baja-del]:checked')].map(x => x.value);
+        const keep = mode === 'pick' ? mine.map(r => r.id).filter(id => !del.includes(id)) : mode;
+        App.deleteAccount(keep);
       };
     }
   };
@@ -977,7 +1017,7 @@ Views.comoFunciona = () => ({
     <h2 class="sr-only">Los cuatro pasos</h2>
     <ol class="steps" style="grid-template-columns:repeat(2,minmax(0,1fr))">
       <li><span class="step-n">1</span><div class="stack" style="gap:8px"><h3>Crea tu cuenta</h3><p>Es gratis. La usamos para que puedas seguir tus denuncias y para evitar abusos.</p></div></li>
-      <li><span class="step-n">2</span><div class="stack" style="gap:8px"><h3>Denuncia con ubicación exacta</h3><p>Coloca el pin en el mapa, elige la categoría y añade una foto si puedes. Puedes publicar con tu nombre o de forma anónima.</p></div></li>
+      <li><span class="step-n">2</span><div class="stack" style="gap:8px"><h3>Denuncia con ubicación exacta</h3><p>Coloca el pin en el mapa, elige la categoría y añade una foto si puedes. Se publica con tu apodo: das la cara, pero tu nombre, tu correo y tus datos no se muestran.</p></div></li>
       <li><span class="step-n">3</span><div class="stack" style="gap:8px"><h3>Moderación</h3><p>Revisamos cada denuncia antes de publicarla: que sea un problema real del espacio público, sin datos personales, insultos ni contenido falso.</p></div></li>
       <li><span class="step-n">4</span><div class="stack" style="gap:8px"><h3>Apoyos y seguimiento</h3><p>Los vecinos apoyan la causa para darle visibilidad. Te avisamos cada vez que cambia de estado.</p></div></li>
     </ol>
@@ -1021,7 +1061,8 @@ Views.sobre = () => ({
 Views.faq = () => {
   const qa = [
     ['¿Necesito una cuenta para denunciar?', 'Sí. La cuenta es gratis y nos permite avisarte de los cambios y evitar abusos. Para ver el mapa y las incidencias no hace falta.'],
-    ['¿Puedo denunciar de forma anónima?', 'Sí. Al publicar eliges si aparece tu nombre o «Vecino anónimo». El equipo de moderación sí sabe quién la envía.'],
+    ['¿Puedo denunciar de forma anónima?', 'No. Aquí quien denuncia da la cara y responde de lo que publica: la cuenta lleva tu nombre y apellidos. Pero en público solo se ve tu apodo, nunca tu nombre, tu correo ni otros datos.'],
+    ['¿Qué pasa con mis denuncias si borro mi cuenta?', `Antes de borrarla eliges: conservarlas (siguen publicadas como «${VECINO_VERIFICADO}», sin ningún dato tuyo), eliminarlas todas o elegir cuáles eliminar.`],
     ['¿Por qué mi denuncia no aparece todavía?', 'Todas las denuncias pasan por moderación antes de publicarse. Mientras tanto la ves en «Mis denuncias» con el estado «En revisión».'],
     ['¿Esto sustituye a avisar al ayuntamiento?', 'No. Una denuncia aquí no es una denuncia formal ante el ayuntamiento ni la policía. Sirve para dar visibilidad y sumar apoyos.'],
     ['¿Qué significa «Apoyo esta causa»?', 'Que también te afecta o te parece importante. Cuantos más apoyos, más visible es la incidencia.'],
@@ -1031,7 +1072,7 @@ Views.faq = () => {
   ];
   return {
     title: 'Preguntas frecuentes · DenunciaTuCalle',
-    desc: 'Respuestas sobre cuentas, anonimato, moderación y cómo funciona DenunciaTuCalle.',
+    desc: 'Respuestas sobre cuentas, privacidad, moderación y cómo funciona DenunciaTuCalle.',
     html: `<div class="wrap page"><header class="page-head"><h1>Preguntas frecuentes</h1></header>
       <div class="faq">${qa.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>
       <p style="margin-top:28px" class="muted">¿No encuentras tu respuesta? <a href="#/como-funciona">Lee cómo funciona</a>.</p></div>`

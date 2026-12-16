@@ -23,6 +23,7 @@ Revisión del 14-12-2026. Los textos viven en `js/legal.js` y se ven en `#/aviso
 No aplican hoy: Ley 11/2023 de accesibilidad (servicios a consumidores como comercio electrónico; no es nuestro caso), RD 1112/2018 (solo sector público), Reglamento de IA (no usamos IA para moderar; si se usa, revisar art. 50 y avisar en Condiciones).
 
 ## Decisiones
+- **Sin denuncias anónimas** (Antonio, 14-12-2026): nombre y apellidos obligatorios y privados; en público solo el apodo. Al borrar la cuenta el vecino elige conservar sus denuncias (como «Vecino verificado»), eliminarlas todas o elegir cuáles.
 - **Edad mínima 16 años** (propuesta, pendiente de confirmar por Antonio). Motivo: la ley vigente pide 14, pero el proyecto de Ley Orgánica de protección de menores en entornos digitales lo sube a 16; con 16 cumplimos en ambos casos. Su tramitación no está confirmada (posible caducidad en 2026): revisar.
 - Sin banner de cookies: solo usamos almacenamiento local técnico y de preferencias. Si se añade analítica o algo no imprescindible, hay que pedir consentimiento antes.
 - Moderación solo humana. Si se automatiza, hay que decirlo en Condiciones y Privacidad.
@@ -33,9 +34,8 @@ No aplican hoy: Ley 11/2023 de accesibilidad (servicios a consumidores como come
 - Licencia del código (el repo es público).
 - Lista de proveedores (alojamiento, base de datos, correo) y su país; firmar contratos de encargado.
 - Plazos de conservación: avisos y moderación, registros de seguridad.
-- Qué pasa con las incidencias al borrar la cuenta: retirarlas o dejarlas como «Vecino anónimo».
 - Delegado de protección de datos: decidir si se nombra.
-- Borrar la cuenta desde «Mi perfil» cuando haya backend.
+- Borrar la cuenta desde «Mi perfil»: hecho en la demo; falta conectarlo a Supabase.
 - Registro de actividades de tratamiento (RGPD art. 30) y valorar una evaluación de impacto (fotos de la vía pública y geolocalización).
 - Revisión por un profesional antes del lanzamiento.
 
