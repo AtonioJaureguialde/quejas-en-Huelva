@@ -15,11 +15,13 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - `js/views.js`: una función por pantalla que devuelve `{ title, desc, html, mount }`.
 - `js/map.js`: `MapView.explore / mini / picker / single` (Leaflet). El nivel lo marca el zoom (<7 comunidades, <10 provincias, <12 municipios, ≥12 puntos); cada zona con incidencias lleva una capa del color del estado mayoritario y un contador; los puntos solapados se agrupan con su número. Colores de estado: abierta rojo, en proceso azul claro, resuelta verde (`--st-*`).
 - `js/data.js`: datos, estados (`ESTADOS`), categorías y persistencia. `js/geo.js`: territorio (INE). `js/icons.js`: iconos SVG.
+- `supabase/`: esquema de la base de datos para la migración (tablas, RLS, moderación, mapa) y sus pruebas. Ver `docs/MODELO-DATOS.md`.
 - `css/app.css`: tokens (claro/oscuro) → componentes → páginas. Naranja de texto y botones `#c2410c`; `#f4650c` solo decorativo.
 - Diseño de referencia: lienzo "DenunciaTuCalle · Rediseño" en Claude.
 
 ## Decisiones de producto
-- Cuenta obligatoria para denunciar; público o anónimo a elección; moderación previa de todo.
+- Cuenta obligatoria para denunciar, con nombre y apellidos (privados); **sin denuncias anónimas** (todo el mundo da la cara); en público solo se ve el **apodo**, nunca el correo ni otros datos. Moderación previa de todo.
+- Al borrar la cuenta el vecino elige: conservar sus denuncias (quedan como «Vecino verificado»), eliminarlas todas o elegir cuáles.
 - Votos = "Apoyo esta causa". Tema: por defecto el del dispositivo (claro si no hay preferencia); oscuro/claro manual. Estados públicos: abierta / en proceso / resuelta (+ en revisión / no publicada, solo autor). Sin gravedad: no se pide al denunciar (todos marcarían "alta"); la prioridad la dan los apoyos.
 - Vocabulario: **denunciar** (acción del vecino, "Mis denuncias") e **incidencia** (lo público). Nada de reporte/feed/stats. Ver `docs/ARQUITECTURA.md`.
 - Geolocalización obligatoria; fotos en el almacenamiento del backend con EXIF eliminado (pendiente).
