@@ -1,0 +1,36 @@
+# Beta privada con login real (hasta 10 personas)
+
+Pedido por Antonio el 18-12-2026. Objetivo: que unos pocos conocidos se registren de verdad, denuncien, apoyen y reciban avisos como si fuera producción, con moderación real.
+
+## Por qué ahora no se guarda nada
+
+La web actual es una demo: todo vive en el `localStorage` del móvil de cada persona. Las denuncias de prueba de los conocidos **no han llegado a ningún sitio** y nadie las puede moderar. Para la beta hace falta un servidor: Supabase, ya diseñado y probado (`supabase/`, `docs/MODELO-DATOS.md`).
+
+## Plan por PR (una tarea = una rama = un PR)
+
+| # | PR | Qué hace |
+|---|---|---|
+| 1 | Conectar Supabase | Cliente `supabase-js` en `vendor/` (sin CDN), `js/config.js` con la URL y la clave pública, CSP de `_headers` ampliada a `*.supabase.co`. Modo demo si no hay configuración. |
+| 2 | Login real | Registro e inicio con correo + contraseña, «He olvidado mi contraseña», Google. Tras entrar con Google, paso «Completa tu perfil» (nombre, apellidos, apodo, edad, condiciones), porque el esquema los exige. |
+| 3 | Acceso limitado | Lista de invitados (`beta_invitados`): solo esos correos pueden registrarse; tope de 10. El resto ve «Beta cerrada». Mapa e incidencias se pueden ver sin cuenta. |
+| 4 | Datos reales | Denunciar (con hasta 3 fotos sin EXIF a Storage), mis denuncias, apoyar, comentar, guardar, mapa e incidencias leyendo de Supabase. Se quitan los datos de ejemplo y el botón «Publicar ahora (solo en la demo)». |
+| 5 | Panel del vecino | «Mi cuenta»: mis denuncias con su estado, avisos (campana con contador), perfil, preferencia de avisos por correo, borrar la cuenta (3 opciones ya decididas). |
+| 6 | Panel de moderación `#/moderacion` | Solo equipo. Cola «En revisión» (aprobar / no publicar con motivo), comentarios, avisos de contenido, unir duplicadas, suspender y retirar publicaciones, reclamaciones. Usa las funciones ya hechas. |
+| 7 | Notificaciones | En la web (tabla `notificaciones`, en directo) y por correo: a moderación cuando llega una denuncia; al vecino cuando se publica, se rechaza, cambia de estado o le comentan. Correo con un proveedor SMTP (recomendado Resend, plan gratis 3.000/mes) desde una Edge Function. |
+
+Después de la beta: Astro, SEO por zona, bot de X.
+
+## Lo que tiene que hacer Antonio (una sola vez)
+
+1. Crear la cuenta y el proyecto en supabase.com, **región UE (Frankfurt)**, plan gratis.
+2. Pasar a Claude la **Project URL** y la **clave pública** (`anon` / `publishable`). Es pública por diseño. **Nunca** pasar la `service_role` / `secret`.
+3. Google: crear el cliente OAuth en Google Cloud (Claude da los pasos).
+4. Correo: cuenta en Resend y verificar el dominio cuando haya uno (sin dominio propio solo se puede enviar a tu correo).
+5. Darse de alta y quedar como admin; pasar los correos de los 10 invitados.
+
+## Riesgos y pendientes
+
+- **Datos personales reales**: nombre, apellidos y correo de los invitados. La política de privacidad tiene `[PENDIENTE]` los datos del responsable. Para una beta entre conocidos se puede avisar en el registro de que es una prueba, pero antes de abrir al público hay que completarla (`docs/LEGAL.md`).
+- Plan gratis de Supabase: el proyecto se pausa tras 7 días sin uso; se reactiva desde el panel.
+- Apple: «Entrar con Apple» cuesta 99 $/año (cuenta de desarrollador). Se deja para más adelante.
+- Correo de Supabase por defecto: solo envía a miembros del equipo y con un límite muy bajo; hace falta SMTP propio (Resend) para los invitados.
