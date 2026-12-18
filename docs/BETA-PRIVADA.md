@@ -16,7 +16,7 @@ La web actual es una demo: todo vive en el `localStorage` del móvil de cada per
 | 4 | Datos reales | Denunciar (con hasta 3 fotos sin EXIF a Storage), mis denuncias, apoyar, comentar, guardar, mapa e incidencias leyendo de Supabase. Se quitan los datos de ejemplo y el botón «Publicar ahora (solo en la demo)». |
 | 5 | Panel del vecino | «Mi cuenta»: mis denuncias con su estado, avisos (campana con contador), perfil, preferencia de avisos por correo, borrar la cuenta (3 opciones ya decididas). |
 | 6 | Panel de moderación `#/moderacion` | Solo equipo. Cola «En revisión» (aprobar / no publicar con motivo), comentarios, avisos de contenido, unir duplicadas, suspender y retirar publicaciones, reclamaciones. Usa las funciones ya hechas. |
-| 7 | Notificaciones | En la web (tabla `notificaciones`, en directo) y por correo: a moderación cuando llega una denuncia; al vecino cuando se publica, se rechaza, cambia de estado o le comentan. Correo con un proveedor SMTP (recomendado Resend, plan gratis 3.000/mes) desde una Edge Function. |
+| 7 | Notificaciones | En la web (tabla `notificaciones`, en directo) y por correo: a moderación cuando llega una denuncia; al vecino cuando se publica, se rechaza, cambia de estado o le comentan. Correo con un proveedor SMTP (recomendado Resend, plan gratis 3.000/mes y 100/día) desde una Edge Function. |
 
 Después de la beta: Astro, SEO por zona, bot de X.
 
@@ -33,4 +33,4 @@ Después de la beta: Astro, SEO por zona, bot de X.
 - **Datos personales reales**: nombre, apellidos y correo de los invitados. La política de privacidad tiene `[PENDIENTE]` los datos del responsable. Para una beta entre conocidos se puede avisar en el registro de que es una prueba, pero antes de abrir al público hay que completarla (`docs/LEGAL.md`).
 - Plan gratis de Supabase: el proyecto se pausa tras 7 días sin uso; se reactiva desde el panel.
 - Apple: «Entrar con Apple» cuesta 99 $/año (cuenta de desarrollador). Se deja para más adelante.
-- Correo de Supabase por defecto: solo envía a miembros del equipo y con un límite muy bajo; hace falta SMTP propio (Resend) para los invitados.
+- Correo de Supabase por defecto: solo envía a miembros del equipo de Supabase y unos 2 correos por hora; hace falta SMTP propio (Resend) para los invitados.
