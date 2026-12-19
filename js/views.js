@@ -950,10 +950,16 @@ Views.cuenta = ([tab = 'denuncias']) => {
         e.preventDefault();
         const g = GeoPicker.get('p');
         const apodo = document.getElementById('p-apodo').value.trim(), apE = document.getElementById('p-apodo-e');
-        const apErr = Views.apodoError(apodo, u.id);
+        const apErr = Backend.activo ? (APODO_RE.test(apodo) ? '' : 'El apodo debe tener de 3 a 30 letras, números, espacios, puntos o guiones (sin @).') : Views.apodoError(apodo, u.id);
         if (apErr) { apE.textContent = apErr; apE.hidden = false; document.getElementById('p-apodo').setAttribute('aria-invalid', 'true'); document.getElementById('p-apodo').focus(); return; }
-        App.user = updateUserProfile(u.id, { name: document.getElementById('p-name').value.trim() || u.name,
-          apellidos: document.getElementById('p-ape').value.trim() || u.apellidos, apodo, ...(g ? { munId: g.munId, municipio: g.municipio } : {}) });
+        const cambios = { name: document.getElementById('p-name').value.trim() || u.name,
+          apellidos: document.getElementById('p-ape').value.trim() || u.apellidos, apodo, ...(g ? { munId: g.munId, municipio: g.municipio } : {}) };
+        if (Backend.activo) {
+          Cuentas.guardarPerfil(cambios).then(() => { App.toast('Cambios guardados.'); App.render(); })
+            .catch(err => { apE.textContent = Cuentas.traducir(err); apE.hidden = false; document.getElementById('p-apodo').focus(); });
+          return;
+        }
+        App.user = updateUserProfile(u.id, cambios);
         App.toast('Cambios guardados.'); App.render();
       };
       const pick = document.getElementById('baja-pick');
@@ -963,7 +969,7 @@ Views.cuenta = ([tab = 'denuncias']) => {
         const mode = (document.querySelector('input[name=baja]:checked') || {}).value || 'all';
         const del = [...document.querySelectorAll('input[name=baja-del]:checked')].map(x => x.value);
         const keep = mode === 'pick' ? mine.map(r => r.id).filter(id => !del.includes(id)) : mode;
-        App.deleteAccount(keep);
+        App.deleteAccount(keep, mine.map(r => r.id));
       };
     }
   };
