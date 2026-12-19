@@ -10,4 +10,7 @@ $P -f supabase/tests/00_simular_supabase.sql
 for f in supabase/migrations/*.sql; do $P -f "$f"; done
 [ -f supabase/seed.sql ] || node scripts/territorio-sql.mjs
 $P -f supabase/seed.sql 2>&1 | grep -v NOTICE || true
+# Las pruebas generales registran usuarios sin invitación: beta abierta para ellas.
+$P -c "update interno.ajustes set valor = 'false' where clave = 'beta_cerrada'"
 $P -f supabase/tests/01_pruebas.sql
+$P -f supabase/tests/02_beta.sql

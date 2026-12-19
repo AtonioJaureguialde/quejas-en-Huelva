@@ -2,6 +2,7 @@
  * Rutas (hash): #/  #/mapa[/ccaa/prov/mun]  #/incidencias  #/incidencia/:id  #/denunciar
  *               #/estadisticas  #/como-funciona  #/sobre-nosotros  #/preguntas-frecuentes
  *               #/entrar  #/mi-cuenta[/tab]  #/aviso-legal  #/condiciones  #/privacidad  #/cookies
+ *               Con servidor (Backend.activo): #/recuperar  #/nueva-contrasena  #/completar-perfil (js/auth.js)
  */
 const App = (() => {
   let user = null;
@@ -19,7 +20,10 @@ const App = (() => {
     'como-funciona': Views.comoFunciona,
     'sobre-nosotros': Views.sobre,
     'preguntas-frecuentes': Views.faq,
-    entrar: Views.entrar,
+    entrar: (p, q) => (Backend.activo ? Cuentas.entrar(p, q) : Views.entrar(p, q)),
+    recuperar: (p, q) => (Backend.activo ? Cuentas.recuperar(p, q) : Views.notFound()),
+    'nueva-contrasena': (p, q) => (Backend.activo ? Cuentas.nuevaContrasena(p, q) : Views.notFound()),
+    'completar-perfil': (p, q) => (Backend.activo ? Cuentas.completarPerfil(p, q) : Views.notFound()),
     'mi-cuenta': Views.cuenta,
     'aviso-legal': p => Views.legal(['aviso-legal', p[0]]),
     condiciones: p => Views.legal(['condiciones', p[0]]),
@@ -41,6 +45,8 @@ const App = (() => {
     const r = parse();
     // Enlaces antiguos del mapa: #/andalucia/huelva → #/mapa/andalucia/huelva
     if (!ROUTES[r.name] && GEO.ccaa.some(c => c.slug === r.name)) { location.replace('#/mapa/' + r.path); return; }
+    const desvio = Backend.activo && Cuentas.desvio(r.name);
+    if (desvio) { location.replace(desvio); return; }
     const fn = ROUTES[r.name] || Views.notFound;
     const view = fn(r.params, r.query);
     if (!view) return;              // la vista ha redirigido
@@ -184,15 +190,22 @@ const App = (() => {
     toast(msg || `Hola, ${user.name}.`);
     go(next);
   }
-  function logout() {
+  async function logout() {
+    if (Backend.activo) await Cuentas.salir();
     user = null;
     try { localStorage.removeItem(LS_SESSION); } catch (_) {}
     toast('Has cerrado sesión.');
     go('#/');
   }
   /* Borrar la cuenta: keep = 'all' | 'none' | [ids a conservar] (ver deleteAccount en data.js). */
-  function deleteAccountNow(keep) {
+  function deleteAccountNow(keep, mias = []) {
     if (!user) return;
+    if (Backend.activo) {
+      Cuentas.borrarCuenta(keep, mias)
+        .then(() => { user = null; toast('Tu cuenta se ha borrado.'); go('#/'); })
+        .catch(e => toast(Cuentas.traducir(e), 'alert'));
+      return;
+    }
     deleteAccount(user.id, keep);
     user = null;
     try { localStorage.removeItem(LS_SESSION); } catch (_) {}
@@ -298,7 +311,7 @@ const App = (() => {
   function init() {
     applyTheme();
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (!theme()) applyTheme(); });
-    try { const uid = localStorage.getItem(LS_SESSION); if (uid && USERS[uid]) user = USERS[uid]; } catch (_) {}
+    if (!Backend.activo) { try { const uid = localStorage.getItem(LS_SESSION); if (uid && USERS[uid]) user = USERS[uid]; } catch (_) {} }
     document.getElementById('btn-menu').innerHTML = icon('menu');
     document.getElementById('btn-menu-close').innerHTML = icon('close');
     document.getElementById('btn-menu').onclick = openDrawer;
@@ -316,7 +329,7 @@ const App = (() => {
     });
     document.getElementById('main').innerHTML = '<div class="wrap page"><p class="muted" style="padding:48px 0">Cargando…</p></div>';
     renderChrome(parse().name);
-    GEO.load().then(render).catch(() => {
+    GEO.load().then(() => (Backend.activo ? Cuentas.iniciar() : null)).then(render).catch(() => {
       document.getElementById('main').innerHTML = '<div class="wrap page"><div class="empty" style="margin-top:40px"><h3>No se ha podido cargar el mapa de España</h3><p>Revisa tu conexión y vuelve a intentarlo.</p><button class="btn btn-primary" type="button" id="btn-retry">Reintentar</button></div></div>';
       document.getElementById('btn-retry').onclick = () => location.reload();
     });
