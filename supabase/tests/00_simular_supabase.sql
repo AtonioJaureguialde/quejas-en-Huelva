@@ -5,7 +5,14 @@ do $$ begin
     create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   end if;
 end $$;
-create schema extensions; create schema auth; create schema storage;
+-- Como un proyecto con «Grant API access to new tables automatically» desactivado:
+-- nada se puede usar desde la web salvo lo que las migraciones concedan a mano.
+alter default privileges in schema public revoke all on tables from anon, authenticated;
+alter default privileges in schema public revoke all on sequences from anon, authenticated;
+create schema extensions;
+-- PostGIS ya instalado y usable, como en Supabase; después, funciones nuevas sin permiso por defecto.
+create extension postgis with schema extensions;
+alter default privileges revoke execute on functions from public; create schema auth; create schema storage;
 grant usage on schema public, extensions, auth, storage to anon, authenticated;
 create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb,
   raw_app_meta_data jsonb default '{"provider":"email"}');

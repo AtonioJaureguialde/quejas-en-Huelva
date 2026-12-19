@@ -96,6 +96,7 @@ create or replace function public.tiene_perfil(uid uuid default auth.uid())
 returns boolean language sql stable security definer set search_path = '' as $$
   select exists (select 1 from public.perfiles p where p.id = uid);
 $$;
+grant execute on function public.tiene_perfil(uuid) to anon, authenticated;  -- la usan las políticas
 create policy con_perfil on public.incidencias  as restrictive for insert to authenticated with check (public.tiene_perfil());
 create policy con_perfil on public.apoyos       as restrictive for insert to authenticated with check (public.tiene_perfil());
 create policy con_perfil on public.comentarios  as restrictive for insert to authenticated with check (public.tiene_perfil());
