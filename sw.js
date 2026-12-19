@@ -1,11 +1,13 @@
 /* sw.js — red primero para los archivos de la app (así cada despliegue se ve al instante)
  * y caché como respaldo sin conexión. Las teselas del mapa no se guardan. */
-const CACHE_NAME = 'dtc-v21';
+const CACHE_NAME = 'dtc-v22';
 const ASSETS = [
   './',
   './index.html',
   './css/app.css',
   './js/theme-init.js',
+  './js/config.js',
+  './js/backend.js',
   './js/geo.js',
   './js/data.js',
   './js/icons.js',
@@ -22,7 +24,8 @@ const ASSETS = [
   './vendor/fonts/lora-latin-700-normal.woff2',
   './vendor/leaflet/leaflet.css',
   './vendor/leaflet/leaflet.js',
-  './vendor/topojson.min.js'
+  './vendor/topojson.min.js',
+  './vendor/supabase/supabase.js'
 ];
 
 self.addEventListener('install', e => {
@@ -38,7 +41,9 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || !req.url.startsWith('http')) return;
-  if (req.url.includes('tile.openstreetmap.org') || req.url.includes('nominatim.openstreetmap.org')) return;
+  // Fuera de la caché: mapas y calles de OSM, y todo lo del servidor (datos privados y sesión).
+  const host = new URL(req.url).hostname;
+  if (host.endsWith('openstreetmap.org') || host.endsWith('.supabase.co') || host.endsWith('.supabase.in')) return;
   e.respondWith(
     fetch(req)
       .then(res => {
