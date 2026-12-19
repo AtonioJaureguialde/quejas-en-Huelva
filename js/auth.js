@@ -17,6 +17,7 @@ const Cuentas = (() => {
     if (/BETA_LLENA/.test(m)) return 'La beta está completa: ya no quedan plazas.';
     if (/BETA_CERRADA|Database error saving new user|Signups not allowed/i.test(m))
       return 'De momento solo pueden crear cuenta las personas invitadas. Usa el mismo correo al que te llegó la invitación.';
+    if (/provider is not enabled|Unsupported provider/i.test(m)) return 'Entrar con Google aún no está activado. De momento, usa tu correo y una contraseña.';
     if (/Invalid login credentials/i.test(m)) return 'El correo o la contraseña no son correctos.';
     if (/Email not confirmed/i.test(m)) return 'Antes de entrar, confirma tu cuenta con el enlace que te enviamos por correo.';
     if (/already (registered|exists)/i.test(m)) return 'Ya hay una cuenta con ese correo. Prueba a entrar.';

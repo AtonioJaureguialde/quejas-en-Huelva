@@ -41,7 +41,8 @@ Después de la beta: Astro, SEO por zona, bot de X.
 - `js/config.js`: URL del proyecto y clave **publishable/anon**. Vacío = modo demo. `js/backend.js` rechaza una clave secreta (`sb_secret_…` o JWT `service_role`) y sigue en demo.
 - `window.Backend` = `{ activo, cliente, motivo }`. Las vistas usarán `Backend.activo` para elegir entre Supabase y los datos locales.
 - `sw.js` no guarda en caché nada de `*.supabase.co` (datos privados y sesión).
-- CSP: `*.supabase.co` en `connect-src` (https y wss) e `img-src`. Al crear el proyecto, cambiar el comodín por su dirección exacta.
+- CSP: la dirección exacta del proyecto (`kjudbpavpdzkbxnvphct.supabase.co`) en `connect-src` (https y wss) e `img-src`.
+- Proyecto: `kjudbpavpdzkbxnvphct`, región West EU (Irlanda), creado el 19-12-2026 con los permisos automáticos de tablas nuevas desactivados y RLS automático activado.
 
 ## Login e invitaciones (PR 2)
 
@@ -55,7 +56,7 @@ Después de la beta: Astro, SEO por zona, bot de X.
 
 ### Configuración en el panel de Supabase (una vez)
 
-1. *SQL Editor*: ejecutar las migraciones de `supabase/migrations/` en orden y después el territorio (`node scripts/territorio-sql.mjs` genera `supabase/seed.sql`).
+1. *SQL Editor*: pegar entero `supabase/instalar-beta.sql` (migraciones + comunidades, provincias y municipios; lo genera `node scripts/territorio-sql.mjs --ligero`) y pulsar *Run*. Los límites de los municipios y las localidades se cargarán más adelante.
 2. *Authentication → URL Configuration*: *Site URL* = la dirección de la web; en *Redirect URLs* añadir esa dirección y la de las vistas previas, terminadas en `/**`.
 3. *Authentication → Providers → Email*: confirmar correo activado; contraseña mínima 8.
 4. *Authentication → Providers → Google*: client ID y secret de Google Cloud (el secret solo en el panel, nunca en el repo).

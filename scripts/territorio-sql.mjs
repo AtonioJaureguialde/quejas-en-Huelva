@@ -7,6 +7,10 @@
  * Uso:   node scripts/territorio-sql.mjs            → supabase/seed.sql
  * Luego: supabase db reset  (aplica migraciones + seed) o pegarlo en el editor SQL.
  * El fichero generado no se sube al repo (pesa unos MB): se regenera cuando haga falta.
+ *
+ * node scripts/territorio-sql.mjs --ligero → supabase/instalar-beta.sql: migraciones + comunidades,
+ *   provincias y municipios SIN límites ni localidades (unos cientos de KB), para pegarlo de una vez
+ *   en el editor SQL de Supabase. Los límites y las localidades se cargarán más adelante.
  */
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -30,6 +34,7 @@ const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ
 const slug = s => norm(s).replace(/ /g, '-');
 const q = s => `'${String(s).replace(/'/g, "''")}'`;
 
+const LIGERO = process.argv.includes('--ligero');
 const out = ['-- Generado por scripts/territorio-sql.mjs. No editar a mano.', 'begin;'];
 const ccaaIds = new Set(Object.values(PROV_CCAA));
 const ccaa = topo.objects.autonomous_regions.geometries.filter(g => ccaaIds.has(g.id));
@@ -50,7 +55,7 @@ for (const f of munFeatures) {
   let s = slug(f.properties.name);
   if (seen.has(f.id.slice(0, 2) + s)) s += '-' + f.id.slice(2);  // nombres repetidos en la misma provincia
   seen.add(f.id.slice(0, 2) + s); munIds.add(f.id);
-  const geom = f.geometry ? `extensions.st_multi(extensions.st_collectionextract(extensions.st_makevalid(extensions.st_setsrid(extensions.st_geomfromgeojson(${q(JSON.stringify(f.geometry))}), 4326)), 3))` : 'null';
+  const geom = !LIGERO && f.geometry ? `extensions.st_multi(extensions.st_collectionextract(extensions.st_makevalid(extensions.st_setsrid(extensions.st_geomfromgeojson(${q(JSON.stringify(f.geometry))}), 4326)), 3))` : 'null';
   rows.push(`(${q(f.id)}, ${q(f.id.slice(0, 2))}, ${q(f.properties.name)}, ${q(s)}, ${geom})`);
 }
 for (let i = 0; i < rows.length; i += 500) {
@@ -60,7 +65,7 @@ for (let i = 0; i < rows.length; i += 500) {
 
 let nLoc = 0, sinMun = 0;
 const dir = join(ROOT, 'data', 'nomenclator');
-for (const file of readdirSync(dir).filter(f => f.endsWith('.json')).sort()) {
+for (const file of LIGERO ? [] : readdirSync(dir).filter(f => f.endsWith('.json')).sort()) {
   const { m } = JSON.parse(readFileSync(join(dir, file), 'utf8'));
   const locRows = [];
   for (const [munId, list] of Object.entries(m)) {
@@ -74,6 +79,16 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.json')).sort()) {
   nLoc += locRows.length;
 }
 out.push('commit;');
-writeFileSync(join(ROOT, 'supabase', 'seed.sql'), out.join('\n') + '\n');
+if (LIGERO) {
+  // Migraciones en orden + territorio ligero, todo en un fichero para el editor SQL.
+  const mig = readdirSync(join(ROOT, 'supabase', 'migrations')).filter(f => f.endsWith('.sql')).sort();
+  const partes = ['-- Instalación de la beta de DenunciaTuCalle en Supabase (generado por scripts/territorio-sql.mjs --ligero).',
+    '-- Pegar entero en Supabase → SQL Editor → Run. Solo en un proyecto vacío.'];
+  for (const f of mig) partes.push(`\n-- ═══ ${f} ═══\n` + readFileSync(join(ROOT, 'supabase', 'migrations', f), 'utf8'));
+  partes.push('\n-- ═══ Territorio (sin límites ni localidades) ═══\n' + out.slice(2, -1).join('\n'));
+  writeFileSync(join(ROOT, 'supabase', 'instalar-beta.sql'), partes.join('\n') + '\n');
+} else {
+  writeFileSync(join(ROOT, 'supabase', 'seed.sql'), out.join('\n') + '\n');
+}
 console.log(`Comunidades ${ccaa.length} · provincias ${prov.length} · municipios ${rows.length} · localidades ${nLoc}` +
   (sinMun ? ` (${sinMun} sin municipio en el atlas, omitidas)` : ''));
