@@ -648,6 +648,7 @@ fieldset.flow-section > legend.sec-title + * { clear: both; }
 .photo-opts { display: grid; gap: 10px; }
 .photo-opts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .photo-opts .photo-drop { position: relative; text-align: center; }
+button.photo-drop { font: inherit; }
 .photo-opts .photo-drop:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 .photo-ok { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--st-resuelta-ink); font-size: 14px; font-weight: 700; }
 .photo-ok svg { width: 18px; height: 18px; flex: none; }
