@@ -85,8 +85,10 @@ SEED[0].comentarios = [
 /* ════════════════════════════════════════
    IN-MEMORY STORE + LOCALSTORAGE CACHE
    ════════════════════════════════════════ */
-let USERS = loadLocalUsers();
-let _reports = loadLocalReports();
+/* Con Supabase (beta), los datos vienen de remoto.js: aquí se empieza vacío y no se guarda nada en el navegador. */
+const REMOTO = !!(window.Backend && Backend.activo);
+let USERS = REMOTO ? {} : loadLocalUsers();
+let _reports = REMOTO ? [] : loadLocalReports();
 function loadLocalUsers() {
   let all = JSON.parse(JSON.stringify(DEFAULT_USERS));
   try {
@@ -120,6 +122,7 @@ function apodoLibre(apodo, exceptUid) {
 }
 
 function saveLocalUsers() {
+  if (REMOTO) return;
   try {
     localStorage.setItem(LS_USERS, JSON.stringify(USERS));
   } catch (_) {}
@@ -137,6 +140,7 @@ function loadLocalReports() {
 }
 
 function saveLocalReports() {
+  if (REMOTO) return;
   try {
     localStorage.setItem(LS_REPORTS, JSON.stringify(_reports));
   } catch (_) {}

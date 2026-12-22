@@ -14,3 +14,4 @@ $P -f supabase/seed.sql 2>&1 | grep -v NOTICE || true
 $P -c "update interno.ajustes set valor = 'false' where clave = 'beta_cerrada'"
 $P -f supabase/tests/01_pruebas.sql
 $P -f supabase/tests/02_beta.sql
+$P -f supabase/tests/03_datos_web.sql

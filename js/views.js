@@ -405,8 +405,10 @@ Views.incidencias = (params, query) => {
 Views.incidencia = ([id]) => {
   const r = getReportById(id);
   const u = App.user;
-  if (!r || (!isPublic(r) && (!u || r.uid !== u.id))) return Views.notFound();
+  const modera = Backend.activo && Remoto.moderador;
+  if (!r || (!isPublic(r) && !modera && (!u || r.uid !== u.id))) return Views.notFound();
   const cat = getCat(r.cat), mine = u && r.uid === u.id;
+  const comPend = modera ? Remoto.comentariosPendientes.filter(c => c.incidencia === r.id) : [];
   const author = publicName(r.uid);
   const supported = u && hasUserSupported(r, u.id);
   const saved = u && isBookmarked(u.id, r.id);
@@ -452,15 +454,17 @@ Views.incidencia = ([id]) => {
           ${isPublic(r) ? `<section class="side-card" aria-labelledby="com-title"><h2 id="com-title">Comentarios · ${comments.length}</h2>
             <div class="comments">${comments.length ? comments.map(c => { const cu = publicUser(c.uid); return `<div class="comment">
               ${UI.avatar(cu, 'sm')}
-              <div><div style="font-size:14px"><strong>${esc(cu.apodo)}</strong> <span class="muted">· ${esc(relativeTime(c.createdAt))}</span></div><p>${esc(c.text)}</p></div></div>`; }).join('')
+              <div><div style="font-size:14px"><strong>${esc(cu.apodo)}</strong> <span class="muted">· ${esc(relativeTime(c.createdAt))}${c.pendiente ? ' · en revisión, solo lo ves tú' : ''}</span></div><p>${esc(c.text)}</p></div></div>`; }).join('')
               : '<p class="muted">Todavía no hay comentarios.</p>'}</div>
             ${u ? `<form class="comment-form" id="com-form"><label class="sr-only" for="com-text">Escribe un comentario</label>
               <input class="input" id="com-text" maxlength="500" placeholder="Escribe un comentario" required><button class="btn btn-dark" type="submit">Enviar</button></form>`
               : `<a class="btn btn-secondary" href="#/entrar?next=${encodeURIComponent('#/incidencia/' + r.id)}">Entra para comentar</a>`}
           </section>` : ''}
           ${mine ? `<section class="side-card"><h2>Tu denuncia</h2>
-            ${r.status === 'revision' ? `<button type="button" class="btn btn-secondary" id="btn-demo-publish">Publicar ahora (solo en la demo)</button>` : ''}
+            ${r.status === 'revision' && !Backend.activo ? `<button type="button" class="btn btn-secondary" id="btn-demo-publish">Publicar ahora (solo en la demo)</button>` : ''}
+            ${r.status === 'rechazada' && Backend.activo ? `<p class="muted" id="motivo-np">Buscando el motivo…</p>` : ''}
             <button type="button" class="btn btn-ghost" id="btn-delete" style="color:var(--danger)">${icon('trash2')}Retirar denuncia</button></section>` : ''}
+          ${modera && (r.status === 'revision' || comPend.length) ? UI.moderacion(r, comPend) : ''}
         </aside>
       </div>
     </div>`,
@@ -473,7 +477,68 @@ Views.incidencia = ([id]) => {
       if (fm) fm.onsubmit = e => { e.preventDefault(); App.comment(r.id, document.getElementById('com-text').value); };
       const dp = document.getElementById('btn-demo-publish'); if (dp) dp.onclick = () => { setStatus(r.id, 'abierta'); App.toast('Publicada (simulación de moderación).'); App.render(); };
       const dl = document.getElementById('btn-delete'); if (dl) dl.onclick = () => App.withdraw(r.id);
+      if (modera) UI.montarModeracion(document.querySelector('.detail'));
+      const np = document.getElementById('motivo-np');
+      if (np) Remoto.motivoNoPublicada(r.id).then(d => { np.textContent = d ? `No se ha publicado: ${MOTIVOS[d.motivo] || 'otro motivo'}. ${d.explicacion}` : 'No se ha publicado porque no cumple las condiciones.'; }).catch(() => { np.textContent = ''; });
     }
+  };
+};
+
+/* ── Moderación mínima de la beta (el panel completo llegará después) ── */
+const MOTIVOS = {
+  datos_personales: 'tiene datos personales', ofensivo: 'es ofensiva o insultante', falso_o_enganoso: 'es falsa o engañosa',
+  spam: 'es publicidad o spam', duplicada: 'ya estaba denunciada', fuera_de_ambito: 'no es un problema del espacio público',
+  ilegal: 'tiene contenido ilegal', otro: 'otro motivo'
+};
+UI.formModerar = (tipo, id, titulo) => `<form class="stack mod-form" style="gap:10px" data-tipo="${tipo}" data-id="${esc(id)}" aria-label="Revisar ${esc(titulo)}">
+    <div class="row" style="gap:8px"><button type="button" class="btn btn-primary" data-pub="1">Publicar</button>
+      <button type="button" class="btn btn-secondary" data-pub="0" aria-expanded="false">No publicar</button></div>
+    <div class="stack mod-no" style="gap:10px" hidden>
+      <div class="field"><label for="mm-${tipo}-${esc(id)}">Motivo</label>
+        <select class="input" id="mm-${tipo}-${esc(id)}">${Object.entries(MOTIVOS).map(([k, v]) => `<option value="${k}">${esc(v.charAt(0).toUpperCase() + v.slice(1))}</option>`).join('')}</select></div>
+      <div class="field"><label for="me-${tipo}-${esc(id)}">Explicación para el vecino</label>
+        <textarea class="input" id="me-${tipo}-${esc(id)}" rows="3" maxlength="2000" required></textarea><span class="hint">La leerá quien la envió. Sé claro y amable.</span></div>
+      <button type="submit" class="btn btn-dark">Confirmar: no publicar</button>
+    </div></form>`;
+UI.moderacion = (r, coms) => `<section class="side-card" aria-labelledby="mod-t"><h2 id="mod-t">Moderación</h2>
+    ${r.status === 'revision' ? `<p class="muted">Denuncia en revisión. Comprueba que no haya caras, matrículas ni datos personales.</p>${UI.formModerar('inc', r.id, r.titulo)}` : ''}
+    ${coms.map(c => `<div class="stack" style="gap:8px;border-top:1px solid var(--line);padding-top:12px"><p><strong>${esc(c.autor)}</strong> <span class="muted">· comentario en revisión</span><br>${esc(c.texto)}</p>${UI.formModerar('com', c.id, 'comentario de ' + c.autor)}</div>`).join('')}
+  </section>`;
+UI.montarModeracion = root => {
+  if (!root) return;
+  root.querySelectorAll('.mod-form').forEach(f => {
+    const no = f.querySelector('.mod-no'), btnNo = f.querySelector('[data-pub="0"]');
+    const enviar = async (publicar) => {
+      const motivo = f.querySelector('select').value, expl = f.querySelector('textarea').value.trim();
+      if (!publicar && !expl) { f.querySelector('textarea').focus(); return App.toast('Escribe una explicación para el vecino.', 'alert'); }
+      f.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      try {
+        await (f.dataset.tipo === 'inc' ? Remoto.moderarIncidencia : Remoto.moderarComentario)(f.dataset.id, publicar, motivo, expl);
+        App.toast(publicar ? 'Publicado.' : 'No se publicará. El vecino verá el motivo.');
+        App.render();
+      } catch (e) { f.querySelectorAll('button').forEach(b => { b.disabled = false; }); App.toast(Cuentas.traducir(e), 'alert'); }
+    };
+    f.querySelector('[data-pub="1"]').onclick = () => enviar(true);
+    btnNo.onclick = () => { no.hidden = !no.hidden; btnNo.setAttribute('aria-expanded', String(!no.hidden)); if (!no.hidden) f.querySelector('select').focus(); };
+    f.onsubmit = e => { e.preventDefault(); enviar(false); };
+  });
+};
+Views.moderacion = () => {
+  if (!Backend.activo || !Remoto.moderador) return Views.notFound();
+  const pend = _reports.filter(r => r.status === 'revision').sort((a, b) => a.createdAt - b.createdAt);
+  const coms = Remoto.comentariosPendientes;
+  return {
+    title: 'Revisar · DenunciaTuCalle',
+    html: `<div class="wrap page stack" style="gap:24px;padding-top:24px">
+      <h1>Revisar antes de publicar</h1>
+      <section class="stack" style="gap:12px" aria-labelledby="mo-d"><h2 id="mo-d">Denuncias · ${pend.length}</h2>
+        ${pend.length ? pend.map(r => `<div class="side-card stack" style="gap:10px">${UI.rowCard(r, ` · ${esc(publicName(r.uid))} · ${esc(relativeTime(r.createdAt))}`)}${UI.formModerar('inc', r.id, r.titulo)}</div>`).join('') : '<p class="muted">No hay denuncias pendientes.</p>'}
+      </section>
+      <section class="stack" style="gap:12px" aria-labelledby="mo-c"><h2 id="mo-c">Comentarios · ${coms.length}</h2>
+        ${coms.length ? coms.map(c => { const r = getReportById(c.incidencia); return `<div class="side-card stack" style="gap:10px"><p><strong>${esc(c.autor)}</strong> en <a href="#/incidencia/${esc(c.incidencia)}">${esc(r ? r.titulo : 'una incidencia')}</a><br>${esc(c.texto)}</p>${UI.formModerar('com', c.id, 'comentario de ' + c.autor)}</div>`; }).join('') : '<p class="muted">No hay comentarios pendientes.</p>'}
+      </section>
+    </div>`,
+    mount() { UI.montarModeracion(document.getElementById('main')); }
   };
 };
 
@@ -821,7 +886,7 @@ Views.denunciar = () => {
         <dt>Foto</dt><dd>${d.foto ? 'Sí' : 'No'}</dd>
       </dl>
       <div class="notice">${icon('info')}<span>Antes de publicarla, el equipo revisa que no haya datos personales ni contenido falso u ofensivo. Una denuncia aquí no sustituye a una denuncia formal ante el ayuntamiento o la policía. Al enviarla aceptas las <a href="#/condiciones/normas">normas de publicación</a>.</span></div>
-      <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit">Enviar denuncia</button></div>
+      <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit" id="btn-submit">Enviar denuncia</button></div>
     </form></div>`,
     mount() {
       document.getElementById('btn-back').onclick = () => { d.step = 2; App.render(); };

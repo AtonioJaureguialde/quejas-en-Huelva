@@ -38,6 +38,9 @@ const Cuentas = (() => {
     if (/rate limit|too many|security purposes/i.test(m)) return 'Demasiados intentos seguidos. Espera un minuto y vuelve a probar.';
     if (/apodo ya está en uso/.test(m)) return 'Ese apodo ya lo usa otra persona. Prueba con otro.';
     if (/16 años|nombre y apellidos|perfil ya está completo/.test(m)) return m.replace(/^.*?: /, '');
+    // Mensajes de nuestras propias reglas en la base de datos: ya están escritos para el vecino.
+    if (/suspendida|límite de 10 denuncias|Demasiados comentarios|no está en ese municipio|Solo se pueden apoyar|Solo se puede comentar|no se puede editar|ya no se puede editar/.test(m)) return m.replace(/^.*?: /, '') + '.';
+    if (/duplicate key|already exists|23505/i.test(m)) return 'Eso ya estaba hecho. Recarga la página.';
     if (/code verifier|invalid flow state|expired|otp/i.test(m)) return 'El enlace ha caducado o se abrió en otro navegador. Entra con tu correo y contraseña o pide uno nuevo.';
     if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'No hay conexión con el servidor. Revisa tu conexión y vuelve a probar.';
     console.error('[Cuentas]', m);
@@ -56,7 +59,12 @@ const Cuentas = (() => {
     };
   }
 
+  /* Perfil y, después, los datos reales (incidencias, apoyos, guardadas…) de esa sesión. */
   async function cargar(session) {
+    await cargarPerfil(session);
+    await Remoto.cargar();
+  }
+  async function cargarPerfil(session) {
     pendiente = null;
     if (!session) { App.user = null; return; }
     const { data, error } = await sb().from('perfiles')
@@ -123,6 +131,7 @@ const Cuentas = (() => {
   async function salir() {
     try { await sb().auth.signOut(); } catch (e) { console.error(e); }
     pendiente = null; App.user = null; clave = claveActual();
+    await Remoto.cargar();                      // sin sesión: solo lo público
   }
 
   /* ── Formularios ── */
