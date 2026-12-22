@@ -1,6 +1,6 @@
 /* sw.js — red primero para los archivos de la app (así cada despliegue se ve al instante)
  * y caché como respaldo sin conexión. Las teselas del mapa no se guardan. */
-const CACHE_NAME = 'dtc-v24';
+const CACHE_NAME = 'dtc-v25';
 const ASSETS = [
   './',
   './index.html',
@@ -46,7 +46,8 @@ self.addEventListener('fetch', e => {
   const host = new URL(req.url).hostname;
   if (host.endsWith('openstreetmap.org') || host.endsWith('.supabase.co') || host.endsWith('.supabase.in')) return;
   e.respondWith(
-    fetch(req)
+    // no-cache: pregunta siempre al servidor si hay versión nueva (evita ver JS/CSS antiguos tras un despliegue)
+    (req.mode === 'navigate' ? fetch(req) : fetch(req, { cache: 'no-cache' }))
       .then(res => {
         if (res && res.status === 200 && (res.type === 'basic' || res.type === 'cors')) {
           const copy = res.clone();

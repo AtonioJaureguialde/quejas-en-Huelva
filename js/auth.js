@@ -78,7 +78,7 @@ const Cuentas = (() => {
     cargarProveedores();
     const q = new URLSearchParams(location.search);
     const errUrl = q.get('error_description') || q.get('error');
-    const deCorreo = q.has('code');
+    const deCorreo = q.has('code') || q.has('confirmada');
     const recuperar = q.has('recuperar');
     let session = null;
     try { ({ data: { session } } = await sb().auth.getSession()); } catch (e) { console.error(e); }
@@ -91,10 +91,15 @@ const Cuentas = (() => {
     else if (session) {
       const sig = localStorage.getItem(SIGUIENTE);
       if (pendiente) location.replace('#/completar-perfil');     // el destino se usa al completar el perfil
-      else { localStorage.removeItem(SIGUIENTE); if (sig && /^#\//.test(sig)) location.replace(sig); }
+      else {
+        localStorage.removeItem(SIGUIENTE);
+        if (sig && /^#\//.test(sig) && sig !== '#/') location.replace(sig);
+        else if (deCorreo) location.replace('#/mi-cuenta');           // recién confirmada: a su panel
+      }
       if (deCorreo && App.user) setTimeout(() => App.toast(`Hola, ${App.user.apodo}.`), 400);
     } else if (deCorreo && !errUrl) {
-      setTimeout(() => App.toast('Cuenta confirmada. Ya puedes entrar con tu correo y contraseña.'), 400);
+      // Confirmada, pero el enlace se abrió en otro navegador (sin la clave de este): a entrar.
+      location.replace('#/entrar?confirmada=1');
     }
 
     sb().auth.onAuthStateChange((evento, s) => {
@@ -194,7 +199,7 @@ const Cuentas = (() => {
   function entrar(params, query) {
     if (App.user) { App.go(query.next || '#/mi-cuenta'); return null; }
     if (pendiente) { App.go('#/completar-perfil'); return null; }
-    const sig = query.next || '#/';
+    const sig = query.next || '#/mi-cuenta';
     const crear = !!query.crear;
     const sigQ = encodeURIComponent(sig);
     return {
@@ -202,7 +207,8 @@ const Cuentas = (() => {
       html: `<div class="wrap"><div class="auth">
         <header class="stack" style="gap:8px"><h1 style="font-size:34px">${crear ? 'Crear cuenta' : 'Entrar'}</h1>
           <p class="muted">Necesitas una cuenta para denunciar, apoyar y comentar.</p></header>
-        <div class="notice">${icon('info')}<span><strong>Beta privada.</strong> De momento solo pueden crear cuenta las personas invitadas.</span></div>
+        ${query.confirmada ? `<div class="notice" role="status">${icon('check')}<span><strong>Tu cuenta está confirmada.</strong> Entra con tu correo y tu contraseña.</span></div>`
+          : `<div class="notice">${icon('info')}<span><strong>Beta privada.</strong> De momento solo pueden crear cuenta las personas invitadas.</span></div>`}
         <nav class="tabs" aria-label="Entrar o crear cuenta">
           <a href="#/entrar?next=${sigQ}"${crear ? '' : ' aria-current="page"'}>Entrar</a>
           <a href="#/entrar?crear=1&next=${sigQ}"${crear ? ' aria-current="page"' : ''}>Crear cuenta</a></nav>
@@ -247,7 +253,7 @@ const Cuentas = (() => {
                 if (!leerEdad('r')) return;
                 localStorage.setItem(SIGUIENTE, sig);
                 const { data, error } = await sb().auth.signUp({ email, password: pass, options: {
-                  emailRedirectTo: vuelta(),
+                  emailRedirectTo: vuelta('?confirmada=1'),
                   data: { ...p, edad_confirmada: true, condiciones_version: String(LEGAL.UPDATED) }
                 } });
                 if (error) throw error;
