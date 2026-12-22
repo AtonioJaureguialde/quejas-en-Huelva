@@ -518,8 +518,15 @@ main:focus { outline: none; }
 .popup strong { font-size: 15px; }
 .popup a.btn { min-height: 40px; color: var(--on-accent); }
 .leaflet-container { isolation: isolate; }   /* sus capas (z-index 400-1000) no tapan sugerencias ni la cabecera */
-.picker-map.no-pin .picker-pin { display: none; }
-.picker-pin { position: absolute; left: 50%; top: 50%; width: 44px; height: 56px; transform: translate(-50%, -100%); z-index: 500; pointer-events: none; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
+.picker-map { touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.loc-pin { pointer-events: auto !important; cursor: grab; }
+.loc-pin svg { width: 44px; height: 56px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
+/* Con teclado, una cruz señala el centro del mapa, que es lo que marca Intro. */
+.pk-layout .picker-map:focus-visible::after, .loupe::after { content: ''; position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; z-index: 650; pointer-events: none;
+  background: radial-gradient(circle, #c2410c 0 3px, #fff 3px 5px, transparent 5.5px), linear-gradient(#c2410c, #c2410c) center / 2px 100% no-repeat, linear-gradient(#c2410c, #c2410c) center / 100% 2px no-repeat; }
+.loupe { position: fixed; left: 0; top: 0; width: 148px; height: 148px; z-index: 3000; border-radius: 50%; overflow: hidden; pointer-events: none; background: #ddd; outline: 4px solid #fff; box-shadow: 0 0 0 6px #c2410c, 0 10px 28px rgba(0,0,0,.45); }
+.loupe-view { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.loupe .leaflet-tile { max-width: none !important; max-height: none !important; visibility: visible; opacity: 1 !important; }
 
 /* Detalle */
 .detail { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 40px; padding-top: 24px; align-items: start; }
@@ -599,7 +606,7 @@ fieldset.flow-section > legend.sec-title + * { clear: both; }
 .tuto-card .btn { align-self: flex-start; }
 .tuto .pk-step.is-current { animation: pk-pulse 1.6s ease-in-out 3; }
 @keyframes pk-pulse { 0%, 100% { box-shadow: inset 3px 0 0 var(--accent); } 50% { box-shadow: inset 3px 0 0 var(--accent), 0 0 0 4px var(--accent-soft); } }
-.tuto .picker-pin svg, .tuto .confirm-pin svg { animation: pk-bounce 1s ease-in-out 3; }
+.tuto .loc-pin svg { animation: pk-bounce 1s ease-in-out 3; }
 @keyframes pk-bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
 
 /* Pedir permiso */
@@ -615,10 +622,11 @@ fieldset.flow-section > legend.sec-title + * { clear: both; }
 .gps-view { display: flex; flex-direction: column; gap: 16px; }
 .gps-title { margin: 0 0 2px; font-size: 20px; }
 .gps-map { height: calc(100vh - 470px); min-height: 260px; max-height: 620px; position: relative; }
-@media (max-width: 899px) { .gps-map { height: calc(100vh - 500px); } .gps-view .flow-actions { position: sticky; bottom: calc(var(--bnav-h) + 8px); z-index: 10; } }
+@media (max-width: 899px) { .gps-map { height: calc(100vh - 570px); } .gps-view .flow-actions { position: sticky; bottom: calc(var(--bnav-h) + 8px); z-index: 10; } }
 .gps-tip.tuto-tip { top: 10px; bottom: auto; left: 56px; z-index: 700; align-items: flex-end; }
 .tuto-tip ol { margin: 6px 0 0; padding-left: 20px; font-size: 14px; }
-.confirm-pin svg { width: 44px; height: 56px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.3)); }
+.gps-help { margin: 0; }
+@media (max-width: 899px) and (max-height: 640px) { .gps-view .flow-actions { position: static; } }   /* en pantallas bajas el botón taparía el pin */
 .gps-tip { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 600; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-radius: var(--r); background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lg); font-size: 15px; }
 .gps-tip .btn { min-height: 40px; margin-left: auto; }
 .gps-alt { display: flex; justify-content: space-between; gap: 12px; }

@@ -4,8 +4,9 @@
  *                              Polígonos del nivel actual, pines agrupados (o individuales en municipio
  *                              o a zoom de calle) y pulsación larga para denunciar en un punto.
  *   MapView.mini(el, opts)     Vista previa de la portada: comunidades + pines, sin arrastre.
- *   MapView.picker(el, opts)   Elegir el punto al denunciar: pin fijo en el centro, detecta el municipio.
- *   MapView.confirm(el, opts)  Confirmar la posición del GPS: pin arrastrable dentro de un radio (10 m).
+ *   MapView.picker(el, opts)   Elegir el punto al denunciar: un toque pone el pin; detecta el municipio.
+ *   MapView.confirm(el, opts)  Confirmar la posición del GPS: el pin se mueve dentro de un radio (10 m).
+ *                              En los dos: toque = pin; dedo pulsado = lupa para afinar; teclado incluido.
  *   MapView.single(el, r)      Ubicación de una incidencia (detalle).
  */
 const MapView = (() => {
@@ -271,61 +272,194 @@ const MapView = (() => {
     return { map, groups, destroy: () => map.remove() };
   }
 
-  /* ════════ Elegir punto ════════ */
-  function picker(el, { center, onPick }) {
-    const map = L.map(el, { zoomControl: true, minZoom: 5, maxZoom: 19 });
+  /* ════════ Colocar el pin (común a picker y confirm) ════════ */
+  const PIN_ICON = () => L.divIcon({ className: 'loc-pin', iconSize: [44, 56], iconAnchor: [22, 54],
+    html: '<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1C6 1 2 5.3 2 11c0 7.5 10 18 10 18s10-10.5 10-18C22 5.3 18 1 12 1z" fill="#c2410c" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="11" r="3.6" fill="#fff"/></svg>' });
+  const newPin = ll => L.marker(ll, { icon: PIN_ICON(), interactive: false, keyboard: false });
+
+  /* Lupa: copia ampliada de lo que ya se ve en el mapa (no descarga teselas), por encima del dedo. */
+  function loupe(map) {
+    const SIZE = 148, SCALE = 2, GAP = 112;   // GAP: del dedo al centro de la lupa
+    const box = document.createElement('div');
+    box.className = 'loupe';
+    box.setAttribute('aria-hidden', 'true');
+    const view = document.createElement('div');
+    view.className = 'loupe-view';
+    const pane = map.getPane('mapPane').cloneNode(true);
+    pane.querySelectorAll('.leaflet-marker-pane, .leaflet-shadow-pane').forEach(n => n.remove());
+    view.appendChild(pane);
+    box.appendChild(view);
+    document.body.appendChild(box);
+    return {
+      /* finger: posición del dedo en la ventana · pt: punto que se marca, en píxeles del mapa */
+      move(finger, pt) {
+        view.style.transform = `translate(${SIZE / 2 - pt.x * SCALE}px, ${SIZE / 2 - pt.y * SCALE}px) scale(${SCALE})`;
+        const w = document.documentElement.clientWidth, m = SIZE / 2 + 6;
+        let x = finger.x, y = finger.y - GAP;
+        if (y < m) { y = m; x += (finger.x > w / 2 ? -1 : 1) * GAP; }   // sin sitio arriba: a un lado del dedo
+        x = Math.min(Math.max(x, m), w - m);
+        box.style.transform = `translate(${x - SIZE / 2}px, ${y - SIZE / 2}px)`;
+      },
+      remove: () => box.remove()
+    };
+  }
+
+  /* Gestos para colocar el pin:
+   *  - toque o clic: el pin va a ese punto.
+   *  - dedo pulsado (HOLD ms) o arrastrar el pin: lo sigue, con la lupa si es táctil; se fija al soltar.
+   *  - un segundo dedo (zoom) o un gesto cancelado devuelve el pin a su sitio.
+   * ready(): ¿se puede marcar con este zoom? · get(): posición actual o null
+   * show(ll): mueve el pin (null lo quita) y devuelve dónde ha quedado · done(ll): punto elegido */
+  function placer(map, { ready, get, show, done }) {
+    const HOLD = 350, SLOP = 8;
+    const el = map.getContainer(), ac = new AbortController();
+    let g = null, ignoreClickUntil = 0;
+
+    const pointOf = e => { const r = el.getBoundingClientRect(); return L.point(e.clientX - r.left - el.clientLeft, e.clientY - r.top - el.clientTop); };
+    function aim(e) {
+      g.want = map.containerPointToLatLng(pointOf(e).add(g.offset));
+      const at = show(g.want);
+      if (g.lens) g.lens.move({ x: e.clientX, y: e.clientY }, map.latLngToContainerPoint(at));
+    }
+    function start(e) {
+      clearTimeout(g.timer);
+      if (map._animatingZoom) return;
+      g.active = true;
+      map.dragging.disable();   // el mapa se queda quieto mientras se afina
+      if (e.pointerType !== 'mouse') g.lens = loupe(map);
+      aim(e);
+    }
+    function end(commit) {
+      if (!g) return;
+      const cur = g; g = null;
+      clearTimeout(cur.timer);
+      if (cur.lens) cur.lens.remove();
+      map.dragging.enable();
+      if (!cur.active) return;
+      ignoreClickUntil = performance.now() + 400;   // el clic que el navegador añade al soltar
+      if (commit) done(cur.want); else show(cur.before);
+    }
+    const on = (target, type, fn) => target.addEventListener(type, fn, { capture: true, signal: ac.signal });
+    on(el, 'pointerdown', e => {
+      if (g) { end(false); return; }   // segundo dedo
+      if (!e.isPrimary || e.button || e.target.closest('.leaflet-control') || !ready()) return;
+      const before = get(), onPin = !!(before && e.target.closest('.loc-pin'));
+      const p = pointOf(e);
+      g = { id: e.pointerId, x: e.clientX, y: e.clientY, before, onPin, last: e,
+        // Al coger el pin, conserva la distancia entre el dedo y la punta para que no dé un salto.
+        offset: onPin ? map.latLngToContainerPoint(before).subtract(p) : L.point(0, 0) };
+      if (onPin) map.dragging.disable();
+      if (e.pointerType !== 'mouse') g.timer = setTimeout(() => g && start(g.last), HOLD);
+    });
+    on(window, 'pointermove', e => {
+      if (!g || e.pointerId !== g.id) return;
+      g.last = e;
+      if (g.active) aim(e);
+      else if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > SLOP) {
+        if (g.onPin) start(e); else end(false);   // está moviendo el mapa
+      }
+    });
+    on(window, 'pointerup', e => { if (g && e.pointerId === g.id) end(true); });
+    on(window, 'pointercancel', e => { if (g && e.pointerId === g.id) end(false); });
+    // Sin menú del navegador al mantener el dedo pulsado (con el ratón, el botón derecho sigue igual).
+    on(el, 'contextmenu', e => { if (g || performance.now() < ignoreClickUntil) e.preventDefault(); });
+    map.on('click', e => { if (performance.now() >= ignoreClickUntil) done(e.latlng); });
+    return { destroy() { end(false); ac.abort(); } };
+  }
+
+  /* El teclado actúa solo con el foco en el propio mapa, no en sus botones. */
+  function onMapKey(map, fn) {
+    const el = map.getContainer();
+    el.setAttribute('role', 'application');
+    el.addEventListener('keydown', e => {
+      if (e.target !== el || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (fn(e)) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+  }
+
+  /* ════════ Elegir punto ════════
+   * onPick({ coords, mun, zoom }): `coords` es null hasta que se marca el punto; mientras tanto, `mun` es el del centro. */
+  const PICK_ZOOM = 15;   // desde aquí se ven las calles y se puede marcar
+  function picker(el, { center, onPick, onOutside }) {
+    const map = L.map(el, { zoomControl: true, minZoom: 5, maxZoom: 19, doubleClickZoom: false, tapHold: false, keyboardPanDelta: 20 });
     tiles(map);
     if (center) map.setView([center[1], center[0]], 17);
     else map.fitBounds(SPAIN);
-    const pin = document.createElement('div');
-    pin.className = 'picker-pin';
-    pin.innerHTML = '<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1C6 1 2 5.3 2 11c0 7.5 10 18 10 18s10-10.5 10-18C22 5.3 18 1 12 1z" fill="#c2410c" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="11" r="3.6" fill="#fff"/></svg>';
-    el.appendChild(pin);
-    function emit() {
-      const c = map.getCenter();
-      const hit = map.getZoom() >= 11 ? GEO.locate(c.lng, c.lat) : null;
-      onPick && onPick({ coords: [c.lng, c.lat], mun: hit, zoom: map.getZoom() });
+    let pos = null, pin = null;
+    function show(ll) {
+      if (!ll) { if (pin) pin.remove(); pin = null; return ll; }
+      if (pin) pin.setLatLng(ll); else pin = newPin(ll).addTo(map);
+      return ll;
     }
-    map.on('moveend', emit);
-    setTimeout(() => { map.invalidateSize(); emit(); }, 60);
+    function emit() {
+      const c = pos || map.getCenter();
+      const mun = pos || map.getZoom() >= 11 ? GEO.locate(c.lng, c.lat) : null;
+      onPick && onPick({ coords: pos ? [pos.lng, pos.lat] : null, mun, zoom: map.getZoom() });
+    }
+    function clear() { pos = null; show(null); }
+    function done(ll) {
+      const z = map.getZoom();
+      if (z < PICK_ZOOM) { map.setView(ll, Math.min(17, z + 3)); return; }   // desde lejos, un toque acerca
+      if (!GEO.locate(ll.lng, ll.lat)) { show(pos); onOutside && onOutside(); return; }
+      pos = ll; show(ll); emit();
+    }
+    const pl = placer(map, { ready: () => map.getZoom() >= PICK_ZOOM, get: () => pos, show, done });
+    // Teclado: las flechas mueven el mapa e Intro marca el centro (señalado con una cruz).
+    onMapKey(map, e => { if (e.key !== 'Enter' && e.key !== ' ') return false; done(map.getCenter()); return true; });
+    if (center) { pos = L.latLng(center[1], center[0]); show(pos); }
+    map.on('moveend', () => { if (!pos) emit(); });
+    const t = setTimeout(() => { map.invalidateSize(); emit(); }, 60);
     return {
-      map,
-      setCenter(lngLat, z = 17) { map.setView([lngLat[1], lngLat[0]], z); },
+      map, clear,
       fitMun(munId) {
         const f = GEO.featureOf('mun', munId); if (!f) return;
+        clear();
         const b = L.geoJSON(f).getBounds();
         map.fitBounds(b);
         const p = insidePoint(munId, b);
-        if (p) map.setView(p, map.getZoom(), { animate: false });
+        if (p) map.setView(p, Math.max(11, map.getZoom()), { animate: false });   // por debajo de 11 no se reconoce el municipio
       },
-      destroy: () => map.remove()
+      destroy() { clearTimeout(t); pl.destroy(); map.remove(); }
     };
   }
 
   /* ════════ Confirmar ubicación GPS ════════
-   * Pin arrastrable que no puede salir de un círculo de `radius` metros alrededor del punto del GPS. */
-  function confirm(el, { center, radius = 10, onMove }) {
+   * El pin no puede salir de un círculo de `radius` metros alrededor del punto del GPS.
+   * onLimit(): han señalado un punto fuera del círculo; el pin se queda en el borde. */
+  function confirm(el, { center, radius = 10, onMove, onLimit }) {
     const origin = L.latLng(center[1], center[0]);
-    const map = L.map(el, { zoomControl: true, minZoom: 15, maxZoom: 19 });
+    const map = L.map(el, { zoomControl: true, minZoom: 15, maxZoom: 19, doubleClickZoom: false, tapHold: false });
     tiles(map);
     map.setView(origin, 19);
     L.circle(origin, { radius, color: '#c2410c', weight: 2, dashArray: '4 4', fillOpacity: 0.08, interactive: false }).addTo(map);
-    const icon = L.divIcon({ className: 'confirm-pin', iconSize: [44, 56], iconAnchor: [22, 54],
-      html: '<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1C6 1 2 5.3 2 11c0 7.5 10 18 10 18s10-10.5 10-18C22 5.3 18 1 12 1z" fill="#c2410c" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="11" r="3.6" fill="#fff"/></svg>' });
-    const marker = L.marker(origin, { icon, draggable: true, autoPan: true, keyboard: false, title: 'Punto del problema' }).addTo(map);
+    const pin = newPin(origin).addTo(map);
+    let pos = origin;
     const clamp = ll => {
       const d = map.distance(origin, ll);
       if (d <= radius) return ll;
       const k = radius / d;   // a esta escala basta con interpolar lat/lng
       return L.latLng(origin.lat + (ll.lat - origin.lat) * k, origin.lng + (ll.lng - origin.lng) * k);
     };
-    marker.on('drag', () => { const c = clamp(marker.getLatLng()); marker.setLatLng(c); });
-    marker.on('dragend', () => { const c = clamp(marker.getLatLng()); marker.setLatLng(c); onMove && onMove([c.lng, c.lat]); });
-    setTimeout(() => map.invalidateSize(), 60);
+    const show = ll => { const c = clamp(ll); pin.setLatLng(c); return c; };
+    function done(ll) {
+      pos = show(ll);
+      onMove && onMove([pos.lng, pos.lat]);
+      if (map.distance(origin, ll) > radius + 0.5) onLimit && onLimit();
+    }
+    const pl = placer(map, { ready: () => true, get: () => pos, show, done });
+    // Teclado: cada flecha mueve el pin 1 m.
+    const STEP = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+    onMapKey(map, e => {
+      const s = STEP[e.key]; if (!s) return false;
+      const m = 1 / 111320;
+      done(L.latLng(pos.lat + s[1] * m, pos.lng + s[0] * m / Math.cos(pos.lat * Math.PI / 180)));
+      return true;
+    });
+    const t = setTimeout(() => map.invalidateSize(), 60);
     return {
       map,
-      get: () => { const c = marker.getLatLng(); return [c.lng, c.lat]; },
-      destroy: () => map.remove()
+      get: () => [pos.lng, pos.lat],
+      destroy() { clearTimeout(t); pl.destroy(); map.remove(); }
     };
   }
 

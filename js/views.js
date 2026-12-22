@@ -799,26 +799,31 @@ Views.denunciar = () => {
               <div><h2 class="gps-title">¿Es aquí el problema?</h2>
                 <div class="muted" id="gps-where"><span id="gps-line">Buscando la calle…</span><br>${esc(mun.name)} · ${esc(ch.prov.name)}</div></div>
             </div>
+            <p class="hint gps-help" id="gps-help"><strong>¿No es justo ahí?</strong> Toca el punto exacto, hasta ${GPS_RADIUS} m. Para afinar, deja el dedo pulsado y verás una lupa.</p>
             <div class="pk-mapwrap">
-              <div class="picker-map gps-map" id="pk-map" aria-label="Mapa con tu ubicación. Puedes arrastrar el pin hasta ${GPS_RADIUS} metros."></div>
-              ${first ? `<div class="gps-tip" id="map-tip" role="note"><span><strong>Arrastra el pin</strong> si no está justo encima del problema (hasta ${GPS_RADIUS} m).</span><button type="button" class="btn btn-secondary" id="tip-ok">Entendido</button></div>` : ''}
+              <div class="picker-map gps-map" id="pk-map" aria-label="Mapa con tu ubicación" aria-describedby="gps-help gps-keys"></div>
             </div>
+            <span class="sr-only" id="gps-keys">Con el teclado, cada flecha mueve el pin 1 metro.</span>
             ${accuracy > 30 ? `<p class="hint">Tu GPS indica un margen de ±${accuracy} m. Si el punto no es correcto, usa «No estoy allí ahora».</p>` : ''}
             <div class="flow-actions"><button type="button" class="btn btn-primary btn-lg" id="gps-yes">${icon('check')}Sí, es aquí</button></div>
             <div class="gps-alt"><button type="button" class="link-strong" id="gps-no">No estoy allí ahora</button><a class="link-strong" href="#/">Cancelar</a></div>
           </div>`;
           const line = document.getElementById('gps-line');
-          const lookup = async c => {
+          let asked = null;
+          const lookup = async (c, wait = 0) => {
+            asked = c;
             line.textContent = 'Buscando la calle…';
+            if (wait) await new Promise(r => setTimeout(r, wait));   // varios toques seguidos: solo se busca el último
+            if (asked !== c) return;
             const r = await GEO.reverse(c[0], c[1], mun.id);
+            if (asked !== c) return;
             loc = r || { dir: '', localidad: '', locId: '' };
             line.textContent = placeLine(loc) || 'No hemos reconocido la calle; podrás indicarla en el siguiente paso.';
           };
-          const cf = MapView.confirm(document.getElementById('pk-map'), { center, radius: GPS_RADIUS, onMove: c => lookup(c) });
+          const cf = MapView.confirm(document.getElementById('pk-map'), { center, radius: GPS_RADIUS, onMove: c => lookup(c, 700),
+            onLimit: () => App.toast(`El pin se mueve como mucho ${GPS_RADIUS} m. Si el problema está más lejos, usa «No estoy allí ahora».`, 'info') });
           current = cf;
           lookup(center);
-          const tipOk = document.getElementById('tip-ok');
-          if (tipOk) tipOk.onclick = () => { markTuto(); document.getElementById('map-tip').remove(); };
           document.getElementById('gps-no').onclick = () => { d.mode = 'form'; d.coords = null; showForm(); };
           document.getElementById('gps-yes').onclick = () => {
             markTuto();
@@ -839,11 +844,12 @@ Views.denunciar = () => {
           body.innerHTML = `<div class="pk-layout${first ? ' tuto' : ''}">
             <div class="pk-mapcol">
               <div class="pk-mapwrap">
-                <div class="picker-map" id="pk-map" aria-label="Mapa para elegir el punto. Arrástralo para que el pin quede sobre el problema."></div>
+                <div class="picker-map" id="pk-map" aria-label="Mapa para marcar el punto" aria-describedby="pk-keys"></div>
+                <span class="sr-only" id="pk-keys">Con el teclado, las flechas mueven el mapa, más y menos cambian el zoom e Intro marca el punto del centro.</span>
                 <div class="pk-status" id="pk-status"></div>
                 <button type="button" class="btn btn-dark pk-gps-btn" id="pk-gps">${icon('locate')}Usar mi ubicación</button>
                 ${first ? `<div class="gps-tip tuto-tip" id="tuto-card" role="note"><div><strong>Así se marca el sitio</strong>
-                  <ol><li>Busca el municipio aquí debajo.</li><li>Mueve el mapa hasta que el pin quede sobre el problema.</li><li>Si quieres, añade barrio o calle.</li></ol></div>
+                  <ol><li>Busca el municipio aquí debajo.</li><li>Toca el mapa justo donde está el problema.</li><li>Para afinar, deja el dedo pulsado y verás una lupa.</li><li>Si quieres, añade barrio o calle.</li></ol></div>
                   <button type="button" class="btn btn-secondary" id="tuto-ok">Entendido</button></div>` : ''}
               </div>
             </div>
@@ -882,7 +888,6 @@ Views.denunciar = () => {
 
           const refresh = () => {
             const m = pick.mun, ch = m && GEO.chainOf(m.id);
-            mapEl.classList.toggle('no-pin', !m);
             document.getElementById('pk-err').hidden = true;
             if (m && m.id !== lastMun) {           // otro municipio: lo de antes ya no vale
               if (lastMun) { locIn.value = ''; dirIn.value = ''; locIn.dataset.auto = dirIn.dataset.auto = '1'; }
@@ -896,18 +901,22 @@ Views.denunciar = () => {
             }
             if (!m) {
               status.innerHTML = `<span>${icon('search')}Busca tu municipio</span>`;
-              s2txt.textContent = 'Cuando encuentres el municipio, mueve el mapa hasta que el pin quede sobre el problema.';
+              s2txt.textContent = 'Cuando encuentres el municipio, toca el mapa donde está el problema.';
               setCurrent(1);
-            } else if (pick.zoom < 15) {
+            } else if (!pick.coords && pick.zoom < 15) {
               status.innerHTML = `<span>${icon('pin')}${esc(m.name)} · acerca el mapa</span>`;
-              s2txt.textContent = `Estás en ${m.name} (${ch.prov.name}). Acerca el mapa hasta ver las calles y arrástralo para dejar el pin sobre el problema.`;
+              s2txt.textContent = `Estás en ${m.name} (${ch.prov.name}). Acerca el mapa o tócalo hasta ver las calles.`;
+              setCurrent(2);
+            } else if (!pick.coords) {
+              status.innerHTML = `<span>${icon('pin')}Toca el punto exacto</span>`;
+              s2txt.textContent = 'Toca el mapa justo donde está el problema. Para afinar, deja el dedo pulsado y verás una lupa.';
               setCurrent(2);
             } else {
               status.innerHTML = `<span class="ok">${icon('check')}Punto marcado en ${esc(m.name)}</span>`;
-              s2txt.textContent = `Punto marcado en ${m.name} (${ch.prov.name}). Si no es exacto, arrastra el mapa.`;
+              s2txt.textContent = `Punto marcado en ${m.name} (${ch.prov.name}). Si no es exacto, toca otro punto o deja el dedo pulsado para afinar con la lupa.`;
               setCurrent(3);
               clearTimeout(revTimer);
-              if (pick.zoom >= 16 && (locIn.dataset.auto === '1' || dirIn.dataset.auto === '1')) {
+              if ((locIn.dataset.auto === '1' || dirIn.dataset.auto === '1')) {
                 revTimer = setTimeout(async () => {
                   const c = pick.coords, r = await GEO.reverse(c[0], c[1], m.id);
                   if (!r || pick.coords !== c) return;
@@ -917,12 +926,13 @@ Views.denunciar = () => {
               }
             }
           };
-          const pk = MapView.picker(mapEl, { center: d.coords, onPick: p => { pick = p; refresh(); } });
+          const pk = MapView.picker(mapEl, { center: d.coords, onPick: p => { pick = p; refresh(); },
+            onOutside: () => App.toast('Ese punto no está en ningún municipio de España. Toca un poco más cerca.', 'alert') });
           current = pk;
           refresh();
           bindPlaceSearch('pk-q', r => {
             if (r.type === 'mun') pk.fitMun(r.id);
-            else { const f = GEO.featureOf(r.type, r.id); if (f) pk.map.fitBounds(L.geoJSON(f).getBounds()); }
+            else { const f = GEO.featureOf(r.type, r.id); if (f) { pk.clear(); pk.map.fitBounds(L.geoJSON(f).getBounds()); } }
           });
 
           const gpsBtn = document.getElementById('pk-gps');
@@ -942,7 +952,7 @@ Views.denunciar = () => {
             e.preventDefault();
             const err = document.getElementById('pk-err');
             if (!pick.mun) { err.textContent = 'Busca tu municipio o usa tu ubicación para saber dónde está el problema.'; err.hidden = false; q.focus(); return; }
-            if (pick.zoom < 15) { err.textContent = 'Acerca más el mapa hasta ver las calles y deja el pin sobre el punto exacto.'; err.hidden = false; return; }
+            if (!pick.coords) { err.textContent = 'Falta marcar el punto: acerca el mapa hasta ver las calles y toca justo donde está el problema.'; err.hidden = false; mapEl.focus(); return; }
             const donde = `${locIn.value} ${dirIn.value}`.trim();
             const falta = donde.length < 3 ? 'Escribe la calle, el barrio o una referencia para que se pueda encontrar.' : datosEvidentes(donde) ? AVISO_DATOS : '';
             dirIn.setAttribute('aria-invalid', String(!!falta));
