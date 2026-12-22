@@ -17,4 +17,8 @@ $P -f supabase/tests/02_beta.sql
 $P -f supabase/tests/03_datos_web.sql
 $P -f supabase/tests/04_fotos.sql
 $P -f supabase/tests/05_moderacion_ia.sql
+$P -f supabase/tests/06_correos.sql
+# Repetible: ejecutar otra vez la migración no falla ni cambia nada.
+$P -f supabase/migrations/20261225000001_correos_temporales.sql > /dev/null
+$P -f supabase/tests/06_correos.sql
 $P -f supabase/tests/07_avisos.sql

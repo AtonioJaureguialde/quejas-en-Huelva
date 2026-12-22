@@ -12,12 +12,28 @@
 const MapView = (() => {
   const SPAIN = [[35.9, -9.6], [43.9, 4.4]];
   const CANARIAS = [[27.5, -18.3], [29.5, -13.3]];
+  // Zona por la que se puede mover el mapa: península, Baleares, Canarias, Ceuta y Melilla, con un poco de margen.
+  const LIMITE = [[26.8, -19.2], [44.6, 5.2]];
   const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
   const esc = s => escapeHTML(String(s ?? ''));
   const centroidCache = {};
 
-  function tiles(map) { L.tileLayer(TILES, { maxZoom: 19, attribution: ATTR }).addTo(map); }
+  function tiles(map) { L.tileLayer(TILES, { maxZoom: 19, attribution: ATTR, noWrap: true, bounds: LIMITE }).addTo(map); }
+
+  /* Solo España: no se puede arrastrar fuera de LIMITE ni alejar más de lo que ocupa la península.
+   * El zoom mínimo depende del tamaño de la pantalla, así que se recalcula al cambiarlo. */
+  const limitar = { maxBounds: LIMITE, maxBoundsViscosity: 1 };
+  function zoomMinimo(map) {
+    const fijar = () => {
+      const s = map.getSize();
+      if (!s.x || !s.y) return;
+      map.options.minZoom = 3;   // getBoundsZoom no baja del mínimo anterior: al estrecharse la pantalla se quedaría corto
+      map.setMinZoom(map.getBoundsZoom(SPAIN));
+    };
+    fijar();
+    map.on('resize', fijar);
+  }
 
   function centroid(lvl, id) {
     const key = lvl + id;
@@ -105,8 +121,9 @@ const MapView = (() => {
 
   /* ════════ Explorar ════════ */
   function explore(el, { reports, onChange, onReportAt }) {
-    const map = L.map(el, { zoomControl: false, minZoom: 4, maxZoom: 19 });
+    const map = L.map(el, { zoomControl: false, minZoom: 4, maxZoom: 19, ...limitar });
     tiles(map);
+    zoomMinimo(map);
     const zones = L.layerGroup().addTo(map);
     const marks = L.layerGroup().addTo(map);
     let last = { level: 'ccaa', ccaa: null, prov: null, mun: null };
@@ -381,8 +398,9 @@ const MapView = (() => {
    * onPick({ coords, mun, zoom }): `coords` es null hasta que se marca el punto; mientras tanto, `mun` es el del centro. */
   const PICK_ZOOM = 15;   // desde aquí se ven las calles y se puede marcar
   function picker(el, { center, onPick, onOutside }) {
-    const map = L.map(el, { zoomControl: true, minZoom: 5, maxZoom: 19, doubleClickZoom: false, tapHold: false, keyboardPanDelta: 20 });
+    const map = L.map(el, { zoomControl: true, minZoom: 5, maxZoom: 19, doubleClickZoom: false, tapHold: false, keyboardPanDelta: 20, ...limitar });
     tiles(map);
+    zoomMinimo(map);
     if (center) map.setView([center[1], center[0]], 17);
     else map.fitBounds(SPAIN);
     let pos = null, pin = null;

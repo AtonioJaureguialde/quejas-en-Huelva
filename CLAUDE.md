@@ -24,6 +24,7 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 
 ## Decisiones de producto
 - Cuenta obligatoria para denunciar, con nombre y apellidos (privados); **sin denuncias anónimas** (todo el mundo da la cara); en público solo se ve el **apodo**, nunca el correo ni otros datos. Moderación previa de todo; delegada en la IA (publica y rechaza sola), con reclamación a una persona.
+- Registro: sin correos temporales ni inventados y una cuenta por buzón, con la regla en la base de datos. Ver `docs/CORREOS.md`.
 - Al borrar la cuenta el vecino elige: conservar sus denuncias (quedan como «Vecino verificado»), eliminarlas todas o elegir cuáles.
 - Votos = "Apoyo esta causa". Tema: por defecto el del dispositivo (claro si no hay preferencia); oscuro/claro manual. Estados públicos: abierta / en proceso / resuelta (+ en revisión / no publicada, solo autor). Sin gravedad: no se pide al denunciar (todos marcarían "alta"); la prioridad la dan los apoyos.
 - Vocabulario: **denunciar** (acción del vecino, "Mis denuncias") e **incidencia** (lo público). Nada de reporte/feed/stats. Ver `docs/ARQUITECTURA.md`.
