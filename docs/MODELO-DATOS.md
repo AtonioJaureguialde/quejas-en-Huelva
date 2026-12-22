@@ -99,7 +99,7 @@ erDiagram
 | Denuncias anónimas | No se permiten: todo el mundo da la cara. Nombre y apellidos obligatorios y privados; en público, apodo | **Decidido por Antonio** (14-12) |
 | Borrar la cuenta | Antes de irse elige: conservar todo (queda como «Vecino verificado»), eliminar todo o elegir qué eliminar (`retirar_mis_publicaciones`). Sus apoyos se borran | **Decidido por Antonio** (14-12) |
 | Quién cambia el estado | El autor (abierta/en proceso/resuelta) y moderación | **Elegido por Antonio** (14-12) |
-| Fotos | Hasta 3 por denuncia, JPEG o WebP, máx. 3 MB | **Elegido por Antonio** (14-12) |
+| Fotos | Hasta 3 por denuncia, WebP reducida (máx. 1 MB), comprobadas con `anadir_foto`: ver `docs/FOTOS.md` | **Elegido por Antonio** (14-12) |
 | Comentarios | Moderación previa, como todo (ya decidido) | Hecho |
 | Ids | Números cortos para la URL (`/incidencia/1234`) | Técnica |
 
@@ -138,7 +138,7 @@ Crea una base de datos `dtc_pruebas`, simula lo mínimo de Supabase (`00_simular
 ## 9. Pendiente para la tarea 14 (Astro + Supabase)
 
 - Crear el proyecto de Supabase en **región UE** y aplicar las migraciones (`supabase db push`) y el territorio.
-- Edge Functions: recodificar las fotos en el servidor (quitar EXIF otra vez), recibir avisos con captcha (Cloudflare Turnstile) y enviar los correos de avisos.
+- Edge Functions: recibir avisos con captcha (Cloudflare Turnstile) y enviar los correos de avisos.
 - Plazos de conservación y bloqueo (LOPDGDD art. 32): faltan los plazos (`docs/LEGAL.md`). Las tablas ya guardan las fechas necesarias para borrar con una tarea programada.
 - Supabase avisará de que las vistas públicas son *security definer*: es a propósito, para ocultar columnas privadas. Las migraciones futuras deben dar permisos tabla a tabla (aquí se parte de cero con `revoke all`).
 - Panel `/admin` de moderación usando las funciones del §5.

@@ -167,7 +167,7 @@ const App = (() => {
     setTimeout(() => el.remove(), 4200);
   }
 
-  function porRevisar() { return _reports.filter(r => r.status === 'revision').length + Remoto.comentariosPendientes.length; }
+  function porRevisar() { return _reports.filter(r => r.status === 'revision').length + Remoto.comentariosPendientes.length + Remoto.expulsiones.length; }
   function seenAt() { try { return +localStorage.getItem('dtc3_seen_' + user.id) || 0; } catch (_) { return 0; } }
   function markNotificationsSeen() { try { localStorage.setItem('dtc3_seen_' + user.id, String(Date.now())); } catch (_) {} renderChrome(parse().name); }
 
@@ -324,22 +324,30 @@ const App = (() => {
     render();
   }
 
-  /* Reescala la foto y la vuelve a codificar: así se eliminan los metadatos EXIF (incluida la ubicación GPS). */
-  function cleanPhoto(file) {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      const url = URL.createObjectURL(file);
-      img.onload = () => {
-        const max = 1280, k = Math.min(1, max / Math.max(img.width, img.height));
-        const c = document.createElement('canvas');
-        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(url);
-        resolve(c.toDataURL('image/jpeg', 0.78));
-      };
-      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('img')); };
-      img.src = url;
-    });
+  /* Foto elegida: comprobarla y reducirla (js/fotos.js). Deja el resultado en el borrador. */
+  async function addPhoto(file, origen) {
+    const d = app.draft;
+    d.foto = d.fotoInfo = d.fotoMsg = null;
+    try {
+      const f = await Fotos.preparar(file, origen, d.coords);
+      d.foto = f.url; d.fotoInfo = f;
+    } catch (e) {
+      if (e.codigo === 'manipulada') d.fotoMsg = await fotoManipulada(e);
+      else if (e instanceof Fotos.FotoError) d.fotoMsg = { codigo: e.codigo, texto: e.message };
+      else { console.error('[Fotos]', e); d.fotoMsg = { codigo: 'otro', texto: 'No hemos podido leer esa imagen. Prueba con otra.' }; }
+    }
+  }
+  async function fotoManipulada(e) {
+    const que = e.senal === 'ia' ? 'tiene marcas de haberse hecho o editado con inteligencia artificial' : `está editada con un programa de retoque (${e.detalle})`;
+    let r = { avisos: 0, equipo: true };
+    if (Backend.activo) {
+      try { r = await Remoto.avisarFoto(e); }
+      catch (err) { console.error('[Remoto] aviso de foto', err); return { codigo: 'manipulada', texto: `No aceptamos esa foto: ${que}. Usa la foto original, tal como salió de la cámara.` }; }
+    }
+    if (r.bloqueada) { user.suspendida = true; return { codigo: 'bloqueada', texto: '' }; }
+    return { codigo: 'manipulada', aviso: r.avisos === 1,
+      texto: `No aceptamos esa foto: ${que}. Usa la foto original, tal como salió de la cámara.`
+        + (r.avisos !== 1 ? '' : ' Este es tu primer y único aviso: si vuelve a pasar, bloquearemos tu cuenta.') };
   }
 
   function locateAndGo() {
@@ -386,7 +394,7 @@ const App = (() => {
   Object.assign(app, {
     render, go, setMeta, replaceHash, track: m => mounted.push(m), toast,
     login, logout, deleteAccount: deleteAccountNow, support, bookmark, share, comment, withdraw,
-    startReport, submitReport, cleanPhoto, locateAndGo,
+    startReport, submitReport, addPhoto, locateAndGo,
     notifications, markNotificationsSeen, theme, setTheme, init
   });
   return app;

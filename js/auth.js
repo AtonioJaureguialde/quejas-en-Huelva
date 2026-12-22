@@ -26,6 +26,7 @@ const Cuentas = (() => {
   /* ── Errores del servidor en lenguaje llano ── */
   function traducir(e) {
     const m = String((e && (e.message || e.error_description)) || e || '');
+    if (/CUENTA_EXPULSADA/.test(m)) return 'Esta cuenta fue expulsada y ese correo no puede volver a registrarse.';
     if (/BETA_LLENA/.test(m)) return 'La beta está completa: ya no quedan plazas.';
     if (/BETA_CERRADA|Database error saving new user|Signups not allowed/i.test(m))
       return 'De momento solo pueden crear cuenta las personas invitadas. Usa el mismo correo al que te llegó la invitación.';
@@ -39,6 +40,7 @@ const Cuentas = (() => {
     if (/apodo ya está en uso/.test(m)) return 'Ese apodo ya lo usa otra persona. Prueba con otro.';
     if (/16 años|nombre y apellidos|perfil ya está completo/.test(m)) return m.replace(/^.*?: /, '');
     // Mensajes de nuestras propias reglas en la base de datos: ya están escritos para el vecino.
+    if (/más de 1 km|no tiene ubicación|foto está bloqueada|Quita la foto|expulsión ya está/.test(m)) return m.replace(/^.*?: /, '') + '.';
     if (/suspendida|límite de 10 denuncias|Demasiados comentarios|no está en ese municipio|Solo se pueden apoyar|Solo se puede comentar|no se puede editar|ya no se puede editar/.test(m)) return m.replace(/^.*?: /, '') + '.';
     if (/duplicate key|already exists|23505/i.test(m)) return 'Eso ya estaba hecho. Recarga la página.';
     if (/code verifier|invalid flow state|expired|otp/i.test(m)) return 'El enlace ha caducado o se abrió en otro navegador. Entra con tu correo y contraseña o pide uno nuevo.';
@@ -55,7 +57,8 @@ const Cuentas = (() => {
       id: p.id, email, name: p.nombre, apellidos: p.apellidos, apodo: p.apodo,
       initials: computeInitials(p.apodo), bg: pal.bg, fg: pal.fg, color: p.color,
       municipio: m ? m.name : '', munId: p.municipio_id || null, avisosEmail: p.avisos_email,
-      guardados: (USERS[p.id] && USERS[p.id].guardados) || [], real: true
+      guardados: (USERS[p.id] && USERS[p.id].guardados) || [], real: true,
+      suspendida: !!p.suspendida_hasta && (p.suspendida_hasta === 'infinity' || new Date(p.suspendida_hasta) > new Date())
     };
   }
 
@@ -68,7 +71,7 @@ const Cuentas = (() => {
     pendiente = null;
     if (!session) { App.user = null; return; }
     const { data, error } = await sb().from('perfiles')
-      .select('id, nombre, apellidos, apodo, color, municipio_id, avisos_email').eq('id', session.user.id).maybeSingle();
+      .select('id, nombre, apellidos, apodo, color, municipio_id, avisos_email, suspendida_hasta').eq('id', session.user.id).maybeSingle();
     if (error) { App.user = null; App.toast(traducir(error), 'alert'); return; }
     if (!data) {
       const meta = session.user.user_metadata || {};

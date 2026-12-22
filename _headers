@@ -2,8 +2,9 @@
 # CSP: todo se sirve desde nuestro dominio salvo las teselas del mapa, la búsqueda de calle (Nominatim) de OpenStreetMap
 # y el servidor Supabase (datos, login, fotos y avisos en directo).
 # 'unsafe-inline' en estilos: Leaflet y algunas vistas usan atributos style. Los scripts no lo necesitan.
+# 'wasm-unsafe-eval': solo permite WebAssembly (vendor/webp, para crear WebP en Safari); no permite eval de JavaScript.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://kjudbpavpdzkbxnvphct.supabase.co; font-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org https://kjudbpavpdzkbxnvphct.supabase.co wss://kjudbpavpdzkbxnvphct.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tile.openstreetmap.org https://kjudbpavpdzkbxnvphct.supabase.co; font-src 'self'; connect-src 'self' https://nominatim.openstreetmap.org https://kjudbpavpdzkbxnvphct.supabase.co wss://kjudbpavpdzkbxnvphct.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

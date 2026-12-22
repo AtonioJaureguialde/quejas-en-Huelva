@@ -13,7 +13,7 @@ Fecha: 2026-12-08. Alcance: código del repo (cliente). No se ha revisado la con
 | 3 | ALTA | La moderación previa no está aplicada en servidor: el cliente decide el estado de sus propios informes. | Estado `pendiente` forzado por reglas; solo admin (custom claim) puede cambiarlo. |
 | 4 | ALTA | Los datos personales (nombre, municipio, bio) están en una colección legible por todos. Riesgo RGPD. | Separar perfil público/privado; política de privacidad y consentimiento. |
 | 5 | MEDIA | Sin límites de tamaño/forma en documentos ni de frecuencia (spam, coste). | Validación de campos en reglas, App Check, límites por usuario. |
-| 6 | MEDIA | Fotos: aún no implementado el borrado de EXIF (ubicación del autor). | Eliminar EXIF en cliente antes de subir a Storage; reglas de Storage. |
+| 6 | MEDIA | Fotos: el dispositivo las recodifica sin EXIF antes de subirlas (hecho, `docs/FOTOS.md`); el servidor no lo repite. | Eliminar EXIF en cliente antes de subir a Storage; reglas de Storage. |
 | 7 | BAJA | Uso extenso de `innerHTML`; el contenido de usuario pasa por `esc()`/`escapeHTML()` en las revisiones hechas, pero conviene una prueba sistemática. | Revisión XSS dedicada y CSP en cabeceras de Netlify. |
 | 8 | BAJA | La clave de Firebase en el cliente es normal; su protección depende de las reglas (hallazgo 2) y de restringir el dominio. | Restringir la API key a los dominios propios en Google Cloud. |
 

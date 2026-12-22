@@ -14,6 +14,7 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - `js/app.js`: enrutador por hash (`#/mapa/andalucia/huelva`, `#/incidencia/s1`…), sesión, cabecera/menú/pie y acciones.
 - `js/views.js`: una función por pantalla que devuelve `{ title, desc, html, mount }`.
 - `js/map.js`: `MapView.explore / mini / picker / single` (Leaflet). El nivel lo marca el zoom (<7 comunidades, <10 provincias, <12 municipios, ≥12 puntos); cada zona con incidencias lleva una capa del color del estado mayoritario y un contador; los puntos solapados se agrupan con su número. Colores de estado: abierta rojo, en proceso azul claro, resuelta verde (`--st-*`).
+- `js/fotos.js`: comprueba y reduce la foto antes de enviarla.
 - `js/data.js`: datos, estados (`ESTADOS`), categorías y persistencia. `js/geo.js`: territorio (INE). `js/icons.js`: iconos SVG.
 - `supabase/`: esquema de la base de datos para la migración (tablas, RLS, moderación, mapa) y sus pruebas. Ver `docs/MODELO-DATOS.md`.
 - `css/app.css`: tokens (claro/oscuro) → componentes → páginas. Naranja de texto y botones `#c2410c`; `#f4650c` solo decorativo.
@@ -24,7 +25,7 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - Al borrar la cuenta el vecino elige: conservar sus denuncias (quedan como «Vecino verificado»), eliminarlas todas o elegir cuáles.
 - Votos = "Apoyo esta causa". Tema: por defecto el del dispositivo (claro si no hay preferencia); oscuro/claro manual. Estados públicos: abierta / en proceso / resuelta (+ en revisión / no publicada, solo autor). Sin gravedad: no se pide al denunciar (todos marcarían "alta"); la prioridad la dan los apoyos.
 - Vocabulario: **denunciar** (acción del vecino, "Mis denuncias") e **incidencia** (lo público). Nada de reporte/feed/stats. Ver `docs/ARQUITECTURA.md`.
-- Geolocalización obligatoria; fotos en el almacenamiento del backend con EXIF eliminado (pendiente).
+- Geolocalización obligatoria; fotos comprobadas en el dispositivo (a 1 km como mucho del punto, sin marcas de IA ni retoque; 2.º aviso = cuenta bloqueada y expulsión confirmada por moderación) y guardadas solo como copia WebP sin metadatos. Ver `docs/FOTOS.md`.
 - Territorio: CCAA > provincia > municipio (INE) + `localidad` libre (pedanía/aldea/barrio), con sugerencias del Nomenclátor del INE (`data/nomenclator/<prov>.json`, generado con `scripts/nomenclator.mjs` desde el fichero nacional del INE; actualizar una vez al año) y `locId` = código INE de la entidad cuando coincide.
 - Sin página de contacto (redes en el pie). Header dual según sesión: sin cuenta Mapa · Incidencias · Cómo funciona · Sobre nosotros · FAQ; con cuenta Mapa · Incidencias · Mis denuncias · Estadísticas.
 - Paleta: #1a3a2a (marca) y #f4650c (acento). Fuentes: Lora (títulos) + Manrope.

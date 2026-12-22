@@ -178,8 +178,8 @@ select pg_temp.debe_fallar($$select retirar_publicaciones('a0000000-0000-0000-00
 reset role; select pg_temp.como('a0000000-0000-0000-0000-000000000001'); set role authenticated;
 insert into incidencias (categoria_id, titulo, punto, municipio_id) values ('alumbrado', 'Farola apagada en la plaza', 'SRID=4326;POINT(-6.95 37.26)', '21041');
 select id as far from incidencias where titulo like 'Farola%' \gset
-insert into storage.objects (bucket_id, name) values ('fotos', :'far' || '/foto1.jpg');
-insert into fotos (incidencia_id, ruta) values (:far, :'far' || '/foto1.jpg');
+select anadir_foto(:far, repeat('0', 64), 'galeria', 37.26, -6.95) as ruta \gset
+insert into storage.objects (bucket_id, name) values ('fotos', :'ruta');
 reset role; select pg_temp.como('a0000000-0000-0000-0000-000000000002'); set role authenticated;
 select pg_temp.debe_fallar(format($$insert into storage.objects (bucket_id, name) values ('fotos', '%s/intrusa.jpg')$$, :far), 'nadie sube fotos a una denuncia ajena');
 reset role; select pg_temp.como(null); set role anon;
