@@ -1060,6 +1060,13 @@ Views.denunciar = () => {
         if (punto) punto.onclick = () => { save(); saveLoc(); d.fotoMsg = null; d.mode = 'form'; d.step = 1; App.render(); window.scrollTo(0, 0); };
         const del = document.getElementById('photo-del'); if (del) del.onclick = () => { save(); saveLoc(); d.foto = d.fotoInfo = null; App.render(); };
         document.getElementById('btn-back').onclick = () => { save(); saveLoc(); d.step = 1; App.render(); };
+        // Al corregir un campo, su error desaparece; se vuelve a comprobar al enviar.
+        document.getElementById('flow').addEventListener('input', e => {
+          const err = document.getElementById({ cat: 'e-cat' }[e.target.name] || { 'f-desc': 'e-desc', 'f-loc': 'e-dir', 'f-dir': 'e-dir' }[e.target.id]);
+          if (!err || err.hidden) return;
+          err.hidden = true;
+          document.querySelectorAll(err.id === 'e-cat' ? 'input[name=cat]' : err.id === 'e-dir' ? '#f-dir' : '#f-desc').forEach(x => x.setAttribute('aria-invalid', 'false'));
+        });
         document.getElementById('flow').onsubmit = e => {
           e.preventDefault(); save(); saveLoc();
           const errs = [];
