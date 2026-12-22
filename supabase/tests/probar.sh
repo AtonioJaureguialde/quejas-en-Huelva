@@ -16,3 +16,4 @@ $P -f supabase/tests/01_pruebas.sql
 $P -f supabase/tests/02_beta.sql
 $P -f supabase/tests/03_datos_web.sql
 $P -f supabase/tests/04_fotos.sql
+$P -f supabase/tests/05_moderacion_ia.sql
