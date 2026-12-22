@@ -20,7 +20,12 @@ Decidido por Antonio (22-12-2026): la IA publica y rechaza sola, y revisa la den
 
 Nunca se publica por defecto. Si el texto, el punto o la foto cambian mientras la IA piensa, su respuesta no vale.
 
-## Modos (los cambia un administrador en «Revisar»)
+## Pantalla «Revisar» (tres pestañas)
+- **Pendientes** (`#/moderacion`): solo lo que espera una decisión: denuncias, comentarios, reclamaciones y cuentas bloqueadas por fotos.
+- **Publicadas** (`#/moderacion/publicadas`): lo que ya está en la web, con «Retirar» (motivo y explicación para el vecino).
+- **IA** (`#/moderacion/ia`): modo, examen, coste y últimas decisiones de la IA.
+
+## Modos (los cambia un administrador en «Revisar» › IA)
 - **Apagada**: no se envía nada a la IA.
 - **En prueba**: opina en «Revisar», decide el equipo. Los datos **sí** se envían a la IA.
 - **Activa**: decide la IA.
@@ -28,7 +33,7 @@ Nunca se publica por defecto. Si el texto, el punto o la foto cambian mientras l
 **Antes de «En prueba» o «Activa» con vecinos reales hay que cambiar `js/legal.js`**: hoy promete que no hay sistemas automáticos. El examen usa casos inventados y se puede pasar ya.
 
 ## Qué recibe la IA
-Título, descripción, categoría, municipio, provincia, dirección, localidad, fotos (WebP sin metadatos), y título y descripción de las incidencias cercanas ya publicadas. **No recibe** nombre, apodo, correo, número de cuenta ni coordenadas.
+Título (lo pone la web), descripción, categoría, municipio, provincia, dirección, localidad, fotos (WebP sin metadatos), y título y descripción de las incidencias cercanas ya publicadas. **No recibe** nombre, apodo, correo, número de cuenta ni coordenadas.
 
 ## Reclamar
 Cada decisión tiene «Pide que lo revise una persona» (una vez, 6 meses). El equipo contesta en «Revisar»; si da la razón al vecino, se publica en el mismo paso (`atender_reclamacion`).
@@ -46,7 +51,7 @@ Jev (TypeSafe) solo contesta preguntas de sí o no y es más barato, pero las fo
 2. En platform.claude.com: cuenta de API (se paga aparte del plan mensual de Claude), 5 $ de saldo y un tope de gasto mensual. Crear una clave.
 3. Supabase › Edge Functions › Secrets: `ANTHROPIC_API_KEY`. La clave no va ni al repositorio ni a ningún chat.
 4. Supabase › Edge Functions › crear la función **moderar** desde el editor y pegar `supabase/functions/moderar/index.ts`. Desactivar «Verify JWT» (la función ya comprueba la sesión).
-5. En la vista previa, «Revisar» › **Pasar el examen**. Después, fusionar los PR 25, 26 y 27 en ese orden.
+5. En la vista previa, «Revisar» › IA › **Pasar el examen**. Después, fusionar los PR 25, 26 y 27 en ese orden.
 
 ## Pruebas
 - `supabase/tests/05_moderacion_ia.sql` (permisos, modos, cambios a mitad, reclamaciones, límites), dentro de `probar.sh`.
