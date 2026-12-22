@@ -47,6 +47,7 @@ const ModIA = (() => {
       await rpc(tipo === 'comentario' ? 'moderar_comentario' : 'moderar_incidencia', { p_id: Number(id), p_medida: publicar ? 'restaurar' : 'retirar',
         p_motivo: publicar ? 'conforme' : 'otro', p_explicacion: explicacion, p_origen: 'de_oficio' });
     },
+    retirar: (id, motivo, explicacion) => rpc('moderar_incidencia', { p_id: Number(id), p_medida: 'retirar', p_motivo: motivo, p_explicacion: explicacion, p_origen: 'de_oficio' }),
     async reclamar(decision, texto) {
       const { error } = await sb().from('reclamaciones').insert({ decision_id: decision, texto });
       if (error) throw error;
@@ -121,7 +122,7 @@ UI.panelIA = () => {
 };
 UI.reclamacionesIA = () => {
   const rs = ModIA.reclamaciones;
-  return rs.length ? `<section class="stack" style="gap:12px" aria-labelledby="mo-r"><h2 id="mo-r">Reclamaciones · ${rs.length}</h2>
+  return rs.length ? `<section class="stack" style="gap:12px" aria-labelledby="mo-r"><h2 id="mo-r" class="mod-h">Reclamaciones · ${rs.length}</h2>
     ${rs.map(r => `<form class="side-card stack rcl-form" style="gap:10px" data-id="${r.id}" aria-label="Reclamación sobre ${esc(r.titulo || 'una decisión')}">
       <p>${r.incidencia ? `<a href="#/incidencia/${esc(r.incidencia)}">${esc(r.titulo)}</a>` : esc(r.titulo || 'Cuenta')} <span class="muted">· ${r.tipo === 'foto' ? 'foto' : esc(r.tipo)} · ${r.automatizada ? 'decidido por la IA' : 'decidido por una persona'}</span></p>
       <p class="muted" style="white-space:pre-line">${esc(r.explicacion)}</p>
@@ -133,13 +134,13 @@ UI.reclamacionesIA = () => {
 };
 UI.ultimasIA = () => {
   const us = ModIA.panel ? ModIA.panel.ultimas.filter(u => u.aplicada) : [];
-  return us.length ? `<section class="stack" style="gap:12px" aria-labelledby="mo-u"><h2 id="mo-u">Últimas decisiones de la IA</h2>
+  return us.length ? `<section class="stack" style="gap:12px" aria-labelledby="mo-u"><h2 id="mo-u" class="mod-h">Últimas decisiones de la IA</h2>
     ${us.map(u => { const pub = ['abierta', 'proceso', 'resuelta', 'publicado'].includes(u.estado), rech = ['rechazada', 'rechazado'].includes(u.estado);
       return `<div class="side-card stack" style="gap:8px"><p><a href="#/incidencia/${esc(u.incidencia)}">${esc(u.texto)}</a> <span class="muted">· ${u.tipo} · ${esc(relativeTime(new Date(u.en).getTime()))}</span></p>
         <p><strong>${RES_IA[u.resultado]}.</strong> <span class="muted" style="white-space:pre-line">${esc(u.explicacion || '')}</span></p>
         ${pub || rech ? `<div class="row"><button type="button" class="btn btn-secondary" data-deshacer="${pub ? 0 : 1}" data-tipo="${u.tipo}" data-id="${u.objeto}" aria-label="${pub ? 'Retirar' : 'Publicar'}: ${esc(u.texto)}">${pub ? 'Retirar' : 'Publicar'}</button></div>` : ''}</div>`; }).join('')}</section>` : '';
 };
-UI.montarIA = root => {
+UI.montarIA = (root, repasar) => {
   const p = ModIA.panel; if (!p) return;
   const res = document.getElementById('ia-res');
   const con = async (bs, f, ok) => {
@@ -147,10 +148,13 @@ UI.montarIA = root => {
     try { await f(); if (ok) App.toast(ok); App.render(); } catch (e) { bs.forEach(b => { b.disabled = false; }); App.toast(Cuentas.traducir(e), 'alert'); }
   };
   root.querySelectorAll('input[name=ia-modo]').forEach(r => { r.onchange = () => con([...root.querySelectorAll('input[name=ia-modo]')], () => ModIA.cambiarModo(r.value), 'Moderación automática: ' + MODOS_IA.find(m => m[0] === r.value)[1].toLowerCase() + '.'); });
+  const pantalla = root.firstElementChild;
   const barrer = async manual => {
     if (manual) res.textContent = 'Revisando…';
     const r = await ModIA.revisar({});
-    if (!document.body.contains(res)) return;
+    if (!document.body.contains(pantalla)) return;
+    // Repaso automático: si estás escribiendo una explicación, no se repinta la pantalla.
+    if (!manual && root.querySelector('.mod-no:not([hidden]), textarea:focus')) return;
     if (r && r.revisadas) { await Remoto.cargar(); App.render(); if (manual) App.toast(`Revisadas: ${r.revisadas}.`); }
     else if (manual) res.textContent = !r ? 'La IA no responde. Comprueba que la función «moderar» y su clave están puestas en Supabase.'
       : r.limite ? 'Se ha llegado al límite de revisiones de hoy.' : r.pausa ? 'La IA no ha respondido hace un momento. Volverá a intentarlo en 5 minutos.' : 'No queda nada por revisar.';
@@ -178,6 +182,6 @@ UI.montarIA = root => {
     f.onsubmit = e => { e.preventDefault(); if (f.querySelector('[type=submit]')) enviar(true); };
     const no = f.querySelector('[data-no]'); if (no) no.onclick = () => enviar(false);
   });
-  // Al abrir la pantalla, la IA repasa lo que haya quedado pendiente.
-  if (p.modo !== 'apagada') barrer(false);
+  // Al abrir «Pendientes», la IA repasa lo que haya quedado sin revisar.
+  if (repasar && p.modo !== 'apagada') barrer(false);
 };

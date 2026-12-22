@@ -492,7 +492,7 @@ const MOTIVOS = {
   ilegal: 'tiene contenido ilegal', otro: 'otro motivo'
 };
 UI.formModerar = (tipo, id, titulo) => `<form class="stack mod-form" style="gap:10px" data-tipo="${tipo}" data-id="${esc(id)}" aria-label="Revisar ${esc(titulo)}">
-    <div class="row" style="gap:8px"><button type="button" class="btn btn-primary" data-pub="1">Publicar</button>
+    <div class="mod-btns"><button type="button" class="btn btn-primary" data-pub="1">Publicar</button>
       <button type="button" class="btn btn-secondary" data-pub="0" aria-expanded="false">No publicar</button></div>
     <div class="stack mod-no" style="gap:10px" hidden>
       <div class="field"><label for="mm-${tipo}-${esc(id)}">Motivo</label>
@@ -549,28 +549,82 @@ UI.montarExpulsiones = root => root.querySelectorAll('.exp-form').forEach(f => {
   f.onsubmit = e => { e.preventDefault(); enviar(true); };
   f.querySelector('[data-anular]').onclick = () => enviar(false);
 });
-Views.moderacion = () => {
+/* Una denuncia por revisar: se lee de arriba abajo (foto, qué pasa, dónde, quién) y se decide al final. */
+UI.modCard = r => {
+  const cat = getCat(r.cat), id = esc(r.id);
+  return `<article class="mod-card" aria-labelledby="mc-${id}">
+    ${r.foto ? `<div class="mod-foto"><img src="${esc(r.foto)}" alt="Foto que ha enviado el vecino"></div>` : ''}
+    <div class="mod-body">
+      <p class="mod-meta"><span>${icon(cat.icon)}${esc(cat.label)}</span><span>${esc(relativeTime(r.createdAt))}</span></p>
+      <h3 id="mc-${id}">${esc(r.titulo)}</h3>
+      ${r.desc ? `<p class="mod-text">${esc(r.desc)}</p>` : ''}
+      <p class="mod-line">${icon('pin')}<span>${[r.dir, r.localidad, r.municipio].filter(Boolean).map(esc).join(', ')} · <a href="#/incidencia/${id}">Ver en el mapa</a></span></p>
+      <p class="mod-line">${icon('user')}<span>${esc(publicName(r.uid))}</span></p>
+      ${r.foto ? UI.fotoCheck(r) : `<p class="mod-line">${icon('camera')}<span>Sin foto</span></p>`}
+      ${UI.opinionIA('incidencia', r.id)}
+      ${UI.formModerar('inc', r.id, r.titulo)}
+    </div></article>`;
+};
+UI.modComentario = c => {
+  const r = getReportById(c.incidencia);
+  return `<article class="mod-card" aria-label="Comentario de ${esc(c.autor)}"><div class="mod-body">
+    <p class="mod-text">${esc(c.texto)}</p>
+    <p class="mod-line">${icon('comment')}<span>${esc(c.autor)} en <a href="#/incidencia/${esc(c.incidencia)}">${esc(r ? r.titulo : 'una incidencia')}</a></span></p>
+    ${UI.opinionIA('comentario', c.id)}${UI.formModerar('com', c.id, 'comentario de ' + c.autor)}</div></article>`;
+};
+/* Una incidencia ya publicada: solo se puede abrir o retirar. */
+UI.modPublicada = r => {
+  const id = esc(r.id);
+  return `<li class="mod-pub">${UI.rowCard(r, ` · ${esc(publicName(r.uid))}`)}
+    <details><summary aria-label="Retirar: ${esc(r.titulo)}">Retirar</summary>
+      <form class="stack ret-form" data-id="${id}" style="gap:10px" aria-label="Retirar ${esc(r.titulo)}">
+        <div class="field"><label class="label" for="rm-${id}">Motivo</label>
+          <select class="input" id="rm-${id}">${Object.entries(MOTIVOS).filter(([k]) => k !== 'duplicada').map(([k, v]) => `<option value="${k}">${esc(v.charAt(0).toUpperCase() + v.slice(1))}</option>`).join('')}</select></div>
+        <div class="field"><label class="label" for="rx-${id}">Explicación para el vecino</label>
+          <textarea class="input" id="rx-${id}" rows="3" maxlength="2000" aria-describedby="rh-${id}"></textarea><span class="hint" id="rh-${id}">Dejará de verse en la web y la leerá quien la envió.</span></div>
+        <button type="submit" class="btn btn-danger">Retirar de la web</button></form></details></li>`;
+};
+UI.montarRetirar = root => root.querySelectorAll('.ret-form').forEach(f => {
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const t = f.querySelector('textarea'), b = f.querySelector('button');
+    if (!t.value.trim()) { t.focus(); return App.toast('Escribe una explicación para el vecino.', 'alert'); }
+    b.disabled = true;
+    try { await ModIA.retirar(f.dataset.id, f.querySelector('select').value, t.value.trim()); App.toast('Retirada de la web.'); App.render(); }
+    catch (x) { b.disabled = false; App.toast(Cuentas.traducir(x), 'alert'); }
+  };
+});
+/* Tres pantallas separadas: lo que espera una decisión, lo que ya está en la web y la IA. */
+Views.moderacion = (params = [], query = {}) => {
   if (!Backend.activo || !Remoto.moderador) return Views.notFound();
+  const tab = params[0] || 'pendientes';
+  if (!['pendientes', 'publicadas', 'ia'].includes(tab)) return Views.notFound();
   const pend = _reports.filter(r => r.status === 'revision').sort((a, b) => a.createdAt - b.createdAt);
-  const coms = Remoto.comentariosPendientes, exps = Remoto.expulsiones;
+  const pub = getPublicReports(), coms = Remoto.comentariosPendientes, exps = Remoto.expulsiones;
+  const total = pend.length + coms.length + exps.length + ModIA.reclamaciones.length;
+  const grupo = (id, titulo, n, html) => (n ? `<section class="stack" style="gap:12px" aria-labelledby="${id}"><h2 id="${id}" class="mod-h">${titulo} · ${n}</h2>${html}</section>` : '');
+  const ver = Math.max(20, Number(query.ver) || 0);
+  const cuerpo = {
+    pendientes: () => (total ? grupo('mo-d', 'Denuncias', pend.length, pend.map(UI.modCard).join(''))
+      + grupo('mo-c', 'Comentarios', coms.length, coms.map(UI.modComentario).join(''))
+      + UI.reclamacionesIA()
+      + grupo('mo-e', 'Cuentas bloqueadas por fotos', exps.length, `<p class="muted">Han intentado subir dos fotos con marcas de IA o de retoque. Ya no pueden hacer nada; falta que confirmes la expulsión o la anules.</p>${exps.map(UI.expulsion).join('')}`)
+      : UI.empty('Nada pendiente', 'Cuando llegue una denuncia o un comentario, aparecerá aquí para que decidas.')),
+    publicadas: () => (pub.length ? `<p class="muted">Ya se ven en la web, de la más nueva a la más antigua.</p><ul class="mod-pubs">${pub.slice(0, ver).map(UI.modPublicada).join('')}</ul>
+      ${pub.length > ver ? `<a class="btn btn-secondary" href="#/moderacion/publicadas?ver=${ver + 20}">Ver más (quedan ${pub.length - ver})</a>` : ''}`
+      : UI.empty('Todavía no hay nada publicado', 'Aquí verás las incidencias que ya están en la web.')),
+    ia: () => (ModIA.panel ? UI.panelIA() + UI.ultimasIA() : UI.empty('No se puede mostrar', 'No hemos podido cargar los datos de la IA. Vuelve a intentarlo en un momento.'))
+  }[tab]();
+  const nombre = { pendientes: 'Pendientes', publicadas: 'Publicadas', ia: 'IA' };
   return {
-    title: 'Revisar · DenunciaTuCalle',
-    html: `<div class="wrap page stack" style="gap:24px;padding-top:24px">
+    title: `${nombre[tab]} · Revisar · DenunciaTuCalle`,
+    html: `<div class="wrap page mod-page">
       <h1>Revisar</h1>
-      ${UI.panelIA()}
-      ${UI.reclamacionesIA()}
-      ${exps.length ? `<section class="stack" style="gap:12px" aria-labelledby="mo-e"><h2 id="mo-e">Cuentas bloqueadas por fotos · ${exps.length}</h2>
-        <p class="muted">Han intentado subir dos fotos con marcas de IA o de retoque. Ya no pueden hacer nada; falta que confirmes la expulsión o la anules.</p>
-        ${exps.map(UI.expulsion).join('')}</section>` : ''}
-      <section class="stack" style="gap:12px" aria-labelledby="mo-d"><h2 id="mo-d">Denuncias · ${pend.length}</h2>
-        ${pend.length ? pend.map(r => `<div class="side-card stack" style="gap:10px">${UI.rowCard(r, ` · ${esc(publicName(r.uid))} · ${esc(relativeTime(r.createdAt))}`)}${UI.fotoCheck(r)}${UI.opinionIA('incidencia', r.id)}${UI.formModerar('inc', r.id, r.titulo)}</div>`).join('') : '<p class="muted">No hay denuncias pendientes.</p>'}
-      </section>
-      <section class="stack" style="gap:12px" aria-labelledby="mo-c"><h2 id="mo-c">Comentarios · ${coms.length}</h2>
-        ${coms.length ? coms.map(c => { const r = getReportById(c.incidencia); return `<div class="side-card stack" style="gap:10px"><p><strong>${esc(c.autor)}</strong> en <a href="#/incidencia/${esc(c.incidencia)}">${esc(r ? r.titulo : 'una incidencia')}</a><br>${esc(c.texto)}</p>${UI.opinionIA('comentario', c.id)}${UI.formModerar('com', c.id, 'comentario de ' + c.autor)}</div>`; }).join('') : '<p class="muted">No hay comentarios pendientes.</p>'}
-      </section>
-      ${UI.ultimasIA()}
+      <nav class="tabs" aria-label="Secciones de moderación">${[['pendientes', total], ['publicadas', pub.length], ['ia', null]].map(([id, n]) =>
+        `<a href="#/moderacion${id === 'pendientes' ? '' : '/' + id}"${id === tab ? ' aria-current="page"' : ''}>${nombre[id]}${n === null ? '' : ` <span class="count">${n}</span>`}</a>`).join('')}</nav>
+      <div class="stack" style="gap:28px">${cuerpo}</div>
     </div>`,
-    mount() { const m = document.getElementById('main'); UI.montarModeracion(m); UI.montarExpulsiones(m); UI.montarIA(m); }
+    mount() { const m = document.getElementById('main'); UI.montarModeracion(m); UI.montarExpulsiones(m); UI.montarRetirar(m); UI.montarIA(m, tab === 'pendientes'); }
   };
 };
 
