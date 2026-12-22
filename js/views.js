@@ -462,7 +462,7 @@ Views.incidencia = ([id]) => {
           </section>` : ''}
           ${mine ? `<section class="side-card"><h2>Tu denuncia</h2>
             ${r.status === 'revision' && !Backend.activo ? `<button type="button" class="btn btn-secondary" id="btn-demo-publish">Publicar ahora (solo en la demo)</button>` : ''}
-            ${r.status === 'rechazada' && Backend.activo ? `<p class="muted" id="motivo-np">Buscando el motivo…</p>` : ''}
+            ${Backend.activo && r.status !== 'revision' ? '<div class="stack" id="mis-decisiones" hidden></div>' : ''}
             <button type="button" class="btn btn-ghost" id="btn-delete" style="color:var(--danger)">${icon('trash2')}Retirar denuncia</button></section>` : ''}
           ${modera && (r.status === 'revision' || comPend.length) ? UI.moderacion(r, comPend) : ''}
         </aside>
@@ -478,8 +478,9 @@ Views.incidencia = ([id]) => {
       const dp = document.getElementById('btn-demo-publish'); if (dp) dp.onclick = () => { setStatus(r.id, 'abierta'); App.toast('Publicada (simulación de moderación).'); App.render(); };
       const dl = document.getElementById('btn-delete'); if (dl) dl.onclick = () => App.withdraw(r.id);
       if (modera) UI.montarModeracion(document.querySelector('.detail'));
-      const np = document.getElementById('motivo-np');
-      if (np) Remoto.motivoNoPublicada(r.id).then(d => { np.textContent = d ? `No se ha publicado: ${MOTIVOS[d.motivo] || 'otro motivo'}. ${d.explicacion}` : 'No se ha publicado porque no cumple las condiciones.'; }).catch(() => { np.textContent = ''; });
+      const md = document.getElementById('mis-decisiones');
+      if (md) Remoto.decisionesDe(r.id).then(ds => { ds = ds.filter(d => !isPublic(r) || d.objeto_tipo === 'foto' || d.reclamacion);
+        md.innerHTML = ds.map(d => UI.decision(d)).join(''); md.hidden = !ds.length; UI.montarDecisiones(md); }).catch(e => console.error('[Decisiones]', e));
     }
   };
 };
@@ -555,18 +556,21 @@ Views.moderacion = () => {
   return {
     title: 'Revisar · DenunciaTuCalle',
     html: `<div class="wrap page stack" style="gap:24px;padding-top:24px">
-      <h1>Revisar antes de publicar</h1>
+      <h1>Revisar</h1>
+      ${UI.panelIA()}
+      ${UI.reclamacionesIA()}
       ${exps.length ? `<section class="stack" style="gap:12px" aria-labelledby="mo-e"><h2 id="mo-e">Cuentas bloqueadas por fotos · ${exps.length}</h2>
         <p class="muted">Han intentado subir dos fotos con marcas de IA o de retoque. Ya no pueden hacer nada; falta que confirmes la expulsión o la anules.</p>
         ${exps.map(UI.expulsion).join('')}</section>` : ''}
       <section class="stack" style="gap:12px" aria-labelledby="mo-d"><h2 id="mo-d">Denuncias · ${pend.length}</h2>
-        ${pend.length ? pend.map(r => `<div class="side-card stack" style="gap:10px">${UI.rowCard(r, ` · ${esc(publicName(r.uid))} · ${esc(relativeTime(r.createdAt))}`)}${UI.fotoCheck(r)}${UI.formModerar('inc', r.id, r.titulo)}</div>`).join('') : '<p class="muted">No hay denuncias pendientes.</p>'}
+        ${pend.length ? pend.map(r => `<div class="side-card stack" style="gap:10px">${UI.rowCard(r, ` · ${esc(publicName(r.uid))} · ${esc(relativeTime(r.createdAt))}`)}${UI.fotoCheck(r)}${UI.opinionIA('incidencia', r.id)}${UI.formModerar('inc', r.id, r.titulo)}</div>`).join('') : '<p class="muted">No hay denuncias pendientes.</p>'}
       </section>
       <section class="stack" style="gap:12px" aria-labelledby="mo-c"><h2 id="mo-c">Comentarios · ${coms.length}</h2>
-        ${coms.length ? coms.map(c => { const r = getReportById(c.incidencia); return `<div class="side-card stack" style="gap:10px"><p><strong>${esc(c.autor)}</strong> en <a href="#/incidencia/${esc(c.incidencia)}">${esc(r ? r.titulo : 'una incidencia')}</a><br>${esc(c.texto)}</p>${UI.formModerar('com', c.id, 'comentario de ' + c.autor)}</div>`; }).join('') : '<p class="muted">No hay comentarios pendientes.</p>'}
+        ${coms.length ? coms.map(c => { const r = getReportById(c.incidencia); return `<div class="side-card stack" style="gap:10px"><p><strong>${esc(c.autor)}</strong> en <a href="#/incidencia/${esc(c.incidencia)}">${esc(r ? r.titulo : 'una incidencia')}</a><br>${esc(c.texto)}</p>${UI.opinionIA('comentario', c.id)}${UI.formModerar('com', c.id, 'comentario de ' + c.autor)}</div>`; }).join('') : '<p class="muted">No hay comentarios pendientes.</p>'}
       </section>
+      ${UI.ultimasIA()}
     </div>`,
-    mount() { const m = document.getElementById('main'); UI.montarModeracion(m); UI.montarExpulsiones(m); }
+    mount() { const m = document.getElementById('main'); UI.montarModeracion(m); UI.montarExpulsiones(m); UI.montarIA(m); }
   };
 };
 
@@ -622,11 +626,24 @@ Views.denunciar = () => {
       title: 'Denuncia enviada · DenunciaTuCalle',
       html: `<div class="wrap"><div class="flow">${head}<div class="done-box">
         <div class="done-ico">${icon('check')}</div>
-        <h2>Gracias. La revisaremos antes de publicarla.</h2>
-        <p class="muted" style="max-width:460px">Mientras está en revisión solo tú puedes verla. Te avisaremos cuando se publique y cada vez que cambie de estado.</p>
+        <h2 id="done-t">Gracias. La revisaremos antes de publicarla.</h2>
+        <p class="muted" id="done-p" role="status" style="max-width:460px">Mientras está en revisión solo tú puedes verla. Te avisaremos cuando se publique y cada vez que cambie de estado.</p>
         <div class="row" style="justify-content:center"><a class="btn btn-primary" href="#/incidencia/${esc(d.done)}">Ver mi denuncia</a><a class="btn btn-secondary" href="#/">Volver al inicio</a></div>
       </div></div></div>`,
-      mount() { App.draft = {}; }
+      mount() {
+        App.draft = {};
+        if (!Backend.activo) return;
+        ModIA.revisar({ tipo: 'incidencia', id: Number(d.done) }).then(async r => {
+          if (!r || !r.tuya) return;
+          await Remoto.cargar();
+          const t = document.getElementById('done-t'), p = document.getElementById('done-p');
+          if (!t) return;                                    // ya está en otra pantalla: lo verá en Avisos
+          const ok = r.tuya.resultado === 'publicar';
+          t.textContent = ok ? 'Gracias. Tu denuncia ya está publicada.' : r.tuya.resultado === 'duplicada' ? 'Otro vecino ya la había denunciado.' : 'No hemos podido publicarla.';
+          p.textContent = ok ? (r.tuya.sinFoto ? 'La hemos publicado sin la foto. En tu denuncia te explicamos por qué.' : 'Ya se ve en el mapa. Te avisaremos cuando cambie de estado.')
+            : r.tuya.resultado === 'duplicada' ? 'Hemos sumado tu apoyo a esa incidencia.' : 'En tu denuncia tienes el motivo. Puedes corregirlo y enviarla de nuevo, o pedir que la revise una persona.';
+        });
+      }
     };
   }
 
@@ -765,7 +782,8 @@ Views.denunciar = () => {
                 <p class="muted" id="pk-s2-txt"></p>
               </section>
               <section class="pk-step" id="pk-s3" aria-labelledby="pk-h3">
-                <h2 class="pk-h" id="pk-h3"><span class="pk-n" aria-hidden="true">3</span>Ayuda a encontrarlo <span class="hint">(opcional)</span></h2>
+                <h2 class="pk-h" id="pk-h3"><span class="pk-n" aria-hidden="true">3</span>Ayuda a encontrarlo</h2>
+                <p class="hint" id="h-donde">Escribe al menos una de las dos cosas.</p>
                 <div class="field"><label class="label" for="f-loc">Barrio, pedanía o aldea</label>
                   <input class="input" id="f-loc" maxlength="80" value="${esc(d.localidad || '')}" list="f-loc-list" aria-describedby="h-loc"><datalist id="f-loc-list"></datalist>
                   <span class="hint" id="h-loc">Déjalo vacío si está en el pueblo o ciudad principal. Te sugerimos las del Nomenclátor del INE.</span></div>
@@ -849,6 +867,10 @@ Views.denunciar = () => {
             const err = document.getElementById('pk-err');
             if (!pick.mun) { err.textContent = 'Busca tu municipio o usa tu ubicación para saber dónde está el problema.'; err.hidden = false; q.focus(); return; }
             if (pick.zoom < 15) { err.textContent = 'Acerca más el mapa hasta ver las calles y deja el pin sobre el punto exacto.'; err.hidden = false; return; }
+            const donde = `${locIn.value} ${dirIn.value}`.trim();
+            const falta = donde.length < 3 ? 'Escribe la calle, el barrio o una referencia para que se pueda encontrar.' : datosEvidentes(donde) ? AVISO_DATOS : '';
+            dirIn.setAttribute('aria-invalid', String(!!falta));
+            if (falta) { err.textContent = falta; err.hidden = false; dirIn.focus(); return; }
             markTuto();
             Object.assign(d, { coords: pick.coords, munId: pick.mun.id, municipio: pick.mun.name, via: 'mapa', precision: null,
               dir: dirIn.value.trim(), localidad: locIn.value.trim(), step: 2 });
@@ -887,19 +909,21 @@ Views.denunciar = () => {
             <input class="input" id="f-tit" maxlength="100" value="${esc(d.titulo || '')}" aria-describedby="h-tit e-tit" placeholder="Ej.: Bache profundo junto al paso de peatones">
             <span class="hint" id="h-tit">Una frase que se entienda sin ver la foto.</span><p class="error" id="e-tit" hidden></p></div>
           <div class="field"><label class="label" for="f-desc">Descripción <span class="hint">(opcional)</span></label>
-            <textarea class="input" id="f-desc" maxlength="600" placeholder="Desde cuándo pasa, a quién afecta…">${esc(d.desc || '')}</textarea></div>
+            <textarea class="input" id="f-desc" maxlength="600" aria-describedby="h-desc e-desc" placeholder="Desde cuándo pasa, a quién afecta…">${esc(d.desc || '')}</textarea>
+            <span class="hint" id="h-desc">Cuenta el problema, sin nombres, teléfonos ni matrículas.</span><p class="error" id="e-desc" hidden></p></div>
         </section>
         <section class="flow-section" aria-labelledby="sec-foto">
           <h2 class="sec-title" id="sec-foto">Foto <span class="hint">(opcional, pero ayuda mucho)</span></h2>
           ${UI.fotoCampo(d)}
         </section>
         ${d.via === 'gps' && !(d.dir && d.localidad) ? `<fieldset class="flow-section">
-          <legend class="sec-title">¿Dónde exactamente? <span class="hint">(opcional)</span></legend>
-          <p class="hint">No lo hemos reconocido del todo con tu ubicación.</p>
+          <legend class="sec-title">¿Dónde exactamente?</legend>
+          <p class="hint" id="h-donde">No lo hemos reconocido del todo con tu ubicación. Escribe al menos una de las dos cosas.</p>
           <div class="field"><label class="label" for="f-loc">Barrio, pedanía o aldea</label>
             <input class="input" id="f-loc" maxlength="80" value="${esc(d.localidad || '')}" list="f-loc-list"><datalist id="f-loc-list"></datalist></div>
           <div class="field"><label class="label" for="f-dir">Calle o referencia</label>
             <input class="input" id="f-dir" maxlength="120" value="${esc(d.dir || '')}" placeholder="Ej.: Calle Mayor, 12, frente a la farmacia" autocomplete="street-address"></div>
+          <p class="error" id="e-dir" hidden></p>
         </fieldset>` : ''}
         <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit">Continuar</button></div>
       </form></div>`,
@@ -940,6 +964,9 @@ Views.denunciar = () => {
           const setErr = (id, msg, field) => { const el = document.getElementById(id); el.textContent = msg || ''; el.hidden = !msg; if (field) field.setAttribute('aria-invalid', msg ? 'true' : 'false'); if (msg) errs.push(field || el); };
           setErr('e-cat', d.cat ? '' : 'Elige una categoría.', document.querySelector('input[name=cat]'));
           setErr('e-tit', d.titulo.length >= 8 ? '' : 'Escribe un título de al menos 8 caracteres.', document.getElementById('f-tit'));
+          if (datosEvidentes(d.titulo)) setErr('e-tit', AVISO_DATOS, document.getElementById('f-tit'));
+          setErr('e-desc', datosEvidentes(d.desc) ? AVISO_DATOS : '', document.getElementById('f-desc'));
+          if (dirIn) setErr('e-dir', `${d.dir} ${d.localidad}`.trim().length < 3 ? 'Escribe la calle, el barrio o una referencia para que se pueda encontrar.' : datosEvidentes(`${d.dir} ${d.localidad}`) ? AVISO_DATOS : '', dirIn);
           if (errs.length) { errs[0].focus(); return; }
           d.step = 3; App.render();
         };
@@ -1046,7 +1073,7 @@ Views.cuenta = ([tab = 'denuncias']) => {
     : UI.empty('Aún no has denunciado nada', 'Cuando envíes una denuncia, aquí verás su estado.', '<a class="btn btn-primary" href="#/denunciar">Denunciar</a>');
   if (tab === 'apoyadas') body = supported.length ? `<div class="cards">${supported.map(UI.card).join('')}</div>` : UI.empty('No apoyas ninguna causa todavía', 'Pulsa «Apoyo esta causa» en una incidencia para seguirla.', '<a class="btn btn-secondary" href="#/incidencias">Ver incidencias</a>');
   if (tab === 'guardadas') body = saved.length ? `<div class="cards">${saved.map(UI.card).join('')}</div>` : UI.empty('No tienes incidencias guardadas', 'Usa «Guardar» para tenerlas a mano.');
-  if (tab === 'avisos') body = notifs.length ? `<div>${notifs.map(n => `<a class="notif" href="#/incidencia/${esc(n.id)}"><span class="ico">${icon(n.icon)}</span><span><strong>${esc(n.text)}</strong><br><span class="muted" style="font-size:14px">${esc(n.title)} · ${esc(relativeTime(n.at))}</span></span></a>`).join('')}</div>`
+  if (tab === 'avisos') body = notifs.length ? `<div>${notifs.map(n => n.decision ? `<div class="notif">${UI.decision(n.decision, n.decision.objeto_tipo === 'comentario' ? 'tu comentario' : 'tu foto')}</div>` : `<a class="notif" href="#/incidencia/${esc(n.id)}"><span class="ico">${icon(n.icon)}</span><span><strong>${esc(n.text)}</strong><br><span class="muted" style="font-size:14px">${esc(n.title)} · ${esc(relativeTime(n.at))}</span></span></a>`).join('')}</div>`
     : UI.empty('No tienes avisos', 'Te avisaremos cuando tus denuncias cambien de estado o reciban comentarios.');
   if (tab === 'perfil') body = `<form class="stack" id="prof" style="max-width:520px" novalidate>
       <div class="field"><label class="label" for="p-name">Nombre</label><input class="input" id="p-name" maxlength="60" value="${esc(u.name)}" autocomplete="given-name"></div>
@@ -1081,7 +1108,7 @@ Views.cuenta = ([tab = 'denuncias']) => {
       <div style="padding-top:24px">${body}</div>
     </div>`,
     mount() {
-      if (tab === 'avisos') App.markNotificationsSeen();
+      if (tab === 'avisos') { App.markNotificationsSeen(); UI.montarDecisiones(document.getElementById('main')); }
       if (tab !== 'perfil') return;
       GeoPicker.mount('p-geo', 'p', { withLocalidad: false, value: u.munId });
       document.querySelectorAll('input[name=theme]').forEach(r => r.onchange = () => App.setTheme(r.value));

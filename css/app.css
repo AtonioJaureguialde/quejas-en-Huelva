@@ -800,3 +800,13 @@ fieldset.flow-section > legend.sec-title + * { clear: both; }
   .choice-grid { grid-template-columns: 1fr; }
 }
 .no-footer .site-footer { display: none; }
+
+/* Moderación con IA: decisiones que lee el vecino y examen del equipo */
+.decision + .decision { border-top: 1px solid var(--line); padding-top: 14px; }
+.notif .decision { flex: 1; min-width: 0; }
+.reclamar summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 700; color: var(--heading); text-decoration: underline; text-underline-offset: 3px; }
+.examen { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.examen li { display: flex; gap: 8px; }
+.examen svg { width: 18px; height: 18px; flex: none; margin-top: 2px; }
+.examen .ok svg { color: var(--st-resuelta-ink); }
+.examen .mal { color: var(--danger); font-weight: 600; }

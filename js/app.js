@@ -167,14 +167,14 @@ const App = (() => {
     setTimeout(() => el.remove(), 4200);
   }
 
-  function porRevisar() { return _reports.filter(r => r.status === 'revision').length + Remoto.comentariosPendientes.length + Remoto.expulsiones.length; }
+  function porRevisar() { return _reports.filter(r => r.status === 'revision').length + Remoto.comentariosPendientes.length + Remoto.expulsiones.length + ModIA.reclamaciones.length; }
   function seenAt() { try { return +localStorage.getItem('dtc3_seen_' + user.id) || 0; } catch (_) { return 0; } }
   function markNotificationsSeen() { try { localStorage.setItem('dtc3_seen_' + user.id, String(Date.now())); } catch (_) {} renderChrome(parse().name); }
 
   /* Avisos derivados de la actividad en mis denuncias. */
   function notifications() {
     if (!user) return [];
-    const out = [];
+    const out = ModIA.decisiones.filter(d => d.objeto_tipo !== 'incidencia').map(d => ({ decision: d, at: new Date(d.creada_en).getTime() }));
     _reports.filter(r => r.uid === user.id).forEach(r => {
       (r.historial || []).forEach((h, i) => {
         if (i === 0 && h.status !== 'abierta') return;
@@ -267,10 +267,19 @@ const App = (() => {
   function comment(id, text) {
     if (!requireUser('#/incidencia/' + id)) return;
     if (!String(text || '').trim()) return;
+    if (datosEvidentes(text)) { toast(AVISO_DATOS, 'alert'); return; }
     if (Backend.activo) {
       if (busy.has('co' + id)) return; busy.add('co' + id);
       Remoto.comentar(id, text)
-        .then(() => { toast('Comentario enviado. Se publicará cuando lo revisemos.'); render(); })
+        .then(async cid => {
+          toast('Comentario enviado. Se publicará cuando lo revisemos.'); render();
+          const r = await ModIA.revisar({ tipo: 'comentario', id: cid });
+          if (!r || !r.tuya) return;
+          await Remoto.cargar();
+          const escribiendo = document.activeElement && document.activeElement.matches('input, textarea');
+          if (!escribiendo && location.hash.startsWith('#/incidencia/' + id)) render();
+          toast(r.tuya.resultado === 'publicar' ? 'Tu comentario ya está publicado.' : 'No hemos publicado tu comentario. En Avisos tienes el motivo.', r.tuya.resultado === 'publicar' ? undefined : 'alert');
+        })
         .catch(e => toast(Cuentas.traducir(e), 'alert')).finally(() => busy.delete('co' + id));
       return;
     }

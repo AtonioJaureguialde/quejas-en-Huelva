@@ -65,6 +65,7 @@ const Remoto = (() => {
       ]);
     }
 
+    await ModIA.cargar(me, moderador);
     expulsiones = moderador ? (await sb().rpc('expulsiones_pendientes')).data || [] : [];
 
     const porId = new Map();
@@ -153,6 +154,7 @@ const Remoto = (() => {
     const { data, error } = await sb().from('comentarios').insert({ incidencia_id: Number(id), texto: texto.trim() }).select('id, creado_en').single();
     if (error) throw error;
     r$(id).comentarios.push({ id: 'c' + data.id, uid: App.user.id, text: texto.trim(), createdAt: ms(data.creado_en), pendiente: true });
+    return data.id;
   }
 
   async function retirar(id) {
@@ -228,11 +230,11 @@ const Remoto = (() => {
     await cargarSeguro();
   }
 
-  /* Motivo que vio moderación al no publicar una denuncia (el autor lo puede leer). */
-  async function motivoNoPublicada(id) {
-    const { data } = await sb().from('decisiones').select('motivo, explicacion, creada_en')
-      .eq('objeto_tipo', 'incidencia').eq('objeto_id', String(id)).eq('medida', 'no_publicar').order('creada_en', { ascending: false }).limit(1);
-    return data && data[0];
+  /* Decisiones sobre mi denuncia y sus fotos (el autor puede leerlas y reclamar). */
+  async function decisionesDe(id) {
+    const { data } = await sb().from('fotos').select('id').eq('incidencia_id', id);
+    const fotos = (data || []).map(f => f.id);
+    return ModIA.decisiones.filter(d => (d.objeto_tipo === 'incidencia' && d.objeto_id === String(id)) || (d.objeto_tipo === 'foto' && fotos.includes(d.objeto_id)));
   }
 
   /* Por qué está bloqueada mi cuenta (última decisión, con su explicación). */
@@ -243,7 +245,7 @@ const Remoto = (() => {
   }
 
   return {
-    cargar: cargarSeguro, motivoBloqueo, apoyar, guardar, comentar, retirar, denunciar, moderarIncidencia, moderarComentario, motivoNoPublicada, avisarFoto, resolverExpulsion,
+    cargar: cargarSeguro, motivoBloqueo, apoyar, guardar, comentar, retirar, denunciar, moderarIncidencia, moderarComentario, decisionesDe, avisarFoto, resolverExpulsion,
     get moderador() { return moderador; },
     get expulsiones() { return expulsiones; },
     get comentariosPendientes() { return pendientesComentarios; }
