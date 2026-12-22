@@ -2,6 +2,6 @@
 // La clave «publishable» / «anon» es PÚBLICA por diseño: lo que protege los datos son las
 // reglas RLS de supabase/migrations. NUNCA pongas aquí la clave «secret» / «service_role».
 window.DTC_CONFIG = {
-  supabaseUrl: '',   // p. ej. https://abcdefghijklmnop.supabase.co
-  supabaseKey: ''    // clave publishable (sb_publishable_…) o anon
+  supabaseUrl: 'https://kjudbpavpdzkbxnvphct.supabase.co',   // proyecto «denunciatucalle» (UE, Irlanda)
+  supabaseKey: 'sb_publishable_ZaMv8iYjBoa2YDgJaPQIvg_HkEu771-'  // publishable: pública por diseño
 };

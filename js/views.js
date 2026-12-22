@@ -915,20 +915,21 @@ Views.cuenta = ([tab = 'denuncias']) => {
       <div class="field"><label class="label" for="p-apodo">Apodo <span class="hint">(lo único que se ve en público)</span></label><input class="input" id="p-apodo" maxlength="30" value="${esc(u.apodo)}" autocomplete="nickname" aria-describedby="p-apodo-e"><p class="error" id="p-apodo-e" hidden></p></div>
       <div class="field"><span class="label" id="p-geo-l">Tu municipio</span><div class="geo-picker" id="p-geo" role="group" aria-labelledby="p-geo-l"></div></div>
       <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label" style="margin-bottom:8px">Tema</legend>
-        <div class="seg">${[['', 'Como el móvil'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}"${(App.theme() || '') === v ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
+        <div class="seg">${[['', 'Como el dispositivo'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}"${(App.theme() || '') === v ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
       <div class="row"><button class="btn btn-primary" type="submit">Guardar cambios</button><button class="btn btn-ghost" type="button" id="btn-logout">${icon('logout')}Cerrar sesión</button></div>
     </form>
     <section class="stack baja" aria-labelledby="baja-t" style="max-width:520px;margin-top:40px;gap:12px">
       <h2 id="baja-t" style="font-family:var(--font);font-size:18px">Borrar mi cuenta</h2>
-      <p class="muted">Se borran tu nombre, apellidos, apodo, correo y apoyos. Antes, elige qué hacer con tus denuncias:</p>
+      ${mine.length ? `<p class="muted">Se borran tu nombre, apellidos, apodo, correo y apoyos. Antes, elige qué hacer con tus denuncias:</p>
       <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="sr-only">Qué hacer con tus denuncias</legend>
         <div class="stack" style="gap:8px">
           <label class="choice"><input type="radio" name="baja" value="all" checked>${icon('check')}<span>Conservarlas<span class="choice-sub">Siguen publicadas como «${VECINO_VERIFICADO}», sin ningún dato tuyo.</span></span></label>
           <label class="choice"><input type="radio" name="baja" value="none">${icon('trash2')}<span>Eliminarlas todas</span></label>
-          <label class="choice"><input type="radio" name="baja" value="pick"${mine.length ? '' : ' disabled'}>${icon('list')}<span>Elegir cuáles eliminar</span></label>
+          <label class="choice"><input type="radio" name="baja" value="pick">${icon('list')}<span>Elegir cuáles eliminar</span></label>
         </div></fieldset>
       <fieldset class="field" id="baja-pick" hidden style="border:0;padding:0;margin:0"><legend class="label" style="margin-bottom:8px">Marca las que quieres eliminar</legend>
-        <div class="stack" style="gap:6px">${mine.map(r => `<label class="check"><input type="checkbox" name="baja-del" value="${esc(r.id)}"><span>${esc(r.titulo)} <span class="muted">· ${esc(ESTADOS[r.status] ? ESTADOS[r.status].label : '')}</span></span></label>`).join('')}</div></fieldset>
+        <div class="stack" style="gap:6px">${mine.map(r => `<label class="check"><input type="checkbox" name="baja-del" value="${esc(r.id)}"><span>${esc(r.titulo)} <span class="muted">· ${esc(ESTADOS[r.status] ? ESTADOS[r.status].label : '')}</span></span></label>`).join('')}</div></fieldset>`
+        : '<p class="muted">Se borran tu nombre, apellidos, apodo, correo y apoyos. No tienes denuncias.</p>'}
       <div class="row"><button type="button" class="btn btn-ghost" id="btn-baja" style="color:var(--danger)">${icon('trash2')}Borrar mi cuenta</button></div>
       <div class="notice" id="baja-ok" hidden>${icon('info')}<span>Esto no se puede deshacer. <button type="button" class="btn btn-ghost" id="btn-baja-ok" style="color:var(--danger)">Sí, borrar mi cuenta</button></span></div>
     </section>`;
@@ -950,20 +951,26 @@ Views.cuenta = ([tab = 'denuncias']) => {
         e.preventDefault();
         const g = GeoPicker.get('p');
         const apodo = document.getElementById('p-apodo').value.trim(), apE = document.getElementById('p-apodo-e');
-        const apErr = Views.apodoError(apodo, u.id);
+        const apErr = Backend.activo ? (APODO_RE.test(apodo) ? '' : 'El apodo debe tener de 3 a 30 letras, números, espacios, puntos o guiones (sin @).') : Views.apodoError(apodo, u.id);
         if (apErr) { apE.textContent = apErr; apE.hidden = false; document.getElementById('p-apodo').setAttribute('aria-invalid', 'true'); document.getElementById('p-apodo').focus(); return; }
-        App.user = updateUserProfile(u.id, { name: document.getElementById('p-name').value.trim() || u.name,
-          apellidos: document.getElementById('p-ape').value.trim() || u.apellidos, apodo, ...(g ? { munId: g.munId, municipio: g.municipio } : {}) });
+        const cambios = { name: document.getElementById('p-name').value.trim() || u.name,
+          apellidos: document.getElementById('p-ape').value.trim() || u.apellidos, apodo, ...(g ? { munId: g.munId, municipio: g.municipio } : {}) };
+        if (Backend.activo) {
+          Cuentas.guardarPerfil(cambios).then(() => { App.toast('Cambios guardados.'); App.render(); })
+            .catch(err => { apE.textContent = Cuentas.traducir(err); apE.hidden = false; document.getElementById('p-apodo').focus(); });
+          return;
+        }
+        App.user = updateUserProfile(u.id, cambios);
         App.toast('Cambios guardados.'); App.render();
       };
-      const pick = document.getElementById('baja-pick');
+      const pick = document.getElementById('baja-pick') || {};
       document.querySelectorAll('input[name=baja]').forEach(r => r.onchange = () => { pick.hidden = r.value !== 'pick' || !r.checked; });
       document.getElementById('btn-baja').onclick = () => { const ok = document.getElementById('baja-ok'); ok.hidden = false; document.getElementById('btn-baja-ok').focus(); };
       document.getElementById('btn-baja-ok').onclick = () => {
         const mode = (document.querySelector('input[name=baja]:checked') || {}).value || 'all';
         const del = [...document.querySelectorAll('input[name=baja-del]:checked')].map(x => x.value);
         const keep = mode === 'pick' ? mine.map(r => r.id).filter(id => !del.includes(id)) : mode;
-        App.deleteAccount(keep);
+        App.deleteAccount(keep, mine.map(r => r.id));
       };
     }
   };

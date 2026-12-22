@@ -104,6 +104,7 @@
 
 /* ═══════════ BASE ═══════════ */
 *, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }  /* que «hidden» gane siempre a display:flex de .notice, .stack… */
 html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 body {
   margin: 0; background: var(--bg); color: var(--ink);

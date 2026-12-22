@@ -41,4 +41,24 @@ Después de la beta: Astro, SEO por zona, bot de X.
 - `js/config.js`: URL del proyecto y clave **publishable/anon**. Vacío = modo demo. `js/backend.js` rechaza una clave secreta (`sb_secret_…` o JWT `service_role`) y sigue en demo.
 - `window.Backend` = `{ activo, cliente, motivo }`. Las vistas usarán `Backend.activo` para elegir entre Supabase y los datos locales.
 - `sw.js` no guarda en caché nada de `*.supabase.co` (datos privados y sesión).
-- CSP: `*.supabase.co` en `connect-src` (https y wss) e `img-src`. Al crear el proyecto, cambiar el comodín por su dirección exacta.
+- CSP: la dirección exacta del proyecto (`kjudbpavpdzkbxnvphct.supabase.co`) en `connect-src` (https y wss) e `img-src`.
+- Proyecto: `kjudbpavpdzkbxnvphct`, región West EU (Irlanda), creado el 19-12-2026 con los permisos automáticos de tablas nuevas desactivados y RLS automático activado.
+
+## Login e invitaciones (PR 2)
+
+- Migración `supabase/migrations/20261219000001_beta_login.sql`:
+  - `interno.ajustes` (`beta_cerrada`, `beta_plazas` = 10) e `interno.beta_invitados`. Un trigger antes de crear el usuario rechaza a quien no esté invitado (`BETA_CERRADA`) o si ya no quedan plazas (`BETA_LLENA`). Las plazas cuentan todas las cuentas, incluida la del admin.
+  - Con Google el perfil queda pendiente: `completar_perfil()`. Sin perfil, políticas restrictivas impiden denunciar, apoyar, comentar, guardar y reclamar.
+  - `apodo_disponible()` (para avisar antes de enviar), `borrar_mi_cuenta()` y, solo admin, `beta_invitar()`, `beta_quitar_invitacion()`, `beta_estado()`.
+  - Pruebas: `supabase/tests/02_beta.sql` (las ejecuta `probar.sh`).
+- Web: `js/auth.js` (`Cuentas`). Rutas `#/entrar[?crear=1]`, `#/recuperar`, `#/nueva-contrasena`, `#/completar-perfil`. Sin servidor configurado todo sigue como la demo.
+- Mientras los datos sigan en local (hasta el PR 3), las denuncias de una cuenta real se guardan solo en ese navegador.
+
+### Configuración en el panel de Supabase (una vez)
+
+1. *SQL Editor*: pegar entero `supabase/instalar-beta.sql` (migraciones + comunidades, provincias y municipios; lo genera `node scripts/territorio-sql.mjs --ligero`) y pulsar *Run*. Los límites de los municipios y las localidades se cargarán más adelante.
+2. *Authentication → URL Configuration*: *Site URL* = la dirección de la web; en *Redirect URLs* añadir esa dirección y la de las vistas previas, terminadas en `/**`.
+3. *Authentication → Providers → Email*: confirmar correo activado; contraseña mínima 8.
+4. *Authentication → Providers → Google*: client ID y secret de Google Cloud (el secret solo en el panel, nunca en el repo).
+5. *Authentication → SMTP*: Resend (el SMTP de serie solo envía al equipo de Supabase).
+6. Primer admin, en *SQL Editor*: `insert into interno.beta_invitados (email) values ('tu@correo');`, registrarse en la web y luego `insert into public.equipo select id, 'admin' from auth.users where email = 'tu@correo';`.
