@@ -672,25 +672,39 @@ Views.denunciar = () => {
   if (!App.user) { App.go('#/entrar?next=' + encodeURIComponent('#/denunciar')); return null; }
   if (App.user.suspendida) return Views.cuentaBloqueada();
   const d = App.draft;
-  const steps = ['Ubicación', 'Qué ocurre', 'Publicar'];
+  const steps = ['Ubicación', 'Qué ocurre'];
   const s = d.step || 1;
   const head = `<div class="flow-head">
-      <h1 id="flow-title">${d.done ? 'Denuncia enviada' : 'Denunciar'}</h1>
-      ${d.done ? '' : `<div><div class="progress-text"><span>Paso ${s} de 3 · ${steps[s - 1]}</span>${s < 3 ? `<span class="muted">Luego: ${steps[s].toLowerCase()}</span>` : ''}</div>
-      <div class="progress" role="progressbar" aria-label="Progreso" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${s}"><div style="width:${s * 33.4}%"></div></div></div>`}
+      <h1 id="flow-title">Denunciar</h1>
+      <div><div class="progress-text"><span>Paso ${s} de 2 · ${steps[s - 1]}</span>${s < 2 ? `<span class="muted">Luego: ${steps[s].toLowerCase()}</span>` : ''}</div>
+      <div class="progress" role="progressbar" aria-label="Progreso" aria-valuemin="1" aria-valuemax="2" aria-valuenow="${s}"><div style="width:${s * 50}%"></div></div></div>
     </div>`;
 
   if (d.done) {
+    const h = d.hecho, cat = getCat(h.cat);
     return {
       title: 'Denuncia enviada · DenunciaTuCalle',
-      html: `<div class="wrap"><div class="flow">${head}<div class="done-box">
-        <div class="done-ico">${icon('check')}</div>
-        <h2 id="done-t">Gracias. La revisaremos antes de publicarla.</h2>
-        <p class="muted" id="done-p" role="status" style="max-width:460px">Mientras está en revisión solo tú puedes verla. Te avisaremos cuando se publique y cada vez que cambie de estado.</p>
-        <div class="row" style="justify-content:center"><a class="btn btn-primary" href="#/incidencia/${esc(d.done)}">Ver mi denuncia</a><a class="btn btn-secondary" href="#/">Volver al inicio</a></div>
-      </div></div></div>`,
+      html: `<div class="wrap"><div class="flow done-box">
+        <div class="done-head"><div class="done-ico">${icon('check')}</div>
+          <h1 id="done-t" tabindex="-1">Denuncia enviada</h1>
+          <p class="muted" id="done-p" role="status">Gracias por cuidar tu calle.</p></div>
+        <div class="done-card">
+          ${h.foto ? `<img src="${esc(h.foto)}" alt="La foto que has enviado">` : `<div class="card-cat-ico" data-cat="${esc(cat.id)}" aria-hidden="true">${icon(cat.icon)}</div>`}
+          <div class="done-body"><span id="done-badge">${UI.badge('revision')}</span><h2>${esc(tituloAuto(h))}</h2>
+            <p class="done-place">${icon('pin')}<span>${esc([h.dir, h.localidad, h.municipio].filter(Boolean).join(' · '))}</span></p></div>
+        </div>
+        <section id="done-next" aria-labelledby="done-n"><h2 class="sec-title" id="done-n">Qué pasa ahora</h2>
+          <ol class="done-steps">
+            <li><span class="step-n">1</span><div><strong>La revisamos</strong><span>Comprobamos que no haya datos personales ni contenido falso. Mientras tanto, solo la ves tú.</span></div></li>
+            <li><span class="step-n">2</span><div><strong>Se publica en el mapa</strong><span>Te avisamos en tu cuenta.</span></div></li>
+            <li><span class="step-n">3</span><div><strong>Tus vecinos la apoyan</strong><span>Cuantos más apoyos, más visible.</span></div></li>
+          </ol></section>
+        <div class="flow-actions"><a class="btn btn-secondary btn-lg" href="#/">Ir al inicio</a><a class="btn btn-primary btn-lg" href="#/incidencia/${esc(d.done)}">Ver mi denuncia</a></div>
+      </div></div>`,
       mount() {
         App.draft = {};
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        document.getElementById('done-t').focus({ preventScroll: true });
         if (!Backend.activo) return;
         ModIA.revisar({ tipo: 'incidencia', id: Number(d.done) }).then(async r => {
           if (!r || !r.tuya) return;
@@ -698,7 +712,11 @@ Views.denunciar = () => {
           const t = document.getElementById('done-t'), p = document.getElementById('done-p');
           if (!t) return;                                    // ya está en otra pantalla: lo verá en Avisos
           const ok = r.tuya.resultado === 'publicar';
-          t.textContent = ok ? 'Gracias. Tu denuncia ya está publicada.' : r.tuya.resultado === 'duplicada' ? 'Otro vecino ya la había denunciado.' : 'No hemos podido publicarla.';
+          t.textContent = ok ? 'Tu denuncia ya está publicada' : r.tuya.resultado === 'duplicada' ? 'Otro vecino ya la había denunciado' : 'No hemos podido publicarla';
+          const rep = getReportById(String(d.done));
+          if (rep) document.getElementById('done-badge').innerHTML = UI.badge(rep.status);
+          document.getElementById('done-next').hidden = true;     // ya no hay nada que esperar
+          document.querySelector('.done-ico').hidden = !ok;
           p.textContent = ok ? (r.tuya.sinFoto ? 'La hemos publicado sin la foto. En tu denuncia te explicamos por qué.' : 'Ya se ve en el mapa. Te avisaremos cuando cambie de estado.')
             : r.tuya.resultado === 'duplicada' ? 'Hemos sumado tu apoyo a esa incidencia.' : 'En tu denuncia tienes el motivo. Puedes corregirlo y enviarla de nuevo, o pedir que la revise una persona.';
         });
@@ -957,6 +975,7 @@ Views.denunciar = () => {
     return {
       title: 'Denunciar · qué ocurre · DenunciaTuCalle',
       html: `<div class="wrap"><form class="flow" id="flow" novalidate>${head}
+        <p class="flow-place">${icon('pin')}<span>${esc([d.dir, d.localidad, d.municipio].filter(Boolean).join(' · '))}</span></p>
         <fieldset class="flow-section" aria-describedby="e-cat">
           <legend class="sec-title">¿Qué tipo de problema es?</legend>
           <div class="choice-grid">${CATEGORIAS.map(c => `<label class="choice" data-cat="${c.id}"><input type="radio" name="cat" value="${c.id}"${d.cat === c.id ? ' checked' : ''}><span class="cat-chip">${icon(c.icon)}</span>${esc(c.label)}</label>`).join('')}</div>
@@ -980,7 +999,8 @@ Views.denunciar = () => {
             <input class="input" id="f-dir" maxlength="120" value="${esc(d.dir || '')}" placeholder="Ej.: Calle Mayor, 12, frente a la farmacia" autocomplete="street-address"></div>
           <p class="error" id="e-dir" hidden></p>
         </fieldset>` : ''}
-        <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit">Continuar</button></div>
+        <p class="hint send-note">La revisamos antes de publicarla con tu apodo, <strong>${esc(App.user.apodo)}</strong>. No sustituye a una denuncia oficial ante el ayuntamiento o la policía. Al enviarla aceptas las <a href="#/condiciones/normas">normas de publicación</a>.</p>
+        <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit" id="btn-submit">Enviar denuncia</button></div>
       </form></div>`,
       mount() {
         const save = () => Object.assign(d, {
@@ -1000,7 +1020,8 @@ Views.denunciar = () => {
           save(); saveLoc(); d.fotoVia = via;
           const box = document.getElementById('photo-box');
           box.innerHTML = `<p class="photo-wait" role="status">${icon('camera')}Comprobando la foto…</p>`;
-          await App.addPhoto(file, origen);
+          d.comprobando = true;
+          try { await App.addPhoto(file, origen); } finally { d.comprobando = false; }
           if (App.draft !== d || d.step !== 2) return;       // se ha ido a otra pantalla mientras tanto
           save(); saveLoc();
           App.render();
@@ -1038,33 +1059,12 @@ Views.denunciar = () => {
           setErr('e-desc', d.desc.length < 10 ? 'Cuenta qué pasa con al menos 10 caracteres.' : datosEvidentes(d.desc) ? AVISO_DATOS : '', document.getElementById('f-desc'));
           if (dirIn) setErr('e-dir', `${d.dir} ${d.localidad}`.trim().length < 3 ? 'Escribe la calle, el barrio o una referencia para que se pueda encontrar.' : datosEvidentes(`${d.dir} ${d.localidad}`) ? AVISO_DATOS : '', dirIn);
           if (errs.length) { errs[0].focus(); return; }
-          d.step = 3; App.render();
+          if (d.comprobando) return App.toast('Espera un momento: estamos comprobando la foto.', 'info');
+          App.submitReport();
         };
       }
     };
   }
-
-  // Paso 3
-  const u = App.user, cat = getCat(d.cat), ch = GEO.chainOf(d.munId);
-  return {
-    title: 'Denunciar · publicar · DenunciaTuCalle',
-    html: `<div class="wrap"><form class="flow" id="flow">${head}
-      <dl class="review">
-        <dt>Autor</dt><dd>${esc(u.apodo)} <span class="muted" style="font-weight:500">(tu apodo; tu nombre y tu correo no se publican)</span></dd>
-        <dt>Dónde</dt><dd>${esc([d.dir, d.localidad, d.municipio].filter(Boolean).join(' · '))}${ch ? `<br><span class="muted" style="font-weight:500">${esc(ch.prov.name)} · ${esc(ch.ccaa.name)}</span>` : ''}</dd>
-        <dt>Categoría</dt><dd>${esc(cat.label)}</dd>
-        <dt>Foto</dt><dd>${d.foto ? 'Sí' : 'No'}</dd>
-        <dt>Qué pasa</dt><dd>${esc(d.desc)}</dd>
-        <dt>Título</dt><dd>${esc(tituloAuto(d))} <span class="muted" style="font-weight:500">(lo ponemos nosotros)</span></dd>
-      </dl>
-      <div class="notice">${icon('info')}<span>Antes de publicarla, el equipo revisa que no haya datos personales ni contenido falso u ofensivo. Una denuncia aquí no sustituye a una denuncia formal ante el ayuntamiento o la policía. Al enviarla aceptas las <a href="#/condiciones/normas">normas de publicación</a>.</span></div>
-      <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit" id="btn-submit">Enviar denuncia</button></div>
-    </form></div>`,
-    mount() {
-      document.getElementById('btn-back').onclick = () => { d.step = 2; App.render(); };
-      document.getElementById('flow').onsubmit = e => { e.preventDefault(); App.submitReport(); };
-    }
-  };
 };
 
 /* Valida un apodo; devuelve el mensaje de error o '' si vale. */

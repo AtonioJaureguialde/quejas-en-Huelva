@@ -307,18 +307,19 @@ const App = (() => {
     go('#/denunciar');
   }
   async function submitReport() {
-    const d = app.draft;
+    const d = app.draft, hecho = { ...d };       // copia: lo que se toque mientras se envía ya no cuenta
     if (Backend.activo) {
       if (d.enviando) return;
       d.enviando = true;
-      const btn = document.getElementById('btn-submit'); if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+      const btn = document.getElementById('btn-submit'); if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = 'Enviando…'; }
       try {
-        const res = await Remoto.denunciar(d);
-        app.draft = { done: res.id };
+        const res = await Remoto.denunciar(hecho);
+        if (res.fotoFallida) hecho.foto = null;
+        app.draft = { done: res.id, hecho };
         if (res.fotoFallida) toast('La denuncia se ha enviado, pero la foto no se ha podido subir.', 'alert');
         render();
       } catch (e) {
-        d.enviando = false; if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+        d.enviando = false; if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.textContent = 'Enviar denuncia'; }
         toast(Cuentas.traducir(e), 'alert');
       }
       return;
@@ -329,7 +330,7 @@ const App = (() => {
       foto: d.foto || null, uid: user.id, status: 'revision', createdAt: Date.now(),
       apoyos: 0, apoyadosPor: [], comentarios: []
     });
-    app.draft = { done: r.id };
+    app.draft = { done: r.id, hecho };
     render();
   }
 
