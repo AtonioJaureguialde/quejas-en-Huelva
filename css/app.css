@@ -632,6 +632,10 @@ fieldset.flow-section > legend.sec-title + * { clear: both; }
 .photo-ico { width: 48px; height: 48px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
 .photo-drop svg { width: 22px; height: 22px; }
 /* Foto comprobada (js/fotos.js) */
+.photo-alert { border: 2px solid currentColor; scroll-margin: 90px; }
+.photo-alert strong { display: block; font-size: 16px; font-weight: 800; }
+.photo-alert p { margin: 4px 0 0; color: var(--ink); font-weight: 500; }
+.photo-alert .btn { margin-top: 12px; }
 .photo-opts { display: grid; gap: 10px; }
 .photo-opts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .photo-opts .photo-drop { position: relative; text-align: center; }
@@ -650,7 +654,7 @@ fieldset.flow-section > legend.sec-title + * { clear: both; }
 .review dt { color: var(--muted); font-weight: 600; }
 .review dd { margin: 0; font-weight: 700; }
 .notice { display: flex; gap: 10px; padding: 14px; border-radius: var(--r); background: var(--blue-soft); color: var(--blue-ink); font-size: 14px; font-weight: 600; }
-.notice.warn { background: var(--gray-soft); color: var(--gray-ink); }
+.notice.warn { background: var(--accent-soft); color: var(--accent-ink); }
 .notice.danger { background: var(--st-abierta-soft); color: var(--st-abierta-ink); }
 .notice svg { width: 20px; height: 20px; flex: none; }
 .done-box { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 48px 0; }
