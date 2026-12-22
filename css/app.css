@@ -627,6 +627,7 @@ fieldset.flow-section > legend.sec-title + * { clear: both; }
 .gps-wait p { margin: 0; }
 .spinner { width: 36px; height: 36px; border-radius: 50%; border: 4px solid var(--surface-3); border-top-color: var(--accent); animation: spin .9s linear infinite; margin-bottom: 8px; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.extracto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-size: 14px; font-weight: 500; line-height: 1.45; color: var(--ink); }
 .photo-drop { min-height: 132px; border: 2px dashed var(--line-strong); border-radius: var(--r); background: var(--field); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px; cursor: pointer; color: var(--heading); transition: border-color .15s, background .15s; }
 .photo-drop:hover { border-color: var(--accent); }
 .photo-ico { width: 48px; height: 48px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); display: flex; align-items: center; justify-content: center; margin-bottom: 4px; }
@@ -639,6 +640,7 @@ fieldset.flow-section > legend.sec-title + * { clear: both; }
 .photo-opts { display: grid; gap: 10px; }
 .photo-opts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .photo-opts .photo-drop { position: relative; text-align: center; }
+button.photo-drop { font: inherit; }
 .photo-opts .photo-drop:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 .photo-ok { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--st-resuelta-ink); font-size: 14px; font-weight: 700; }
 .photo-ok svg { width: 18px; height: 18px; flex: none; }
@@ -650,14 +652,27 @@ fieldset.flow-section > legend.sec-title + * { clear: both; }
 .photo-preview button { position: absolute; top: 8px; right: 8px; }
 .flow-actions { display: flex; gap: 10px; }
 .flow-actions .btn { flex: 1; }
-.review { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 18px; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 15px; }
-.review dt { color: var(--muted); font-weight: 600; }
-.review dd { margin: 0; font-weight: 700; }
 .notice { display: flex; gap: 10px; padding: 14px; border-radius: var(--r); background: var(--blue-soft); color: var(--blue-ink); font-size: 14px; font-weight: 600; }
 .notice.warn { background: var(--accent-soft); color: var(--accent-ink); }
 .notice.danger { background: var(--st-abierta-soft); color: var(--st-abierta-ink); }
 .notice svg { width: 20px; height: 20px; flex: none; }
-.done-box { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 48px 0; }
+.flow-place { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.flow-place svg, .done-place svg { width: 20px; height: 20px; flex: none; margin-top: 2px; color: var(--accent-ink); }
+.send-note { margin: 0; }
+.send-note a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.done-head { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.done-head h1 { font-size: 32px; }
+.done-head h1:focus { outline: none; }
+.done-card { border: 1px solid var(--section-line); border-radius: var(--r-lg); background: var(--section); overflow: hidden; }
+.done-card > img { display: block; width: 100%; height: 220px; object-fit: cover; }
+.done-body { padding: 18px 20px 20px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.done-body h2 { font-size: 22px; line-height: 1.3; overflow-wrap: anywhere; }
+.done-place { display: flex; gap: 8px; margin: 0; overflow-wrap: anywhere; }
+.done-steps { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 16px; }
+.done-steps li { display: flex; gap: 14px; }
+.done-steps .step-n { flex: none; }
+.done-steps strong, .done-steps div > span { display: block; }
+.done-steps div > span { color: var(--muted); font-size: 15px; }
 .done-ico { width: 72px; height: 72px; border-radius: 50%; background: var(--green-soft); color: var(--green-ink); display: flex; align-items: center; justify-content: center; }
 .done-ico svg { width: 36px; height: 36px; }
 

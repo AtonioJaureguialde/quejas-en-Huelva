@@ -13,6 +13,8 @@ const UI = {
   media(r, cls = 'card-media') {
     return `<div class="${cls}">${r.foto ? `<img src="${esc(r.foto)}" alt="" loading="lazy">` : icon('image')}</div>`;
   },
+  /* Con título automático, las listas enseñan también el principio de la descripción: es lo que distingue una de otra. */
+  extracto(r) { return r.desc && esTituloAuto(r.titulo) ? `<span class="extracto">${esc(r.desc)}</span>` : ''; },
   place(r) { return esc(r.localidad ? `${r.localidad}, ${r.municipio}` : r.municipio); },
   card(r) {
     const cat = getCat(r.cat);
@@ -20,21 +22,21 @@ const UI = {
       ${r.foto ? UI.media(r) : `<div class="card-cat-ico" data-cat="${esc(cat.id)}" aria-hidden="true">${icon(cat.icon)}</div>`}
       <div class="card-body">
         <div class="card-top">${UI.badge(r.status)}<span class="card-cat">${esc(cat.label)}</span></div>
-        <h3 class="card-title">${esc(r.titulo)}</h3>
+        <h3 class="card-title">${esc(r.titulo)}</h3>${UI.extracto(r)}
         <div class="card-meta">${UI.place(r)} · ${esc(relativeTime(r.createdAt))} · <strong>${r.apoyos || 0} apoyos</strong></div>
       </div></a>`;
   },
   rowCard(r, extra = '') {
     return `<a class="row-card" href="#/incidencia/${esc(r.id)}">
       <div class="thumb">${r.foto ? `<img src="${esc(r.foto)}" alt="">` : icon(getCat(r.cat).icon)}</div>
-      <div class="col">${UI.badge(r.status)}<h3>${esc(r.titulo)}</h3>
+      <div class="col">${UI.badge(r.status)}<h3>${esc(r.titulo)}</h3>${UI.extracto(r)}
       <div class="meta">${UI.place(r)} · ${r.apoyos || 0} apoyos${extra}</div></div></a>`;
   },
   listItem(r) {
     const cat = getCat(r.cat);
     return `<li><a class="list-item" href="#/incidencia/${esc(r.id)}">
       <span class="dot ${esc(r.status)}" aria-hidden="true"></span>
-      <span><strong>${esc(r.titulo)}</strong>
+      <span><strong>${esc(r.titulo)}</strong>${UI.extracto(r)}
       <span class="meta">${esc(ESTADOS[r.status]?.label)} · ${esc(cat.label)} · ${UI.place(r)} · ${r.apoyos || 0} apoyos</span></span></a></li>`;
   },
   legend() {
@@ -628,21 +630,22 @@ Views.moderacion = (params = [], query = {}) => {
   };
 };
 
-/* Foto de la denuncia. Con el móvil: hacerla ahora (vale la ubicación del móvil) o elegirla de la
-   galería (si no lleva su ubicación, se acepta y lo ve moderación). En el ordenador, solo elegirla. */
+/* Foto de la denuncia. Con el móvil: hacerla ahora (vale la ubicación del móvil) o elegir una ya hecha.
+   En el ordenador, solo elegirla. Si lleva o no ubicación no se le dice al vecino: es una pista para moderación (UI.fotoCheck). */
 UI.fotoCampo = d => {
   const movil = matchMedia('(pointer: coarse)').matches;
-  // El selector de fotos de Android quita la ubicación; con este tipo extra, Chrome abre el de archivos, que la conserva.
-  const tipos = /Android/i.test(navigator.userAgent) ? 'image/*,application/octet-stream' : 'image/*';
+  // En Android, la galería quita la ubicación de la foto: se abre «Archivos», que suele conservarla (docs/FOTOS.md).
+  const android = /Android/i.test(navigator.userAgent);
+  const elegir = `<span class="photo-ico">${icon('image')}</span><strong>Elegir una foto</strong><span class="hint">Hecha a menos de 1 km del punto</span>`;
   const msg = d.fotoMsg;
   if (d.foto) return `<div id="photo-box"><div class="photo-preview"><img src="${esc(d.foto)}" alt="Foto seleccionada"><button type="button" class="btn btn-secondary" id="photo-del">Quitar</button></div></div>
-    ${d.fotoInfo.gps ? `<p class="photo-ok" id="photo-res" role="status" tabindex="-1">${icon('check')}<span>Ubicación comprobada: ${d.fotoInfo.origen === 'camara' && d.fotoInfo.metros < 10 ? 'junto al punto' : `a ${Fotos.texto(d.fotoInfo.metros)} del punto`}.</span></p>`
-      : `<div class="notice warn photo-alert" id="photo-res" role="alert" tabindex="-1">${icon('alert')}<div><strong>Foto sin ubicación: queda pendiente de revisión</strong><p>Puedes enviarla, pero no sabemos dónde se hizo y habrá que comprobarla antes de publicar tu denuncia. ${movil ? 'Para evitarlo, quítala y haz la foto ahora, si estás junto al problema.' : 'Para evitarlo, usa la foto original de la cámara, con la ubicación activada.'}</p></div></div>`}`;
+    <p class="sr-only" id="photo-res" role="status" tabindex="-1">Foto añadida</p>`;
   const titulo = msg && ({ lejos: 'Foto bloqueada: está demasiado lejos', manipulada: 'Foto bloqueada: no es una foto original' }[msg.codigo] || 'No hemos podido usar esa foto');
   return `${msg ? `<div class="notice danger photo-alert" id="photo-res" role="alert" tabindex="-1">${icon('alert')}<div><strong>${titulo}</strong><p>${esc(msg.texto)}</p>${msg.codigo === 'lejos' ? '<button type="button" class="btn btn-secondary" id="photo-punto">Corregir el punto</button>' : ''}</div></div>` : ''}
     <div id="photo-box" class="photo-opts${movil ? ' two' : ''}">
       ${movil ? `<label class="photo-drop"><span class="photo-ico">${icon('camera')}</span><strong>Hacer foto ahora</strong><span class="hint">Si estás junto al problema</span><input type="file" id="f-cam" accept="image/*" capture="environment" class="sr-only"></label>` : ''}
-      <label class="photo-drop"><span class="photo-ico">${icon('image')}</span><strong>Elegir una foto</strong><span class="hint">Hecha a menos de 1 km del punto</span><input type="file" id="f-photo" accept="${tipos}" class="sr-only"></label>
+      ${android ? `<button type="button" class="photo-drop" id="photo-files">${elegir}</button><input type="file" id="f-file" accept="image/*,application/octet-stream" hidden>`
+        : `<label class="photo-drop">${elegir}<input type="file" id="f-photo" accept="image/*" class="sr-only"></label>`}
     </div>
     <ul class="photo-rules hint">
       <li>Tiene que ser real: con fotos hechas o editadas con IA o retocadas <strong>bloqueamos la cuenta a la segunda</strong>.</li>
@@ -668,25 +671,39 @@ Views.denunciar = () => {
   if (!App.user) { App.go('#/entrar?next=' + encodeURIComponent('#/denunciar')); return null; }
   if (App.user.suspendida) return Views.cuentaBloqueada();
   const d = App.draft;
-  const steps = ['Ubicación', 'Qué ocurre', 'Publicar'];
+  const steps = ['Ubicación', 'Qué ocurre'];
   const s = d.step || 1;
   const head = `<div class="flow-head">
-      <h1 id="flow-title">${d.done ? 'Denuncia enviada' : 'Denunciar'}</h1>
-      ${d.done ? '' : `<div><div class="progress-text"><span>Paso ${s} de 3 · ${steps[s - 1]}</span>${s < 3 ? `<span class="muted">Luego: ${steps[s].toLowerCase()}</span>` : ''}</div>
-      <div class="progress" role="progressbar" aria-label="Progreso" aria-valuemin="1" aria-valuemax="3" aria-valuenow="${s}"><div style="width:${s * 33.4}%"></div></div></div>`}
+      <h1 id="flow-title">Denunciar</h1>
+      <div><div class="progress-text"><span>Paso ${s} de 2 · ${steps[s - 1]}</span>${s < 2 ? `<span class="muted">Luego: ${steps[s].toLowerCase()}</span>` : ''}</div>
+      <div class="progress" role="progressbar" aria-label="Progreso" aria-valuemin="1" aria-valuemax="2" aria-valuenow="${s}"><div style="width:${s * 50}%"></div></div></div>
     </div>`;
 
   if (d.done) {
+    const h = d.hecho, cat = getCat(h.cat);
     return {
       title: 'Denuncia enviada · DenunciaTuCalle',
-      html: `<div class="wrap"><div class="flow">${head}<div class="done-box">
-        <div class="done-ico">${icon('check')}</div>
-        <h2 id="done-t">Gracias. La revisaremos antes de publicarla.</h2>
-        <p class="muted" id="done-p" role="status" style="max-width:460px">Mientras está en revisión solo tú puedes verla. Te avisaremos cuando se publique y cada vez que cambie de estado.</p>
-        <div class="row" style="justify-content:center"><a class="btn btn-primary" href="#/incidencia/${esc(d.done)}">Ver mi denuncia</a><a class="btn btn-secondary" href="#/">Volver al inicio</a></div>
-      </div></div></div>`,
+      html: `<div class="wrap"><div class="flow done-box">
+        <div class="done-head"><div class="done-ico">${icon('check')}</div>
+          <h1 id="done-t" tabindex="-1">Denuncia enviada</h1>
+          <p class="muted" id="done-p" role="status">Gracias por cuidar tu calle.</p></div>
+        <div class="done-card">
+          ${h.foto ? `<img src="${esc(h.foto)}" alt="La foto que has enviado">` : `<div class="card-cat-ico" data-cat="${esc(cat.id)}" aria-hidden="true">${icon(cat.icon)}</div>`}
+          <div class="done-body"><span id="done-badge">${UI.badge('revision')}</span><h2>${esc(tituloAuto(h))}</h2>
+            <p class="done-place">${icon('pin')}<span>${esc([h.dir, h.localidad, h.municipio].filter(Boolean).join(' · '))}</span></p></div>
+        </div>
+        <section id="done-next" aria-labelledby="done-n"><h2 class="sec-title" id="done-n">Qué pasa ahora</h2>
+          <ol class="done-steps">
+            <li><span class="step-n">1</span><div><strong>La revisamos</strong><span>Comprobamos que no haya datos personales ni contenido falso. Mientras tanto, solo la ves tú.</span></div></li>
+            <li><span class="step-n">2</span><div><strong>Se publica en el mapa</strong><span>Te avisamos en tu cuenta.</span></div></li>
+            <li><span class="step-n">3</span><div><strong>Tus vecinos la apoyan</strong><span>Cuantos más apoyos, más visible.</span></div></li>
+          </ol></section>
+        <div class="flow-actions"><a class="btn btn-secondary btn-lg" href="#/">Ir al inicio</a><a class="btn btn-primary btn-lg" href="#/incidencia/${esc(d.done)}">Ver mi denuncia</a></div>
+      </div></div>`,
       mount() {
         App.draft = {};
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        document.getElementById('done-t').focus({ preventScroll: true });
         if (!Backend.activo) return;
         ModIA.revisar({ tipo: 'incidencia', id: Number(d.done) }).then(async r => {
           if (!r || !r.tuya) return;
@@ -694,7 +711,11 @@ Views.denunciar = () => {
           const t = document.getElementById('done-t'), p = document.getElementById('done-p');
           if (!t) return;                                    // ya está en otra pantalla: lo verá en Avisos
           const ok = r.tuya.resultado === 'publicar';
-          t.textContent = ok ? 'Gracias. Tu denuncia ya está publicada.' : r.tuya.resultado === 'duplicada' ? 'Otro vecino ya la había denunciado.' : 'No hemos podido publicarla.';
+          t.textContent = ok ? 'Tu denuncia ya está publicada' : r.tuya.resultado === 'duplicada' ? 'Otro vecino ya la había denunciado' : 'No hemos podido publicarla';
+          const rep = getReportById(String(d.done));
+          if (rep) document.getElementById('done-badge').innerHTML = UI.badge(rep.status);
+          document.getElementById('done-next').hidden = true;     // ya no hay nada que esperar
+          document.querySelector('.done-ico').hidden = !ok;
           p.textContent = ok ? (r.tuya.sinFoto ? 'La hemos publicado sin la foto. En tu denuncia te explicamos por qué.' : 'Ya se ve en el mapa. Te avisaremos cuando cambie de estado.')
             : r.tuya.resultado === 'duplicada' ? 'Hemos sumado tu apoyo a esa incidencia.' : 'En tu denuncia tienes el motivo. Puedes corregirlo y enviarla de nuevo, o pedir que la revise una persona.';
         });
@@ -953,23 +974,20 @@ Views.denunciar = () => {
     return {
       title: 'Denunciar · qué ocurre · DenunciaTuCalle',
       html: `<div class="wrap"><form class="flow" id="flow" novalidate>${head}
+        <p class="flow-place">${icon('pin')}<span>${esc([d.dir, d.localidad, d.municipio].filter(Boolean).join(' · '))}</span></p>
         <fieldset class="flow-section" aria-describedby="e-cat">
           <legend class="sec-title">¿Qué tipo de problema es?</legend>
           <div class="choice-grid">${CATEGORIAS.map(c => `<label class="choice" data-cat="${c.id}"><input type="radio" name="cat" value="${c.id}"${d.cat === c.id ? ' checked' : ''}><span class="cat-chip">${icon(c.icon)}</span>${esc(c.label)}</label>`).join('')}</div>
           <p class="error" id="e-cat" hidden></p>
         </fieldset>
-        <section class="flow-section" aria-labelledby="sec-desc">
-          <h2 class="sec-title" id="sec-desc">Cuéntanos qué pasa</h2>
-          <div class="field"><label class="label" for="f-tit">Título</label>
-            <input class="input" id="f-tit" maxlength="100" value="${esc(d.titulo || '')}" aria-describedby="h-tit e-tit" placeholder="Ej.: Bache profundo junto al paso de peatones">
-            <span class="hint" id="h-tit">Una frase que se entienda sin ver la foto.</span><p class="error" id="e-tit" hidden></p></div>
-          <div class="field"><label class="label" for="f-desc">Descripción <span class="hint">(opcional)</span></label>
-            <textarea class="input" id="f-desc" maxlength="600" aria-describedby="h-desc e-desc" placeholder="Desde cuándo pasa, a quién afecta…">${esc(d.desc || '')}</textarea>
-            <span class="hint" id="h-desc">Cuenta el problema, sin nombres, teléfonos ni matrículas.</span><p class="error" id="e-desc" hidden></p></div>
-        </section>
         <section class="flow-section" aria-labelledby="sec-foto">
           <h2 class="sec-title" id="sec-foto">Foto <span class="hint">(opcional, pero ayuda mucho)</span></h2>
           ${UI.fotoCampo(d)}
+        </section>
+        <section class="flow-section">
+          <div class="field"><h2 class="sec-title"><label for="f-desc">¿Qué pasa?</label></h2>
+            <textarea class="input" id="f-desc" maxlength="600" required aria-describedby="h-desc e-desc" placeholder="Ej.: Hay un bache profundo junto al paso de peatones. Lleva así un mes.">${esc(d.desc || '')}</textarea>
+            <span class="hint" id="h-desc">Cuenta el problema, sin nombres, teléfonos ni matrículas.</span><p class="error" id="e-desc" hidden></p></div>
         </section>
         ${d.via === 'gps' && !(d.dir && d.localidad) ? `<fieldset class="flow-section">
           <legend class="sec-title">¿Dónde exactamente?</legend>
@@ -980,12 +998,13 @@ Views.denunciar = () => {
             <input class="input" id="f-dir" maxlength="120" value="${esc(d.dir || '')}" placeholder="Ej.: Calle Mayor, 12, frente a la farmacia" autocomplete="street-address"></div>
           <p class="error" id="e-dir" hidden></p>
         </fieldset>` : ''}
-        <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit">Continuar</button></div>
+        <p class="hint send-note">La revisamos antes de publicarla con tu apodo, <strong>${esc(App.user.apodo)}</strong>. No sustituye a una denuncia oficial ante el ayuntamiento o la policía. Al enviarla aceptas las <a href="#/condiciones/normas">normas de publicación</a>.</p>
+        <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit" id="btn-submit">Enviar denuncia</button></div>
       </form></div>`,
       mount() {
         const save = () => Object.assign(d, {
           cat: (document.querySelector('input[name=cat]:checked') || {}).value || d.cat,
-          titulo: document.getElementById('f-tit').value.trim(), desc: document.getElementById('f-desc').value.trim()
+          desc: document.getElementById('f-desc').value.trim()
         });
         const locIn = document.getElementById('f-loc'), dirIn = document.getElementById('f-dir');
         const saveLoc = () => {
@@ -995,64 +1014,63 @@ Views.denunciar = () => {
           if (hit) [d.localidad, d.locId] = hit; else { d.localidad = locIn.value.trim(); d.locId = ''; }
         };
         if (locIn) GEO.fillLocalidades(document.getElementById('f-loc-list'), d.munId);
-        const elegir = async (input, origen) => {
-          const file = input.files && input.files[0];
+        const elegir = async (file, origen) => {
           if (!file) return;
           save(); saveLoc();
           const box = document.getElementById('photo-box');
           box.innerHTML = `<p class="photo-wait" role="status">${icon('camera')}Comprobando la foto…</p>`;
-          await App.addPhoto(file, origen);
+          d.comprobando = true;
+          try { await App.addPhoto(file, origen); } finally { d.comprobando = false; }
           if (App.draft !== d || d.step !== 2) return;       // se ha ido a otra pantalla mientras tanto
           save(); saveLoc();
           App.render();
           const res = document.getElementById('photo-res');
           const img = document.querySelector('#photo-box img');
           if (img) await img.decode().catch(() => {});       // con su alto ya puesto, para que el aviso no quede tapado
-          if (res) { res.focus({ preventScroll: true }); res.scrollIntoView({ block: 'center' }); }
+          if (res) { res.focus({ preventScroll: true }); (img ? document.getElementById('photo-box') : res).scrollIntoView({ block: 'center' }); }
         };
         const cam = document.getElementById('f-cam'), gal = document.getElementById('f-photo');
-        if (cam) cam.onchange = () => elegir(cam, 'camara');
-        if (gal) gal.onchange = () => elegir(gal, 'galeria');
+        if (cam) cam.onchange = () => elegir(cam.files[0], 'camara');
+        if (gal) gal.onchange = () => elegir(gal.files[0], 'galeria');
+        const arch = document.getElementById('photo-files'), archIn = document.getElementById('f-file');
+        if (arch) {
+          archIn.onchange = () => elegir(archIn.files[0], 'galeria');
+          arch.onclick = async () => {
+            if (!window.showOpenFilePicker) return archIn.click();
+            let file;
+            try {   // en Chrome abre Archivos directamente, sin ofrecer la cámara
+              const [h] = await showOpenFilePicker({ excludeAcceptAllOption: true, types: [{ description: 'Fotos', accept: {
+                'image/jpeg': ['.jpg', '.jpeg'], 'image/png': ['.png'], 'image/webp': ['.webp'], 'image/heic': ['.heic'], 'image/heif': ['.heif'] } }] });
+              file = await h.getFile();
+            } catch (e) { if (e.name !== 'AbortError') { console.error('[Fotos] archivos', e); archIn.click(); } return; }
+            elegir(file, 'galeria');
+          };
+        }
         const punto = document.getElementById('photo-punto');
         if (punto) punto.onclick = () => { save(); saveLoc(); d.fotoMsg = null; d.mode = 'form'; d.step = 1; App.render(); window.scrollTo(0, 0); };
         const del = document.getElementById('photo-del'); if (del) del.onclick = () => { save(); saveLoc(); d.foto = d.fotoInfo = null; App.render(); };
         document.getElementById('btn-back').onclick = () => { save(); saveLoc(); d.step = 1; App.render(); };
+        // Al corregir un campo, su error desaparece; se vuelve a comprobar al enviar.
+        document.getElementById('flow').addEventListener('input', e => {
+          const err = document.getElementById({ cat: 'e-cat' }[e.target.name] || { 'f-desc': 'e-desc', 'f-loc': 'e-dir', 'f-dir': 'e-dir' }[e.target.id]);
+          if (!err || err.hidden) return;
+          err.hidden = true;
+          document.querySelectorAll(err.id === 'e-cat' ? 'input[name=cat]' : err.id === 'e-dir' ? '#f-dir' : '#f-desc').forEach(x => x.setAttribute('aria-invalid', 'false'));
+        });
         document.getElementById('flow').onsubmit = e => {
           e.preventDefault(); save(); saveLoc();
           const errs = [];
           const setErr = (id, msg, field) => { const el = document.getElementById(id); el.textContent = msg || ''; el.hidden = !msg; if (field) field.setAttribute('aria-invalid', msg ? 'true' : 'false'); if (msg) errs.push(field || el); };
           setErr('e-cat', d.cat ? '' : 'Elige una categoría.', document.querySelector('input[name=cat]'));
-          setErr('e-tit', d.titulo.length >= 8 ? '' : 'Escribe un título de al menos 8 caracteres.', document.getElementById('f-tit'));
-          if (datosEvidentes(d.titulo)) setErr('e-tit', AVISO_DATOS, document.getElementById('f-tit'));
-          setErr('e-desc', datosEvidentes(d.desc) ? AVISO_DATOS : '', document.getElementById('f-desc'));
+          setErr('e-desc', d.desc.length < 10 ? 'Cuenta qué pasa con al menos 10 caracteres.' : datosEvidentes(d.desc) ? AVISO_DATOS : '', document.getElementById('f-desc'));
           if (dirIn) setErr('e-dir', `${d.dir} ${d.localidad}`.trim().length < 3 ? 'Escribe la calle, el barrio o una referencia para que se pueda encontrar.' : datosEvidentes(`${d.dir} ${d.localidad}`) ? AVISO_DATOS : '', dirIn);
           if (errs.length) { errs[0].focus(); return; }
-          d.step = 3; App.render();
+          if (d.comprobando) return App.toast('Espera un momento: estamos comprobando la foto.', 'info');
+          App.submitReport();
         };
       }
     };
   }
-
-  // Paso 3
-  const u = App.user, cat = getCat(d.cat), ch = GEO.chainOf(d.munId);
-  return {
-    title: 'Denunciar · publicar · DenunciaTuCalle',
-    html: `<div class="wrap"><form class="flow" id="flow">${head}
-      <dl class="review">
-        <dt>Autor</dt><dd>${esc(u.apodo)} <span class="muted" style="font-weight:500">(tu apodo; tu nombre y tu correo no se publican)</span></dd>
-        <dt>Dónde</dt><dd>${esc([d.dir, d.localidad, d.municipio].filter(Boolean).join(' · '))}${ch ? `<br><span class="muted" style="font-weight:500">${esc(ch.prov.name)} · ${esc(ch.ccaa.name)}</span>` : ''}</dd>
-        <dt>Qué</dt><dd>${esc(d.titulo)}</dd>
-        <dt>Categoría</dt><dd>${esc(cat.label)}</dd>
-        <dt>Foto</dt><dd>${d.foto ? 'Sí' : 'No'}</dd>
-      </dl>
-      <div class="notice">${icon('info')}<span>Antes de publicarla, el equipo revisa que no haya datos personales ni contenido falso u ofensivo. Una denuncia aquí no sustituye a una denuncia formal ante el ayuntamiento o la policía. Al enviarla aceptas las <a href="#/condiciones/normas">normas de publicación</a>.</span></div>
-      <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit" id="btn-submit">Enviar denuncia</button></div>
-    </form></div>`,
-    mount() {
-      document.getElementById('btn-back').onclick = () => { d.step = 2; App.render(); };
-      document.getElementById('flow').onsubmit = e => { e.preventDefault(); App.submitReport(); };
-    }
-  };
 };
 
 /* Valida un apodo; devuelve el mensaje de error o '' si vale. */
@@ -1299,7 +1317,7 @@ Views.faq = () => {
     ['¿Esto sustituye a avisar al ayuntamiento?', 'No. Una denuncia aquí no es una denuncia formal ante el ayuntamiento ni la policía. Sirve para dar visibilidad y sumar apoyos.'],
     ['¿Qué significa «Apoyo esta causa»?', 'Que también te afecta o te parece importante. Cuantos más apoyos, más visible es la incidencia.'],
     ['¿En qué zonas funciona?', 'En toda España: cualquier comunidad, provincia y municipio, y también barrios, pedanías y aldeas.'],
-    ['¿Qué hacéis con mis fotos?', 'Tu propio móvil comprueba que la foto esté hecha a menos de 1 km del punto que denuncias y que no tenga marcas de IA ni de retoque. Si no lleva ubicación, puedes subirla igual, pero queda pendiente de revisión. Después crea una copia pequeña sin ubicación ni datos ocultos, y solo guardamos esa copia: la original no sale de tu móvil. Te pedimos que no se vean caras ni matrículas.'],
+    ['¿Qué hacéis con mis fotos?', 'Tu propio móvil comprueba que la foto esté hecha a menos de 1 km del punto que denuncias y que no tenga marcas de IA ni de retoque. Si no lleva ubicación, puedes subirla igual y lo tenemos en cuenta al revisar tu denuncia. Después crea una copia pequeña sin ubicación ni datos ocultos, y solo guardamos esa copia: la original no sale de tu móvil. Te pedimos que no se vean caras ni matrículas.'],
     ['¿Es una emergencia?', 'Si hay peligro inmediato para alguien, llama al 112.']
   ];
   return {

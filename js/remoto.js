@@ -26,7 +26,7 @@ const Remoto = (() => {
 
   function aReport(i, uid) {
     return {
-      id: String(i.id), titulo: i.titulo, cat: i.categoria_id, desc: i.descripcion || '', status: i.estado,
+      id: String(i.id), titulo: tituloAlDia(i.titulo, i.categoria_id), cat: i.categoria_id, desc: i.descripcion || '', status: i.estado,
       munId: i.municipio_id, municipio: i.municipio, dir: i.direccion || '', localidad: i.localidad || '', locId: i.localidad_id || '',
       coords: [i.lng, i.lat], uid,
       createdAt: ms(i.creada_en || i.publicada_en), apoyos: i.apoyos || 0, apoyadosPor: [], comentarios: [], historial: [], foto: null
@@ -183,7 +183,7 @@ const Remoto = (() => {
     const [lng, lat] = d.coords;
     const precision = d.precision != null && d.precision <= 5000 ? Math.round(d.precision) : null;
     const { data, error } = await sb().from('incidencias').insert({
-      categoria_id: d.cat, titulo: d.titulo.trim(), descripcion: (d.desc || '').trim(),
+      categoria_id: d.cat, titulo: tituloAuto(d), descripcion: (d.desc || '').trim(),
       punto: `SRID=4326;POINT(${lng} ${lat})`, origen_ubicacion: d.via === 'gps' ? 'gps' : 'mapa', precision_m: precision,
       direccion: (d.dir || '').slice(0, 200), municipio_id: d.munId, localidad: (d.localidad || '').slice(0, 120)
     }).select('id').single();

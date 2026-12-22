@@ -17,6 +17,16 @@ Pedido por Antonio el 22-12-2026. Código: `js/fotos.js`, `supabase/migrations/2
 - Al equipo no se le cuentan avisos, para poder hacer pruebas.
 - Un correo expulsado no puede volver a registrarse, aunque borre la cuenta: se guarda solo su huella.
 
+## Qué se abre en el móvil
+
+Decidido por Antonio el 22-12-2026: solo dos tarjetas, y que lleve o no ubicación no se le dice al vecino. Es una pista para el moderador, en la tarjeta de «Pendientes». Los bloqueos (más de 1 km, IA o retoque) sí se le explican.
+
+- **Hacer foto ahora**: la cámara (`capture`).
+- **Elegir una foto**: en Android abre Archivos con `showOpenFilePicker`, sin ofrecer la cámara, y suele conservar la ubicación. Donde no exista, se usa un `input` con `application/octet-stream`, que puede ofrecer también la cámara. No se usa la galería (`accept="image/*"`) porque el selector de fotos de Android **quita la ubicación**.
+- En iPhone el menú lo pone el sistema (fototeca, cámara o archivos) y la web no puede cambiarlo.
+
+Comprobado en el código de Chromium (`SelectFileDialog.java`, 22-12-2026). Puede cambiar con versiones futuras del navegador.
+
 ## Qué se guarda
 
 La copia en WebP (1280 px, objetivo 200 KB), el origen (`camara` o `galeria`) y la distancia en metros. **No** se guardan la foto original, sus metadatos ni sus coordenadas. La original no sale del dispositivo.

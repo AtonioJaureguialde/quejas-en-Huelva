@@ -38,7 +38,7 @@ erDiagram
 | `categorias` | Calzada y aceras, Alumbrado… | Todos |
 | `perfiles` | Nombre, apellidos, municipio, casilla de 16 años y versión de las condiciones aceptadas. El correo vive en Supabase Auth | Solo su dueño y moderación |
 | `equipo` | Quién modera | Moderación |
-| `incidencias` | La denuncia: categoría, título, descripción, **punto exacto** (PostGIS), municipio, localidad, estado, contadores y fechas | El autor («Mis denuncias») y moderación |
+| `incidencias` | La denuncia: categoría, título (automático: categoría y calle), descripción, **punto exacto** (PostGIS), municipio, localidad, estado, contadores y fechas | El autor («Mis denuncias») y moderación |
 | `fotos` | Hasta 3 por denuncia, en Storage | Públicas al publicarse |
 | `apoyos` | Un «Apoyo esta causa» por persona | Cada uno los suyos; el total es público |
 | `comentarios` | Con moderación previa, como todo | Públicos al aprobarse |
