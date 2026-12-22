@@ -1,6 +1,6 @@
 /* sw.js — red primero para los archivos de la app (así cada despliegue se ve al instante)
  * y caché como respaldo sin conexión. Las teselas del mapa no se guardan. */
-const CACHE_NAME = 'dtc-v40';
+const CACHE_NAME = 'dtc-v41';
 const ASSETS = [
   './',
   './index.html',
