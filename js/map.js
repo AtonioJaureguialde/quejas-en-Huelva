@@ -27,7 +27,9 @@ const MapView = (() => {
   function zoomMinimo(map) {
     const fijar = () => {
       const s = map.getSize();
-      if (s.x && s.y) map.setMinZoom(Math.max(3, map.getBoundsZoom(SPAIN)));
+      if (!s.x || !s.y) return;
+      map.options.minZoom = 3;   // getBoundsZoom no baja del mínimo anterior: al estrecharse la pantalla se quedaría corto
+      map.setMinZoom(map.getBoundsZoom(SPAIN));
     };
     fijar();
     map.on('resize', fijar);
