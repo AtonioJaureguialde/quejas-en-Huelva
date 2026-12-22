@@ -25,6 +25,7 @@ const App = (() => {
     'nueva-contrasena': (p, q) => (Backend.activo ? Cuentas.nuevaContrasena(p, q) : Views.notFound()),
     'completar-perfil': (p, q) => (Backend.activo ? Cuentas.completarPerfil(p, q) : Views.notFound()),
     'mi-cuenta': Views.cuenta,
+    moderacion: Views.moderacion,
     'aviso-legal': p => Views.legal(['aviso-legal', p[0]]),
     condiciones: p => Views.legal(['condiciones', p[0]]),
     privacidad: p => Views.legal(['privacidad', p[0]]),
@@ -98,6 +99,7 @@ const App = (() => {
     const dn = (h, l, ic) => `<a href="#/${h}"${cur(h.split('/')[0])}>${icon(ic)}${l}</a>`;
     document.getElementById('drawer-nav').innerHTML = (user
       ? dn('mi-cuenta/denuncias', 'Mis denuncias', 'list') + dn('mi-cuenta/avisos', `Avisos${unread ? ` (${unread})` : ''}`, 'bell') + dn('mi-cuenta/perfil', 'Mi perfil', 'user')
+        + (Backend.activo && Remoto.moderador ? dn('moderacion', `Revisar${porRevisar() ? ` (${porRevisar()})` : ''}`, 'check') : '')
       : dn('entrar', 'Entrar o crear cuenta', 'user'))
       + dn('estadisticas', 'Estadísticas', 'chart') + dn('como-funciona', 'Cómo funciona', 'info') + dn('sobre-nosotros', 'Sobre nosotros', 'heart')
       + dn('preguntas-frecuentes', 'Preguntas frecuentes', 'help')
@@ -165,6 +167,7 @@ const App = (() => {
     setTimeout(() => el.remove(), 4200);
   }
 
+  function porRevisar() { return _reports.filter(r => r.status === 'revision').length + Remoto.comentariosPendientes.length; }
   function seenAt() { try { return +localStorage.getItem('dtc3_seen_' + user.id) || 0; } catch (_) { return 0; } }
   function markNotificationsSeen() { try { localStorage.setItem('dtc3_seen_' + user.id, String(Date.now())); } catch (_) {} renderChrome(parse().name); }
 
@@ -221,7 +224,15 @@ const App = (() => {
   /* ════════ Acciones ════════ */
   function support(id) {
     if (!requireUser('#/incidencia/' + id)) return;
-    const res = toggleSupport(id, user.id);
+    if (Backend.activo) {
+      if (busy.has('ap' + id)) return; busy.add('ap' + id);
+      Remoto.apoyar(id).then(pintarApoyo).catch(e => toast(Cuentas.traducir(e), 'alert')).finally(() => busy.delete('ap' + id));
+      return;
+    }
+    pintarApoyo(toggleSupport(id, user.id));
+  }
+  const busy = new Set();
+  function pintarApoyo(res) {
     if (!res) return;
     const btn = document.getElementById('btn-support');
     if (btn) {
@@ -233,8 +244,15 @@ const App = (() => {
   }
   function bookmark(id) {
     if (!requireUser('#/incidencia/' + id)) return;
-    const saved = toggleBookmark(user.id, id);
+    if (Backend.activo) {
+      if (busy.has('gu' + id)) return; busy.add('gu' + id);
+      Remoto.guardar(id).then(pintarGuardada).catch(e => toast(Cuentas.traducir(e), 'alert')).finally(() => busy.delete('gu' + id));
+      return;
+    }
+    pintarGuardada(toggleBookmark(user.id, id));
     user = getUser(user.id);
+  }
+  function pintarGuardada(saved) {
     const b = document.getElementById('btn-save');
     if (b) { b.setAttribute('aria-pressed', String(saved)); b.innerHTML = `${icon('bookmark')}${saved ? 'Guardada' : 'Guardar'}`; }
     toast(saved ? 'Guardada en tu cuenta.' : 'Quitada de guardadas.');
@@ -249,6 +267,13 @@ const App = (() => {
   function comment(id, text) {
     if (!requireUser('#/incidencia/' + id)) return;
     if (!String(text || '').trim()) return;
+    if (Backend.activo) {
+      if (busy.has('co' + id)) return; busy.add('co' + id);
+      Remoto.comentar(id, text)
+        .then(() => { toast('Comentario enviado. Se publicará cuando lo revisemos.'); render(); })
+        .catch(e => toast(Cuentas.traducir(e), 'alert')).finally(() => busy.delete('co' + id));
+      return;
+    }
     addComment(id, user, text);
     toast('Comentario publicado.');
     render();
@@ -256,6 +281,10 @@ const App = (() => {
   }
   function withdraw(id) {
     if (!confirm('¿Retirar esta denuncia? Dejará de verse y no se puede deshacer.')) return;
+    if (Backend.activo) {
+      Remoto.retirar(id).then(() => { toast('Denuncia retirada.'); go('#/mi-cuenta/denuncias'); }).catch(e => toast(Cuentas.traducir(e), 'alert'));
+      return;
+    }
     deleteReport(id);
     toast('Denuncia retirada.');
     go('#/mi-cuenta/denuncias');
@@ -268,8 +297,23 @@ const App = (() => {
     if (coords) { const hit = GEO.locate(coords[0], coords[1]); if (hit) { app.draft.munId = hit.id; app.draft.municipio = hit.name; } }
     go('#/denunciar');
   }
-  function submitReport() {
+  async function submitReport() {
     const d = app.draft;
+    if (Backend.activo) {
+      if (d.enviando) return;
+      d.enviando = true;
+      const btn = document.getElementById('btn-submit'); if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+      try {
+        const res = await Remoto.denunciar(d);
+        app.draft = { done: res.id };
+        if (res.fotoFallida) toast('La denuncia se ha enviado, pero la foto no se ha podido subir.', 'alert');
+        render();
+      } catch (e) {
+        d.enviando = false; if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+        toast(Cuentas.traducir(e), 'alert');
+      }
+      return;
+    }
     const r = createReport({
       id: 'r' + Date.now().toString(36), titulo: d.titulo, cat: d.cat, desc: d.desc || '',
       munId: d.munId, municipio: d.municipio, localidad: d.localidad || '', locId: d.locId || '', via: d.via || 'mapa', precision: d.precision || null, dir: d.dir || '', coords: d.coords,

@@ -52,7 +52,7 @@ Después de la beta: Astro, SEO por zona, bot de X.
   - `apodo_disponible()` (para avisar antes de enviar), `borrar_mi_cuenta()` y, solo admin, `beta_invitar()`, `beta_quitar_invitacion()`, `beta_estado()`.
   - Pruebas: `supabase/tests/02_beta.sql` (las ejecuta `probar.sh`).
 - Web: `js/auth.js` (`Cuentas`). Rutas `#/entrar[?crear=1]`, `#/recuperar`, `#/nueva-contrasena`, `#/completar-perfil`. Sin servidor configurado todo sigue como la demo.
-- Mientras los datos sigan en local (hasta el PR 3), las denuncias de una cuenta real se guardan solo en ese navegador.
+- Desde el PR 3 los datos ya están en Supabase (ver abajo).
 
 ### Configuración en el panel de Supabase (una vez)
 
@@ -62,3 +62,11 @@ Después de la beta: Astro, SEO por zona, bot de X.
 4. *Authentication → Providers → Google*: client ID y secret de Google Cloud (el secret solo en el panel, nunca en el repo).
 5. *Authentication → SMTP*: Resend (el SMTP de serie solo envía al equipo de Supabase).
 6. Primer admin, en *SQL Editor*: `insert into interno.beta_invitados (email) values ('tu@correo');`, registrarse en la web y luego `insert into public.equipo select id, 'admin' from auth.users where email = 'tu@correo';`.
+
+## Datos reales (PR 3)
+
+- Migración `supabase/migrations/20261222000001_datos_web.sql`: vistas `incidencias_privadas` (tus denuncias en cualquier estado; moderación, todas) y `comentarios_en_revision`, con `security_invoker` para que manden las mismas reglas (RLS) de las tablas. Pruebas: `supabase/tests/03_datos_web.sql`.
+- Web: `js/remoto.js` (`Remoto`). Con Supabase configurado, `_reports` se llena desde la base y nada se guarda en el navegador. Denunciar (con foto en Storage, ya sin EXIF), apoyar, guardar, comentar (queda en revisión) y retirar escriben en Supabase.
+- Moderación mínima: quien está en `public.equipo` ve «Revisar (n)» en el menú y `#/moderacion`, y en cada denuncia en revisión los botones Publicar / No publicar (con motivo y explicación, que lee el autor). El panel completo llega en el PR 6.
+- Antes de fusionar: en *SQL Editor*, pegar y ejecutar el contenido de `supabase/migrations/20261222000001_datos_web.sql` (solo esa migración; `instalar-beta.sql` ya la incluye para proyectos nuevos).
+- Prueba de extremo a extremo: Postgres local + PostgREST 12 con las mismas migraciones y Playwright (la autenticación y Storage simulados).
