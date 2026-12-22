@@ -79,6 +79,7 @@ const LEGAL = (() => {
           <li>Datos personales de otras personas: caras reconocibles, matrículas, nombres, direcciones de viviendas o cualquier dato que identifique a alguien.</li>
           <li>Acusaciones contra personas concretas, insultos, amenazas, acoso o mensajes de odio.</li>
           <li>Información falsa o engañosa, o fotos que no sean del problema denunciado.</li>
+          <li>Fotos hechas o editadas con inteligencia artificial, o retocadas con un programa de edición. Tampoco fotos hechas a más de 1 km del punto denunciado.</li>
           <li>Conflictos entre particulares o dentro de una vivienda o comunidad de vecinos.</li>
           <li>Propaganda de partidos, publicidad o mensajes comerciales.</li>
           <li>Fotos o textos de otros sin su permiso, o cualquier contenido ilegal.</li>
@@ -89,6 +90,8 @@ const LEGAL = (() => {
         <h2 id="moderacion">Cómo moderamos</h2>
         <ul>
           <li>Personas de nuestro equipo revisan <strong>todas las denuncias antes de publicarlas</strong>. Mientras tanto la ves en «Mis denuncias» como «En revisión». No usamos sistemas automáticos para decidir qué se publica.</li>
+          <li><strong>Fotos:</strong> un sistema automático comprueba los datos ocultos de cada foto antes de enviarla. Si está hecha a más de 1 km del punto, no se puede añadir. Si no lleva ubicación, sí, y lo tenemos en cuenta al revisarla. Si tiene marcas de inteligencia artificial o de un programa de retoque, tampoco, y tu cuenta recibe un aviso. <strong>Al segundo aviso la cuenta se bloquea</strong> al momento y una persona del equipo lo revisa: confirma la expulsión definitiva o la anula.</li>
+          <li>Con una cuenta expulsada no se puede volver a registrar el mismo correo.</li>
           <li>Si algo incumple estas normas podemos: no publicarlo, quitar o tapar los datos personales (por ejemplo, pixelar una cara o una matrícula), retirar algo ya publicado o, si alguien incumple las normas de forma grave o repetida, suspender su cuenta.</li>
           <li>Cuando tomamos una de esas medidas sobre tu contenido o tu cuenta, te explicamos el motivo, la norma incumplida y cómo reclamar (artículo 17 del Reglamento de Servicios Digitales).</li>
           <li>Si nos llega información de un posible delito que amenace la vida o la seguridad de alguien, avisaremos a las autoridades.</li>
@@ -110,7 +113,7 @@ const LEGAL = (() => {
 
         <h2 id="contenido">Tus fotos y textos</h2>
         <p>Lo que publicas sigue siendo tuyo. Al enviarlo nos das permiso gratuito y no exclusivo para mostrarlo en DenunciaTuCalle y compartirlo en nuestras redes sociales para dar visibilidad a la incidencia, mientras siga publicado. Confirmas que la foto es tuya o que tienes permiso para usarla.</p>
-        <p>Antes de guardar tus fotos eliminamos sus datos ocultos (como la ubicación GPS del móvil) y reducimos su tamaño.</p>
+        <p>Tu dispositivo crea una copia reducida de la foto, sin sus datos ocultos (como la ubicación o el modelo del móvil). Solo recibimos y guardamos esa copia: la original no se envía.</p>
 
         <h2 id="baja">Retirar denuncias y borrar la cuenta</h2>
         <p>Puedes retirar tus denuncias desde «Mis denuncias» cuando quieras.</p>
@@ -144,11 +147,12 @@ const LEGAL = (() => {
         <ul>
           <li><strong>Cuenta:</strong> nombre y apellidos, apodo, correo electrónico, municipio y color del avatar.</li>
           <li><strong>Denuncias:</strong> ubicación del problema, dirección aproximada, localidad, categoría, título, descripción y fotos.</li>
+          <li><strong>Comprobación de las fotos:</strong> si se hizo en el momento o se eligió de la galería, y a cuántos metros del punto (o que no llevaba ubicación). Si se bloquea por tener marcas de IA o de retoque: la marca encontrada, la fecha y un código que identifica el archivo (no la foto).</li>
           <li><strong>Actividad:</strong> apoyos, comentarios, incidencias guardadas y avisos.</li>
           <li><strong>Moderación:</strong> decisiones sobre tus denuncias, avisos que envíes o recibas y reclamaciones.</li>
           <li><strong>Datos técnicos:</strong> dirección IP y registros de acceso necesarios para la seguridad del servicio.</li>
         </ul>
-        <p><strong>Sobre tu ubicación:</strong> solo la usamos si pulsas el botón de usar tu ubicación, para colocar el punto en el mapa desde tu propio dispositivo. Guardamos la ubicación del problema que denuncias, no dónde estás tú. Las fotos se guardan sin sus datos ocultos de GPS.</p>
+        <p><strong>Sobre tu ubicación:</strong> solo la usamos si pulsas el botón de usar tu ubicación, para colocar el punto en el mapa desde tu propio dispositivo. Guardamos la ubicación del problema que denuncias, no dónde estás tú. Si añades una foto, usamos la ubicación que lleva dentro (o la de tu móvil, si la haces en el momento) para comprobar que está a menos de 1 km del punto. La enviamos al servidor solo para esa comprobación y no la guardamos: queda únicamente la distancia en metros.</p>
         <p>No pedimos datos especialmente protegidos (salud, ideología, religión…). No los incluyas en tus denuncias.</p>
 
         <h2 id="finalidades">Para qué y con qué base legal</h2>
@@ -163,7 +167,7 @@ const LEGAL = (() => {
             <tr><td>Estadísticas de incidencias</td><td>Se hacen con datos agregados que no identifican a nadie</td></tr>
           </tbody>
         </table></div>
-        <p>No tomamos decisiones automatizadas ni elaboramos perfiles sobre ti.</p>
+        <p>No elaboramos perfiles sobre ti. La única medida automática es la comprobación de las fotos: puede rechazar una foto y, al segundo aviso, bloquear tu cuenta de forma provisional. La expulsión siempre la decide una persona, y puedes <a href="#/condiciones/reclamar">reclamar</a>.</p>
 
         <h2 id="publico">Qué se ve en público</h2>
         <p>Las incidencias publicadas son públicas para cualquiera: ubicación, dirección aproximada, categoría, título, descripción, fotos, estado, fecha y número de apoyos. Como autor, y en los comentarios, se muestra solo tu apodo. Tu nombre, tus apellidos, tu correo y tu municipio no se publican.</p>
@@ -180,6 +184,7 @@ const LEGAL = (() => {
         <ul>
           <li><strong>Cuenta y actividad:</strong> mientras tengas la cuenta.</li>
           <li><strong>Incidencias publicadas:</strong> mientras sigan publicadas. Si borras tu cuenta, tú eliges cuáles conservar: las que conserves quedan como «Vecino verificado», sin ningún dato tuyo.</li>
+          <li><strong>Correo de cuentas expulsadas:</strong> guardamos solo un código calculado a partir del correo (no el correo) para impedir un nuevo registro: ${P('plazo')}</li>
           <li><strong>Avisos, reclamaciones y decisiones de moderación:</strong> ${P('plazo')}</li>
           <li><strong>Registros de seguridad:</strong> ${P('plazo')}</li>
         </ul>

@@ -26,7 +26,7 @@ No aplican hoy: Ley 11/2023 de accesibilidad (servicios a consumidores como come
 - **Sin denuncias anónimas** (Antonio, 14-12-2026): nombre y apellidos obligatorios y privados; en público solo el apodo. Al borrar la cuenta el vecino elige conservar sus denuncias (como «Vecino verificado»), eliminarlas todas o elegir cuáles.
 - **Edad mínima 16 años** (propuesta, pendiente de confirmar por Antonio). Motivo: la ley vigente pide 14, pero el proyecto de Ley Orgánica de protección de menores en entornos digitales lo sube a 16; con 16 cumplimos en ambos casos. Su tramitación no está confirmada (posible caducidad en 2026): revisar.
 - Sin banner de cookies: solo usamos almacenamiento local técnico y de preferencias. Si se añade analítica o algo no imprescindible, hay que pedir consentimiento antes.
-- Moderación solo humana. Si se automatiza, hay que decirlo en Condiciones y Privacidad.
+- Lo que se publica lo decide siempre una persona. Única medida automática: la comprobación de las fotos (`docs/FOTOS.md`), explicada en Condiciones y Privacidad; puede bloquear una cuenta de forma provisional y una persona confirma o anula la expulsión (RGPD art. 22, RSD art. 17). Pendiente de revisión profesional.
 - Se separan Aviso legal (identidad) y Condiciones de uso (normas, moderación, avisos y reclamaciones).
 
 ## Pendiente (lo marcado como [PENDIENTE] en la web)

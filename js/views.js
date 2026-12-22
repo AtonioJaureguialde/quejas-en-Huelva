@@ -500,8 +500,11 @@ UI.formModerar = (tipo, id, titulo) => `<form class="stack mod-form" style="gap:
         <textarea class="input" id="me-${tipo}-${esc(id)}" rows="3" maxlength="2000" required></textarea><span class="hint">La leerá quien la envió. Sé claro y amable.</span></div>
       <button type="submit" class="btn btn-dark">Confirmar: no publicar</button>
     </div></form>`;
+UI.fotoCheck = r => (!r.fotoCheck ? '' : r.fotoCheck.metros == null
+  ? `<div class="notice warn">${icon('alert')}<span>Foto sin ubicación comprobada: no llevaba datos de dónde se hizo. Mira si encaja con el lugar.</span></div>`
+  : `<p class="photo-ok">${icon('check')}<span>Foto ${r.fotoCheck.origen === 'camara' ? 'hecha en el momento' : 'de la galería'}, a ${Fotos.texto(r.fotoCheck.metros)} del punto.</span></p>`);
 UI.moderacion = (r, coms) => `<section class="side-card" aria-labelledby="mod-t"><h2 id="mod-t">Moderación</h2>
-    ${r.status === 'revision' ? `<p class="muted">Denuncia en revisión. Comprueba que no haya caras, matrículas ni datos personales.</p>${UI.formModerar('inc', r.id, r.titulo)}` : ''}
+    ${r.status === 'revision' ? `<p class="muted">Denuncia en revisión. Comprueba que no haya caras, matrículas ni datos personales.</p>${UI.fotoCheck(r)}${UI.formModerar('inc', r.id, r.titulo)}` : ''}
     ${coms.map(c => `<div class="stack" style="gap:8px;border-top:1px solid var(--line);padding-top:12px"><p><strong>${esc(c.autor)}</strong> <span class="muted">· comentario en revisión</span><br>${esc(c.texto)}</p>${UI.formModerar('com', c.id, 'comentario de ' + c.autor)}</div>`).join('')}
   </section>`;
 UI.montarModeracion = root => {
@@ -523,28 +526,88 @@ UI.montarModeracion = root => {
     f.onsubmit = e => { e.preventDefault(); enviar(false); };
   });
 };
+/* Expulsión por fotos: el sistema bloquea, pero decide una persona (RGPD, art. 22). */
+UI.expulsion = x => `<form class="side-card stack exp-form" style="gap:12px" data-uid="${esc(x.usuario_id)}" aria-label="Cuenta de ${esc(x.apodo)}">
+    <h3 style="font-size:17px">${esc(x.apodo)}</h3>
+    <ul class="stack" style="gap:6px;margin:0;padding-left:18px">${x.avisos.map(a => `<li>${a.senal === 'ia' ? 'Marca de inteligencia artificial' : 'Programa de retoque'}: <code>${esc(a.detalle || 'sin detalle')}</code> <span class="muted">· ${esc(fmtDate(new Date(a.en).getTime()))}</span></li>`).join('')}</ul>
+    <div class="field"><label class="label" for="ex-${esc(x.usuario_id)}">Explicación para el vecino</label>
+      <textarea class="input" id="ex-${esc(x.usuario_id)}" rows="2" maxlength="2000">Has intentado subir dos fotos con marcas de inteligencia artificial o de un programa de retoque.</textarea></div>
+    <div class="row" style="gap:8px"><button type="submit" class="btn btn-danger">Expulsar definitivamente</button>
+      <button type="button" class="btn btn-secondary" data-anular>Anular y desbloquear</button></div></form>`;
+UI.montarExpulsiones = root => root.querySelectorAll('.exp-form').forEach(f => {
+  const enviar = async confirmar => {
+    const t = f.querySelector('textarea');
+    if (!t.value.trim()) { t.focus(); return App.toast('Escribe una explicación para el vecino.', 'alert'); }
+    f.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    try {
+      await Remoto.resolverExpulsion(f.dataset.uid, confirmar, confirmar ? t.value.trim() : 'Hemos revisado tus fotos y anulamos el bloqueo. Perdona las molestias.');
+      App.toast(confirmar ? 'Cuenta expulsada.' : 'Cuenta desbloqueada y avisos a cero.');
+      App.render();
+    } catch (e) { f.querySelectorAll('button').forEach(b => { b.disabled = false; }); App.toast(Cuentas.traducir(e), 'alert'); }
+  };
+  f.onsubmit = e => { e.preventDefault(); enviar(true); };
+  f.querySelector('[data-anular]').onclick = () => enviar(false);
+});
 Views.moderacion = () => {
   if (!Backend.activo || !Remoto.moderador) return Views.notFound();
   const pend = _reports.filter(r => r.status === 'revision').sort((a, b) => a.createdAt - b.createdAt);
-  const coms = Remoto.comentariosPendientes;
+  const coms = Remoto.comentariosPendientes, exps = Remoto.expulsiones;
   return {
     title: 'Revisar · DenunciaTuCalle',
     html: `<div class="wrap page stack" style="gap:24px;padding-top:24px">
       <h1>Revisar antes de publicar</h1>
+      ${exps.length ? `<section class="stack" style="gap:12px" aria-labelledby="mo-e"><h2 id="mo-e">Cuentas bloqueadas por fotos · ${exps.length}</h2>
+        <p class="muted">Han intentado subir dos fotos con marcas de IA o de retoque. Ya no pueden hacer nada; falta que confirmes la expulsión o la anules.</p>
+        ${exps.map(UI.expulsion).join('')}</section>` : ''}
       <section class="stack" style="gap:12px" aria-labelledby="mo-d"><h2 id="mo-d">Denuncias · ${pend.length}</h2>
-        ${pend.length ? pend.map(r => `<div class="side-card stack" style="gap:10px">${UI.rowCard(r, ` · ${esc(publicName(r.uid))} · ${esc(relativeTime(r.createdAt))}`)}${UI.formModerar('inc', r.id, r.titulo)}</div>`).join('') : '<p class="muted">No hay denuncias pendientes.</p>'}
+        ${pend.length ? pend.map(r => `<div class="side-card stack" style="gap:10px">${UI.rowCard(r, ` · ${esc(publicName(r.uid))} · ${esc(relativeTime(r.createdAt))}`)}${UI.fotoCheck(r)}${UI.formModerar('inc', r.id, r.titulo)}</div>`).join('') : '<p class="muted">No hay denuncias pendientes.</p>'}
       </section>
       <section class="stack" style="gap:12px" aria-labelledby="mo-c"><h2 id="mo-c">Comentarios · ${coms.length}</h2>
         ${coms.length ? coms.map(c => { const r = getReportById(c.incidencia); return `<div class="side-card stack" style="gap:10px"><p><strong>${esc(c.autor)}</strong> en <a href="#/incidencia/${esc(c.incidencia)}">${esc(r ? r.titulo : 'una incidencia')}</a><br>${esc(c.texto)}</p>${UI.formModerar('com', c.id, 'comentario de ' + c.autor)}</div>`; }).join('') : '<p class="muted">No hay comentarios pendientes.</p>'}
       </section>
     </div>`,
-    mount() { UI.montarModeracion(document.getElementById('main')); }
+    mount() { const m = document.getElementById('main'); UI.montarModeracion(m); UI.montarExpulsiones(m); }
   };
 };
+
+/* Foto de la denuncia. Con el móvil: hacerla ahora (vale la ubicación del móvil) o elegirla de la
+   galería (si no lleva su ubicación, se acepta y lo ve moderación). En el ordenador, solo elegirla. */
+UI.fotoCampo = d => {
+  const movil = matchMedia('(pointer: coarse)').matches;
+  // El selector de fotos de Android quita la ubicación; con este tipo extra, Chrome abre el de archivos, que la conserva.
+  const tipos = /Android/i.test(navigator.userAgent) ? 'image/*,application/octet-stream' : 'image/*';
+  const msg = d.fotoMsg;
+  if (d.foto) return `<div id="photo-box"><div class="photo-preview"><img src="${esc(d.foto)}" alt="Foto seleccionada"><button type="button" class="btn btn-secondary" id="photo-del">Quitar</button></div></div>
+    ${d.fotoInfo.gps ? `<p class="photo-ok" id="photo-res" role="status" tabindex="-1">${icon('check')}<span>Ubicación comprobada: ${d.fotoInfo.origen === 'camara' && d.fotoInfo.metros < 10 ? 'junto al punto' : `a ${Fotos.texto(d.fotoInfo.metros)} del punto`}.</span></p>`
+      : `<div class="notice warn" id="photo-res" role="status" tabindex="-1">${icon('info')}<span>Puedes usarla, pero no lleva la ubicación y la revisaremos con más calma.${movil ? ' Si estás junto al problema, es mejor quitarla y hacer la foto ahora.' : ''}</span></div>`}`;
+  return `${msg ? `<div class="notice ${msg.codigo === 'manipulada' ? 'danger' : 'warn'}" id="photo-res" role="alert" tabindex="-1">${icon('alert')}<span>${esc(msg.texto)}</span></div>` : ''}
+    <div id="photo-box" class="photo-opts${movil ? ' two' : ''}">
+      ${movil ? `<label class="photo-drop"><span class="photo-ico">${icon('camera')}</span><strong>Hacer foto ahora</strong><span class="hint">Si estás junto al problema</span><input type="file" id="f-cam" accept="image/*" capture="environment" class="sr-only"></label>` : ''}
+      <label class="photo-drop"><span class="photo-ico">${icon('image')}</span><strong>Elegir una foto</strong><span class="hint">Hecha a menos de 1 km del punto</span><input type="file" id="f-photo" accept="${tipos}" class="sr-only"></label>
+    </div>
+    <ul class="photo-rules hint">
+      <li>Tiene que ser real: con fotos hechas o editadas con IA o retocadas <strong>bloqueamos la cuenta a la segunda</strong>.</li>
+      <li>Evita que se vean caras o matrículas.</li>
+      <li>Guardamos una copia pequeña, sin la ubicación ni los datos ocultos de la foto.</li>
+    </ul>`;
+};
+Views.cuentaBloqueada = () => ({
+  title: 'Cuenta bloqueada · DenunciaTuCalle',
+  html: `<div class="wrap"><div class="flow"><div class="flow-head"><h1 id="bloq-t" tabindex="-1">Tu cuenta está bloqueada</h1></div>
+    <div class="notice danger">${icon('alert')}<span id="bloq-exp">No puedes denunciar, apoyar ni comentar.</span></div>
+    <p>¿Crees que es un error? Puedes <a href="#/condiciones/reclamar">reclamar la decisión</a> gratis durante 6 meses. La revisará una persona.</p>
+    <div class="flow-actions"><a class="btn btn-secondary btn-lg" href="#/">Volver al inicio</a></div></div></div>`,
+  mount() {
+    window.scrollTo(0, 0);
+    document.getElementById('bloq-t').focus({ preventScroll: true });
+    if (Backend.activo) Remoto.motivoBloqueo().then(t => { const el = document.getElementById('bloq-exp'); if (t && el) el.textContent = `${t} No puedes denunciar, apoyar ni comentar.`; }, () => {});
+  }
+});
 
 /* ── Denunciar ── */
 Views.denunciar = () => {
   if (!App.user) { App.go('#/entrar?next=' + encodeURIComponent('#/denunciar')); return null; }
+  if (App.user.suspendida) return Views.cuentaBloqueada();
   const d = App.draft;
   const steps = ['Ubicación', 'Qué ocurre', 'Publicar'];
   const s = d.step || 1;
@@ -806,6 +869,10 @@ Views.denunciar = () => {
   }
 
   if (s === 2) {
+    if (d.foto && !Fotos.sirve(d.fotoInfo, d.coords)) {   // ha movido el punto después de elegir la foto
+      d.foto = d.fotoInfo = null;
+      d.fotoMsg = { codigo: 'lejos', texto: 'Has movido el punto y la foto queda a más de 1 km. Elige otra foto o corrige el punto.' };
+    }
     return {
       title: 'Denunciar · qué ocurre · DenunciaTuCalle',
       html: `<div class="wrap"><form class="flow" id="flow" novalidate>${head}
@@ -824,10 +891,7 @@ Views.denunciar = () => {
         </section>
         <section class="flow-section" aria-labelledby="sec-foto">
           <h2 class="sec-title" id="sec-foto">Foto <span class="hint">(opcional, pero ayuda mucho)</span></h2>
-          <div id="photo-box">${d.foto ? `<div class="photo-preview"><img src="${esc(d.foto)}" alt="Foto seleccionada"><button type="button" class="btn btn-secondary" id="photo-del">Quitar</button></div>`
-            : `<label class="photo-drop" for="f-photo"><span class="photo-ico">${icon('camera')}</span><strong>Añadir foto</strong><span class="hint">Desde la cámara o la galería</span></label>`}</div>
-          <input type="file" id="f-photo" accept="image/*" class="sr-only">
-          <span class="hint">Quitamos la ubicación y otros datos ocultos de la foto antes de guardarla. Evita que se vean caras o matrículas.</span>
+          ${UI.fotoCampo(d)}
         </section>
         ${d.via === 'gps' && !(d.dir && d.localidad) ? `<fieldset class="flow-section">
           <legend class="sec-title">¿Dónde exactamente? <span class="hint">(opcional)</span></legend>
@@ -852,13 +916,23 @@ Views.denunciar = () => {
           if (hit) [d.localidad, d.locId] = hit; else { d.localidad = locIn.value.trim(); d.locId = ''; }
         };
         if (locIn) GEO.fillLocalidades(document.getElementById('f-loc-list'), d.munId);
-        document.getElementById('f-photo').onchange = async e => {
-          const file = e.target.files && e.target.files[0];
+        const elegir = async (input, origen) => {
+          const file = input.files && input.files[0];
           if (!file) return;
-          try { save(); saveLoc(); d.foto = await App.cleanPhoto(file); App.render(); }
-          catch (_) { App.toast('No hemos podido leer esa imagen. Prueba con otra.', 'alert'); }
+          save(); saveLoc();
+          const box = document.getElementById('photo-box');
+          box.innerHTML = `<p class="photo-wait" role="status">${icon('camera')}Comprobando la foto…</p>`;
+          await App.addPhoto(file, origen);
+          if (App.draft !== d || d.step !== 2) return;       // se ha ido a otra pantalla mientras tanto
+          save(); saveLoc();
+          App.render();
+          const res = document.getElementById('photo-res');
+          if (res) { res.focus({ preventScroll: true }); res.scrollIntoView({ block: 'center' }); }
         };
-        const del = document.getElementById('photo-del'); if (del) del.onclick = () => { save(); saveLoc(); d.foto = null; App.render(); };
+        const cam = document.getElementById('f-cam'), gal = document.getElementById('f-photo');
+        if (cam) cam.onchange = () => elegir(cam, 'camara');
+        if (gal) gal.onchange = () => elegir(gal, 'galeria');
+        const del = document.getElementById('photo-del'); if (del) del.onclick = () => { save(); saveLoc(); d.foto = d.fotoInfo = null; App.render(); };
         document.getElementById('btn-back').onclick = () => { save(); saveLoc(); d.step = 1; App.render(); };
         document.getElementById('flow').onsubmit = e => {
           e.preventDefault(); save(); saveLoc();
@@ -1139,7 +1213,7 @@ Views.faq = () => {
     ['¿Esto sustituye a avisar al ayuntamiento?', 'No. Una denuncia aquí no es una denuncia formal ante el ayuntamiento ni la policía. Sirve para dar visibilidad y sumar apoyos.'],
     ['¿Qué significa «Apoyo esta causa»?', 'Que también te afecta o te parece importante. Cuantos más apoyos, más visible es la incidencia.'],
     ['¿En qué zonas funciona?', 'En toda España: cualquier comunidad, provincia y municipio, y también barrios, pedanías y aldeas.'],
-    ['¿Qué hacéis con mis fotos?', 'Quitamos la ubicación y los datos ocultos del archivo antes de guardarlo. Te pedimos que no se vean caras ni matrículas.'],
+    ['¿Qué hacéis con mis fotos?', 'Tu propio móvil comprueba que la foto esté hecha a menos de 1 km del punto que denuncias y que no tenga marcas de IA ni de retoque. Si no lleva ubicación, puedes subirla igual y la revisa una persona. Después crea una copia pequeña sin ubicación ni datos ocultos, y solo guardamos esa copia: la original no sale de tu móvil. Te pedimos que no se vean caras ni matrículas.'],
     ['¿Es una emergencia?', 'Si hay peligro inmediato para alguien, llama al 112.']
   ];
   return {

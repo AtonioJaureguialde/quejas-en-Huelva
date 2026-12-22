@@ -1,6 +1,6 @@
 /* sw.js — red primero para los archivos de la app (así cada despliegue se ve al instante)
  * y caché como respaldo sin conexión. Las teselas del mapa no se guardan. */
-const CACHE_NAME = 'dtc-v26';
+const CACHE_NAME = 'dtc-v27';
 const ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const ASSETS = [
   './js/data.js',
   './js/icons.js',
   './js/map.js',
+  './js/fotos.js',
   './js/legal.js',
   './js/views.js',
   './js/remoto.js',
@@ -27,7 +28,8 @@ const ASSETS = [
   './vendor/leaflet/leaflet.css',
   './vendor/leaflet/leaflet.js',
   './vendor/topojson.min.js',
-  './vendor/supabase/supabase.js'
+  './vendor/supabase/supabase.js',
+  './vendor/exifr/exifr.js'
 ];
 
 self.addEventListener('install', e => {

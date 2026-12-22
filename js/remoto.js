@@ -6,6 +6,7 @@
 const Remoto = (() => {
   const sb = () => Backend.cliente;
   let moderador = false;
+  let expulsiones = [];               // solo moderación: cuentas bloqueadas por fotos, a la espera de decidir
   let pendientesComentarios = [];   // solo moderación: comentarios en revisión de otros vecinos
 
   const ms = t => (t ? new Date(t).getTime() : 0);
@@ -59,10 +60,12 @@ const Remoto = (() => {
         leer(sb().from('guardadas').select('incidencia_id').eq('usuario_id', me.id)),
         leer(sb().from('comentarios_en_revision').select('*').order('creado_en')),
         leer(sb().from('historial_estados').select('incidencia_id, estado_nuevo, creado_en').order('creado_en')),
-        leer(sb().from('fotos').select('incidencia_id, ruta, orden').is('retirada_en', null).order('orden')),
+        leer(sb().from('fotos').select('incidencia_id, ruta, orden, origen, distancia_m').is('retirada_en', null).order('orden')),
         sb().rpc('es_moderador').then(r => !!r.data, () => false)
       ]);
     }
+
+    expulsiones = moderador ? (await sb().rpc('expulsiones_pendientes')).data || [] : [];
 
     const porId = new Map();
     pub.forEach(i => porId.set(String(i.id), aReport(i, autor(i.autor, i.autor_color))));
@@ -114,6 +117,7 @@ const Remoto = (() => {
       const url = {}; (data || []).forEach(d => { if (d.signedUrl) url[d.path] = d.signedUrl; });
       Object.entries(primera).forEach(([id, ruta]) => { const r = porId.get(String(id)); if (r && url[ruta]) r.foto = url[ruta]; });
     }
+    fotosPriv.forEach(f => { const r = porId.get(String(f.incidencia_id)); if (r && f.ruta === primera[f.incidencia_id] && f.origen) r.fotoCheck = { origen: f.origen, metros: f.distancia_m }; });
 
     _reports = [...porId.values()].sort((a, b) => b.createdAt - a.createdAt);
   }
@@ -164,7 +168,15 @@ const Remoto = (() => {
     return new Blob([u8], { type: (cab.match(/data:([^;]+)/) || [])[1] || 'image/jpeg' });
   }
 
-  /* Denunciar: crea la incidencia (queda en revisión) y sube la foto ya limpia de EXIF. */
+  /* Foto con marcas de IA o de retoque: el servidor apunta el aviso y dice si la cuenta queda bloqueada. */
+  async function avisarFoto(e) {
+    const { data, error } = await sb().rpc('avisar_foto_manipulada', { p_huella: e.huella, p_senal: e.senal, p_detalle: e.detalle });
+    if (error) throw error;
+    return data;
+  }
+
+  /* Denunciar: crea la incidencia (queda en revisión) y sube la foto ya comprobada y reducida.
+     anadir_foto repite en el servidor la comprobación del kilómetro y da la ruta donde subirla. */
   async function denunciar(d) {
     const [lng, lat] = d.coords;
     const precision = d.precision != null && d.precision <= 5000 ? Math.round(d.precision) : null;
@@ -177,11 +189,14 @@ const Remoto = (() => {
     let fotoFallida = false;
     if (d.foto) {
       try {
-        const ruta = `${data.id}/${crypto.randomUUID()}.jpg`;
-        const sub = await sb().storage.from('fotos').upload(ruta, aBlob(d.foto), { contentType: 'image/jpeg' });
-        if (sub.error) throw sub.error;
-        const ins = await sb().from('fotos').insert({ incidencia_id: data.id, ruta, orden: 1 });
-        if (ins.error) throw ins.error;
+        const f = d.fotoInfo, copia = aBlob(d.foto);
+        const { data: ruta, error: e1 } = await sb().rpc('anadir_foto', {
+          p_incidencia: data.id, p_huella: f.huella, p_origen: f.origen, p_lat: f.gps ? f.gps[1] : null, p_lng: f.gps ? f.gps[0] : null,
+          p_ancho: f.ancho, p_alto: f.alto, p_tipo: copia.type
+        });
+        if (e1) throw e1;
+        const sub = await sb().storage.from('fotos').upload(ruta, copia, { contentType: copia.type });
+        if (sub.error) { await sb().from('fotos').delete().eq('ruta', ruta); throw sub.error; }
       } catch (e) { console.error('[Remoto] foto', e); fotoFallida = true; }
     }
     await cargarSeguro();
@@ -206,6 +221,13 @@ const Remoto = (() => {
     await cargarSeguro();
   }
 
+  /* Expulsión por fotos con IA o retocadas: la decide una persona. */
+  async function resolverExpulsion(uid, confirmar, explicacion) {
+    const { error } = await sb().rpc('resolver_expulsion', { p_usuario: uid, p_confirmar: confirmar, p_explicacion: explicacion });
+    if (error) throw error;
+    await cargarSeguro();
+  }
+
   /* Motivo que vio moderación al no publicar una denuncia (el autor lo puede leer). */
   async function motivoNoPublicada(id) {
     const { data } = await sb().from('decisiones').select('motivo, explicacion, creada_en')
@@ -213,9 +235,17 @@ const Remoto = (() => {
     return data && data[0];
   }
 
+  /* Por qué está bloqueada mi cuenta (última decisión, con su explicación). */
+  async function motivoBloqueo() {
+    const { data } = await sb().from('decisiones').select('explicacion').eq('objeto_tipo', 'cuenta').eq('objeto_id', App.user.id)
+      .eq('medida', 'suspender').order('creada_en', { ascending: false }).limit(1);
+    return data && data[0] && data[0].explicacion;
+  }
+
   return {
-    cargar: cargarSeguro, apoyar, guardar, comentar, retirar, denunciar, moderarIncidencia, moderarComentario, motivoNoPublicada,
+    cargar: cargarSeguro, motivoBloqueo, apoyar, guardar, comentar, retirar, denunciar, moderarIncidencia, moderarComentario, motivoNoPublicada, avisarFoto, resolverExpulsion,
     get moderador() { return moderador; },
+    get expulsiones() { return expulsiones; },
     get comentariosPendientes() { return pendientesComentarios; }
   };
 })();
