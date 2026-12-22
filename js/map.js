@@ -74,7 +74,7 @@ const MapView = (() => {
     const cat = getCat(r.cat);
     return `<div class="popup">
       <span class="badge ${esc(r.status)}">${icon('s-' + r.status)}${esc(ESTADOS[r.status]?.label || '')}</span>
-      <strong>${esc(r.titulo)}</strong>
+      <strong>${esc(r.titulo)}</strong>${UI.extracto(r)}
       <span class="muted">${esc(cat.label)} · ${esc(r.municipio)} · ${r.apoyos || 0} apoyos</span>
       <a class="btn btn-primary" href="#/incidencia/${esc(r.id)}">Ver incidencia</a>
     </div>`;

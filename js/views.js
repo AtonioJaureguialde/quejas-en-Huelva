@@ -13,6 +13,8 @@ const UI = {
   media(r, cls = 'card-media') {
     return `<div class="${cls}">${r.foto ? `<img src="${esc(r.foto)}" alt="" loading="lazy">` : icon('image')}</div>`;
   },
+  /* Con título automático, las listas enseñan también el principio de la descripción: es lo que distingue una de otra. */
+  extracto(r) { return r.desc && esTituloAuto(r.titulo) ? `<span class="extracto">${esc(r.desc)}</span>` : ''; },
   place(r) { return esc(r.localidad ? `${r.localidad}, ${r.municipio}` : r.municipio); },
   card(r) {
     const cat = getCat(r.cat);
@@ -20,21 +22,21 @@ const UI = {
       ${r.foto ? UI.media(r) : `<div class="card-cat-ico" data-cat="${esc(cat.id)}" aria-hidden="true">${icon(cat.icon)}</div>`}
       <div class="card-body">
         <div class="card-top">${UI.badge(r.status)}<span class="card-cat">${esc(cat.label)}</span></div>
-        <h3 class="card-title">${esc(r.titulo)}</h3>
+        <h3 class="card-title">${esc(r.titulo)}</h3>${UI.extracto(r)}
         <div class="card-meta">${UI.place(r)} · ${esc(relativeTime(r.createdAt))} · <strong>${r.apoyos || 0} apoyos</strong></div>
       </div></a>`;
   },
   rowCard(r, extra = '') {
     return `<a class="row-card" href="#/incidencia/${esc(r.id)}">
       <div class="thumb">${r.foto ? `<img src="${esc(r.foto)}" alt="">` : icon(getCat(r.cat).icon)}</div>
-      <div class="col">${UI.badge(r.status)}<h3>${esc(r.titulo)}</h3>
+      <div class="col">${UI.badge(r.status)}<h3>${esc(r.titulo)}</h3>${UI.extracto(r)}
       <div class="meta">${UI.place(r)} · ${r.apoyos || 0} apoyos${extra}</div></div></a>`;
   },
   listItem(r) {
     const cat = getCat(r.cat);
     return `<li><a class="list-item" href="#/incidencia/${esc(r.id)}">
       <span class="dot ${esc(r.status)}" aria-hidden="true"></span>
-      <span><strong>${esc(r.titulo)}</strong>
+      <span><strong>${esc(r.titulo)}</strong>${UI.extracto(r)}
       <span class="meta">${esc(ESTADOS[r.status]?.label)} · ${esc(cat.label)} · ${UI.place(r)} · ${r.apoyos || 0} apoyos</span></span></a></li>`;
   },
   legend() {
@@ -904,18 +906,14 @@ Views.denunciar = () => {
           <div class="choice-grid">${CATEGORIAS.map(c => `<label class="choice" data-cat="${c.id}"><input type="radio" name="cat" value="${c.id}"${d.cat === c.id ? ' checked' : ''}><span class="cat-chip">${icon(c.icon)}</span>${esc(c.label)}</label>`).join('')}</div>
           <p class="error" id="e-cat" hidden></p>
         </fieldset>
-        <section class="flow-section" aria-labelledby="sec-desc">
-          <h2 class="sec-title" id="sec-desc">Cuéntanos qué pasa</h2>
-          <div class="field"><label class="label" for="f-tit">Título</label>
-            <input class="input" id="f-tit" maxlength="100" value="${esc(d.titulo || '')}" aria-describedby="h-tit e-tit" placeholder="Ej.: Bache profundo junto al paso de peatones">
-            <span class="hint" id="h-tit">Una frase que se entienda sin ver la foto.</span><p class="error" id="e-tit" hidden></p></div>
-          <div class="field"><label class="label" for="f-desc">Descripción <span class="hint">(opcional)</span></label>
-            <textarea class="input" id="f-desc" maxlength="600" aria-describedby="h-desc e-desc" placeholder="Desde cuándo pasa, a quién afecta…">${esc(d.desc || '')}</textarea>
-            <span class="hint" id="h-desc">Cuenta el problema, sin nombres, teléfonos ni matrículas.</span><p class="error" id="e-desc" hidden></p></div>
-        </section>
         <section class="flow-section" aria-labelledby="sec-foto">
           <h2 class="sec-title" id="sec-foto">Foto <span class="hint">(opcional, pero ayuda mucho)</span></h2>
           ${UI.fotoCampo(d)}
+        </section>
+        <section class="flow-section">
+          <div class="field"><h2 class="sec-title"><label for="f-desc">¿Qué pasa?</label></h2>
+            <textarea class="input" id="f-desc" maxlength="600" required aria-describedby="h-desc e-desc" placeholder="Ej.: Hay un bache profundo junto al paso de peatones. Lleva así un mes.">${esc(d.desc || '')}</textarea>
+            <span class="hint" id="h-desc">Cuenta el problema, sin nombres, teléfonos ni matrículas.</span><p class="error" id="e-desc" hidden></p></div>
         </section>
         ${d.via === 'gps' && !(d.dir && d.localidad) ? `<fieldset class="flow-section">
           <legend class="sec-title">¿Dónde exactamente?</legend>
@@ -931,7 +929,7 @@ Views.denunciar = () => {
       mount() {
         const save = () => Object.assign(d, {
           cat: (document.querySelector('input[name=cat]:checked') || {}).value || d.cat,
-          titulo: document.getElementById('f-tit').value.trim(), desc: document.getElementById('f-desc').value.trim()
+          desc: document.getElementById('f-desc').value.trim()
         });
         const locIn = document.getElementById('f-loc'), dirIn = document.getElementById('f-dir');
         const saveLoc = () => {
@@ -968,9 +966,7 @@ Views.denunciar = () => {
           const errs = [];
           const setErr = (id, msg, field) => { const el = document.getElementById(id); el.textContent = msg || ''; el.hidden = !msg; if (field) field.setAttribute('aria-invalid', msg ? 'true' : 'false'); if (msg) errs.push(field || el); };
           setErr('e-cat', d.cat ? '' : 'Elige una categoría.', document.querySelector('input[name=cat]'));
-          setErr('e-tit', d.titulo.length >= 8 ? '' : 'Escribe un título de al menos 8 caracteres.', document.getElementById('f-tit'));
-          if (datosEvidentes(d.titulo)) setErr('e-tit', AVISO_DATOS, document.getElementById('f-tit'));
-          setErr('e-desc', datosEvidentes(d.desc) ? AVISO_DATOS : '', document.getElementById('f-desc'));
+          setErr('e-desc', d.desc.length < 10 ? 'Cuenta qué pasa con al menos 10 caracteres.' : datosEvidentes(d.desc) ? AVISO_DATOS : '', document.getElementById('f-desc'));
           if (dirIn) setErr('e-dir', `${d.dir} ${d.localidad}`.trim().length < 3 ? 'Escribe la calle, el barrio o una referencia para que se pueda encontrar.' : datosEvidentes(`${d.dir} ${d.localidad}`) ? AVISO_DATOS : '', dirIn);
           if (errs.length) { errs[0].focus(); return; }
           d.step = 3; App.render();
@@ -987,9 +983,10 @@ Views.denunciar = () => {
       <dl class="review">
         <dt>Autor</dt><dd>${esc(u.apodo)} <span class="muted" style="font-weight:500">(tu apodo; tu nombre y tu correo no se publican)</span></dd>
         <dt>Dónde</dt><dd>${esc([d.dir, d.localidad, d.municipio].filter(Boolean).join(' · '))}${ch ? `<br><span class="muted" style="font-weight:500">${esc(ch.prov.name)} · ${esc(ch.ccaa.name)}</span>` : ''}</dd>
-        <dt>Qué</dt><dd>${esc(d.titulo)}</dd>
         <dt>Categoría</dt><dd>${esc(cat.label)}</dd>
         <dt>Foto</dt><dd>${d.foto ? 'Sí' : 'No'}</dd>
+        <dt>Qué pasa</dt><dd>${esc(d.desc)}</dd>
+        <dt>Título</dt><dd>${esc(tituloAuto(d))} <span class="muted" style="font-weight:500">(lo ponemos nosotros)</span></dd>
       </dl>
       <div class="notice">${icon('info')}<span>Antes de publicarla, el equipo revisa que no haya datos personales ni contenido falso u ofensivo. Una denuncia aquí no sustituye a una denuncia formal ante el ayuntamiento o la policía. Al enviarla aceptas las <a href="#/condiciones/normas">normas de publicación</a>.</span></div>
       <div class="flow-actions"><button type="button" class="btn btn-secondary btn-lg" id="btn-back">Atrás</button><button class="btn btn-primary btn-lg" type="submit" id="btn-submit">Enviar denuncia</button></div>

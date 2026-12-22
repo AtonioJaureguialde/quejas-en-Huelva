@@ -324,7 +324,7 @@ const App = (() => {
       return;
     }
     const r = createReport({
-      id: 'r' + Date.now().toString(36), titulo: d.titulo, cat: d.cat, desc: d.desc || '',
+      id: 'r' + Date.now().toString(36), titulo: tituloAuto(d), cat: d.cat, desc: d.desc || '',
       munId: d.munId, municipio: d.municipio, localidad: d.localidad || '', locId: d.locId || '', via: d.via || 'mapa', precision: d.precision || null, dir: d.dir || '', coords: d.coords,
       foto: d.foto || null, uid: user.id, status: 'revision', createdAt: Date.now(),
       apoyos: 0, apoyadosPor: [], comentarios: []

@@ -36,6 +36,28 @@ const CATEGORIAS = [
   { id: 'otros',        label: 'Otros',              icon: 'dots' }
 ];
 
+/* Título automático: el vecino no lo escribe, sale de la categoría y la calle («Fallo de alumbrado en calle Ancha»).
+   Se guarda con la denuncia, así que las antiguas conservan el suyo. */
+const TITULO_CAT = {
+  calzada: 'Problema en calzada o acera', alumbrado: 'Fallo de alumbrado', limpieza: 'Falta de limpieza', seguridad: 'Problema de seguridad vial',
+  'zonas-verdes': 'Problema en zona verde', ruidos: 'Ruidos y molestias', otros: 'Otro problema'
+};
+const VIA_RE = /^(calle|c\/|avenida|avda|av\.|plaza|plazuela|plazoleta|paseo|camino|carretera|ctra|traves[ií]a|ronda|parque|glorieta|rotonda|callej[oó]n|callejuela|cuesta|puente|autov[ií]a|pasaje|jardines|jard[ií]n|bulevar|carrer|pla[çc]a|avinguda|passeig|cam[ií]|r[uú]a|praza|kalea)(?=[\s.]|(?<=\/)|$)/i;
+function tituloAuto(d) {
+  const calle = (d.dir || '').split(',')[0].trim();          // sin número ni referencias
+  const sitio = !calle ? ` en ${(d.localidad || d.municipio || '').trim()}`
+    : VIA_RE.test(calle) ? ` en ${calle.charAt(0).toLowerCase()}${calle.slice(1)}` : ` · ${calle}`;
+  const t = (TITULO_CAT[d.cat] || TITULO_CAT.otros) + sitio;
+  return t.length > 100 ? t.slice(0, 99).trimEnd() + '…' : t;
+}
+const prefijoAuto = t => Object.values(TITULO_CAT).find(p => (t || '').startsWith(p + ' en ') || (t || '').startsWith(p + ' · '));
+const esTituloAuto = t => !!prefijoAuto(t);
+/* Si moderación cambia la categoría, el título automático la sigue. */
+function tituloAlDia(t, cat) {
+  const p = prefijoAuto(t);
+  return p && TITULO_CAT[cat] ? TITULO_CAT[cat] + t.slice(p.length) : t;
+}
+
 /* Estados. `public` = visible para todos; el resto solo para el autor. */
 const ESTADOS = {
   abierta:   { label: 'Abierta',      plural: 'Abiertas',     public: true },
