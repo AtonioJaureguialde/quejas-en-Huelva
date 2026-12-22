@@ -10,6 +10,18 @@ const Cuentas = (() => {
   const PERMITIDAS_SIN_PERFIL = ['completar-perfil', 'condiciones', 'privacidad', 'aviso-legal', 'cookies'];
   let pendiente = null;                         // sesión iniciada con Google pero sin perfil: { id, email, nombre }
   let clave = '';                               // para no repintar si la sesión no cambia
+  let proveedores = null;                       // promesa: { google: bool } según la configuración de Supabase
+
+  // Qué formas de entrar están activadas en Supabase (así el botón de Google solo sale cuando funciona).
+  function cargarProveedores() {
+    if (!proveedores) {
+      const c = window.DTC_CONFIG || {};
+      proveedores = fetch(c.supabaseUrl.replace(/\/+$/, '') + '/auth/v1/settings', { headers: { apikey: c.supabaseKey } })
+        .then(r => (r.ok ? r.json() : {})).then(d => ({ google: !!(d.external && d.external.google) }))
+        .catch(() => ({ google: false }));
+    }
+    return proveedores;
+  }
 
   /* ── Errores del servidor en lenguaje llano ── */
   function traducir(e) {
@@ -63,6 +75,7 @@ const Cuentas = (() => {
   const claveActual = () => (App.user ? App.user.id : '') + '|' + (pendiente ? 'p' : '');
 
   async function iniciar() {
+    cargarProveedores();
     const q = new URLSearchParams(location.search);
     const errUrl = q.get('error_description') || q.get('error');
     const deCorreo = q.has('code');
@@ -194,8 +207,9 @@ const Cuentas = (() => {
           <a href="#/entrar?next=${sigQ}"${crear ? '' : ' aria-current="page"'}>Entrar</a>
           <a href="#/entrar?crear=1&next=${sigQ}"${crear ? ' aria-current="page"' : ''}>Crear cuenta</a></nav>
         ${avisoError('a-err')}
-        <button type="button" class="btn btn-secondary btn-lg" id="btn-google">Continuar con Google</button>
-        <div class="divider">o con tu correo</div>
+        <div class="stack" id="con-google" style="gap:20px;display:none">
+          <button type="button" class="btn btn-secondary btn-lg" id="btn-google">Continuar con Google</button>
+          <div class="divider">o con tu correo</div></div>
         ${crear ? `<form class="stack" id="f-crear" novalidate>
             ${camposPerfil('r')}
             ${campo('r-mail', 'Correo electrónico <span class="hint">(no se publica)</span>', 'type="email" maxlength="254" autocomplete="email" inputmode="email" placeholder="tu@correo.es"')}
@@ -213,6 +227,7 @@ const Cuentas = (() => {
           </form>`}
       </div></div>`,
       mount() {
+        cargarProveedores().then(p => { const g = document.getElementById('con-google'); if (g) g.style.display = p.google ? '' : 'none'; });
         const google = document.getElementById('btn-google');
         google.onclick = () => ocupado(google, () => conGoogle(sig).catch(e => errorGeneral('a-err', e)));
         if (crear) {
