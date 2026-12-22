@@ -634,18 +634,20 @@ Views.moderacion = (params = [], query = {}) => {
    galería (si no lleva su ubicación, se acepta y lo ve moderación). En el ordenador, solo elegirla. */
 UI.fotoCampo = d => {
   const movil = matchMedia('(pointer: coarse)').matches;
-  // El selector de fotos de Android quita la ubicación; con este tipo extra, Chrome abre el de archivos, que la conserva.
-  const tipos = /Android/i.test(navigator.userAgent) ? 'image/*,application/octet-stream' : 'image/*';
+  // En Android la galería se abre sin ofrecer la cámara, pero quita la ubicación de la foto. «Archivos» la conserva (docs/FOTOS.md).
+  const android = /Android/i.test(navigator.userAgent);
+  const archivos = texto => `<button type="button" class="btn btn-secondary" id="photo-files">${icon('search')}${texto}</button><input type="file" id="f-file" accept="image/*,application/octet-stream" hidden>`;
+  const perdida = android && d.fotoInfo && !d.fotoInfo.gps && d.fotoVia !== 'archivos';
   const msg = d.fotoMsg;
   if (d.foto) return `<div id="photo-box"><div class="photo-preview"><img src="${esc(d.foto)}" alt="Foto seleccionada"><button type="button" class="btn btn-secondary" id="photo-del">Quitar</button></div></div>
     ${d.fotoInfo.gps ? `<p class="photo-ok" id="photo-res" role="status" tabindex="-1">${icon('check')}<span>Ubicación comprobada: ${d.fotoInfo.origen === 'camara' && d.fotoInfo.metros < 10 ? 'junto al punto' : `a ${Fotos.texto(d.fotoInfo.metros)} del punto`}.</span></p>`
-      : `<div class="notice warn photo-alert" id="photo-res" role="alert" tabindex="-1">${icon('alert')}<div><strong>Foto sin ubicación: queda pendiente de revisión</strong><p>Puedes enviarla, pero no sabemos dónde se hizo y habrá que comprobarla antes de publicar tu denuncia. ${movil ? 'Para evitarlo, quítala y haz la foto ahora, si estás junto al problema.' : 'Para evitarlo, usa la foto original de la cámara, con la ubicación activada.'}</p></div></div>`}`;
+      : `<div class="notice warn photo-alert" id="photo-res" role="alert" tabindex="-1">${icon('alert')}<div><strong>Foto sin ubicación: queda pendiente de revisión</strong><p>Puedes enviarla, pero no sabemos dónde se hizo y habrá que comprobarla antes de publicar tu denuncia. ${perdida ? 'Android quita ese dato al abrir la galería. Si la buscas en archivos, suele conservarlo.' : movil ? 'Para evitarlo, quítala y haz la foto ahora, si estás junto al problema.' : 'Para evitarlo, usa la foto original de la cámara, con la ubicación activada.'}</p>${perdida ? archivos('Buscarla en archivos') : ''}</div></div>`}`;
   const titulo = msg && ({ lejos: 'Foto bloqueada: está demasiado lejos', manipulada: 'Foto bloqueada: no es una foto original' }[msg.codigo] || 'No hemos podido usar esa foto');
   return `${msg ? `<div class="notice danger photo-alert" id="photo-res" role="alert" tabindex="-1">${icon('alert')}<div><strong>${titulo}</strong><p>${esc(msg.texto)}</p>${msg.codigo === 'lejos' ? '<button type="button" class="btn btn-secondary" id="photo-punto">Corregir el punto</button>' : ''}</div></div>` : ''}
     <div id="photo-box" class="photo-opts${movil ? ' two' : ''}">
       ${movil ? `<label class="photo-drop"><span class="photo-ico">${icon('camera')}</span><strong>Hacer foto ahora</strong><span class="hint">Si estás junto al problema</span><input type="file" id="f-cam" accept="image/*" capture="environment" class="sr-only"></label>` : ''}
-      <label class="photo-drop"><span class="photo-ico">${icon('image')}</span><strong>Elegir una foto</strong><span class="hint">Hecha a menos de 1 km del punto</span><input type="file" id="f-photo" accept="${tipos}" class="sr-only"></label>
-    </div>
+      <label class="photo-drop"><span class="photo-ico">${icon('image')}</span><strong>${movil ? 'Elegir de la galería' : 'Elegir una foto'}</strong><span class="hint">Hecha a menos de 1 km del punto</span><input type="file" id="f-photo" accept="image/*" class="sr-only"></label>
+    </div>${android ? archivos('Buscar en archivos') : ''}
     <ul class="photo-rules hint">
       <li>Tiene que ser real: con fotos hechas o editadas con IA o retocadas <strong>bloqueamos la cuenta a la segunda</strong>.</li>
       <li>Evita que se vean caras o matrículas.</li>
@@ -993,10 +995,9 @@ Views.denunciar = () => {
           if (hit) [d.localidad, d.locId] = hit; else { d.localidad = locIn.value.trim(); d.locId = ''; }
         };
         if (locIn) GEO.fillLocalidades(document.getElementById('f-loc-list'), d.munId);
-        const elegir = async (input, origen) => {
-          const file = input.files && input.files[0];
+        const elegir = async (file, origen, via) => {
           if (!file) return;
-          save(); saveLoc();
+          save(); saveLoc(); d.fotoVia = via;
           const box = document.getElementById('photo-box');
           box.innerHTML = `<p class="photo-wait" role="status">${icon('camera')}Comprobando la foto…</p>`;
           await App.addPhoto(file, origen);
@@ -1009,8 +1010,22 @@ Views.denunciar = () => {
           if (res) { res.focus({ preventScroll: true }); res.scrollIntoView({ block: 'center' }); }
         };
         const cam = document.getElementById('f-cam'), gal = document.getElementById('f-photo');
-        if (cam) cam.onchange = () => elegir(cam, 'camara');
-        if (gal) gal.onchange = () => elegir(gal, 'galeria');
+        if (cam) cam.onchange = () => elegir(cam.files[0], 'camara');
+        if (gal) gal.onchange = () => elegir(gal.files[0], 'galeria', 'galeria');
+        const arch = document.getElementById('photo-files'), archIn = document.getElementById('f-file');
+        if (arch) {
+          archIn.onchange = () => elegir(archIn.files[0], 'galeria', 'archivos');
+          arch.onclick = async () => {
+            if (!window.showOpenFilePicker) return archIn.click();
+            let file;
+            try {   // en Chrome abre Archivos directamente, sin ofrecer la cámara
+              const [h] = await showOpenFilePicker({ excludeAcceptAllOption: true, types: [{ description: 'Fotos', accept: {
+                'image/jpeg': ['.jpg', '.jpeg'], 'image/png': ['.png'], 'image/webp': ['.webp'], 'image/heic': ['.heic'], 'image/heif': ['.heif'] } }] });
+              file = await h.getFile();
+            } catch (e) { if (e.name !== 'AbortError') { console.error('[Fotos] archivos', e); archIn.click(); } return; }
+            elegir(file, 'galeria', 'archivos');
+          };
+        }
         const punto = document.getElementById('photo-punto');
         if (punto) punto.onclick = () => { save(); saveLoc(); d.fotoMsg = null; d.mode = 'form'; d.step = 1; App.render(); window.scrollTo(0, 0); };
         const del = document.getElementById('photo-del'); if (del) del.onclick = () => { save(); saveLoc(); d.foto = d.fotoInfo = null; App.render(); };
