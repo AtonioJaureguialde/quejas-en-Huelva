@@ -34,3 +34,11 @@ Después de la beta: Astro, SEO por zona, bot de X.
 - Plan gratis de Supabase: el proyecto se pausa tras 7 días sin uso; se reactiva desde el panel.
 - Apple: «Entrar con Apple» cuesta 99 $/año (cuenta de desarrollador). Se deja para más adelante.
 - Correo de Supabase por defecto: solo envía a miembros del equipo de Supabase y unos 2 correos por hora; hace falta SMTP propio (Resend) para los invitados.
+
+## Conexión (PR 1)
+
+- `vendor/supabase/supabase.js`: supabase-js 2.120.1 (UMD, sin CDN, sin `eval`).
+- `js/config.js`: URL del proyecto y clave **publishable/anon**. Vacío = modo demo. `js/backend.js` rechaza una clave secreta (`sb_secret_…` o JWT `service_role`) y sigue en demo.
+- `window.Backend` = `{ activo, cliente, motivo }`. Las vistas usarán `Backend.activo` para elegir entre Supabase y los datos locales.
+- `sw.js` no guarda en caché nada de `*.supabase.co` (datos privados y sesión).
+- CSP: `*.supabase.co` en `connect-src` (https y wss) e `img-src`. Al crear el proyecto, cambiar el comodín por su dirección exacta.
