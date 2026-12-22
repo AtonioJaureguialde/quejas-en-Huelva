@@ -33,9 +33,9 @@ test('varios fallos: se explican todos juntos', () => {
 });
 test('persona en peligro: a una persona aunque haya más problemas', () => assert.equal(decidir(caso(), { ...limpias(caso()), amenaza_vida: true, insultos: true }).resultado, 'persona'));
 test('un móvil no pasa aunque la IA diga que sí', () => assert.equal(decidir(caso({ descripcion: 'Llama al 612 345 678' }), limpias(caso())).motivo, 'datos_personales'));
-test('foto mala: publica sin foto', () => {
+test('foto mala: no se publica y se pide otra', () => {
   const p = caso(conFoto), d = decidir(p, { ...limpias(p), foto_identifica: true });
-  assert.equal(d.resultado, 'publicar'); assert.equal(d.quitar_fotos, true); assert.equal(d.motivo_foto, 'datos_personales');
+  assert.equal(d.resultado, 'no_publicar'); assert.equal(d.motivo, 'datos_personales'); assert.match(d.explicacion, /otra foto/);
 });
 test('categoría: solo cambia a una que existe', () => {
   assert.equal(decidir(caso(), { ...limpias(caso()), categoria: 'alumbrado' }).categoria, 'alumbrado');
@@ -88,7 +88,7 @@ const deps = (o = {}) => { const llamadas = []; return { llamadas, usuario: asyn
   rpc: async (fn, a) => { llamadas.push([fn, a]); return fn === 'ia_reservar' ? { modo: 'activa', pendientes: [caso()] } : 'aplicada'; }, ...o }; };
 test('petición completa: reserva, pregunta y aplica', async () => {
   const d = deps(), r = await (await pedir({ tipo: 'incidencia', id: 9 }, d)).json();
-  assert.deepEqual(r.tuya, { resultado: 'publicar', sinFoto: false }); assert.deepEqual(d.llamadas.map(x => x[0]), ['ia_reservar', 'ia_aplicar']);
+  assert.deepEqual(r.tuya, { resultado: 'publicar' }); assert.deepEqual(d.llamadas.map(x => x[0]), ['ia_reservar', 'ia_aplicar']);
 });
 test('en prueba, al vecino no se le cuenta la opinión', async () => {
   const d = deps(); const rpc = d.rpc; d.rpc = async (fn, a) => (fn === 'ia_aplicar' ? 'opinion' : rpc(fn, a));

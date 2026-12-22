@@ -90,7 +90,7 @@ const LEGAL = (() => {
         <h2 id="moderacion">Cómo moderamos</h2>
         <ul>
           <li>Personas de nuestro equipo revisan <strong>todas las denuncias antes de publicarlas</strong>. Mientras tanto la ves en «Mis denuncias» como «En revisión». No usamos sistemas automáticos para decidir qué se publica.</li>
-          <li><strong>Fotos:</strong> un sistema automático comprueba los datos ocultos de cada foto antes de enviarla. Si está hecha a más de 1 km del punto, no se puede añadir. Si no lleva ubicación, sí, y lo tenemos en cuenta al revisarla. Si tiene marcas de inteligencia artificial o de un programa de retoque, tampoco, y tu cuenta recibe un aviso. <strong>Al segundo aviso la cuenta se bloquea</strong> al momento y una persona del equipo lo revisa: confirma la expulsión definitiva o la anula.</li>
+          <li><strong>Fotos:</strong> cada denuncia necesita una foto del problema. Un sistema automático comprueba los datos ocultos de cada foto antes de enviarla. Si está hecha a más de 1 km del punto, no se puede añadir. Si no lleva ubicación, sí, y lo tenemos en cuenta al revisarla. Si tiene marcas de inteligencia artificial o de un programa de retoque, tampoco, y tu cuenta recibe un aviso. <strong>Al segundo aviso la cuenta se bloquea</strong> al momento y una persona del equipo lo revisa: confirma la expulsión definitiva o la anula.</li>
           <li>Hace falta un correo permanente (no temporal) y solo se admite una cuenta por buzón.</li>
           <li>Con una cuenta expulsada no se puede volver a registrar el mismo correo.</li>
           <li>Si algo incumple estas normas podemos: no publicarlo, quitar o tapar los datos personales (por ejemplo, pixelar una cara o una matrícula), retirar algo ya publicado o, si alguien incumple las normas de forma grave o repetida, suspender su cuenta.</li>
@@ -153,7 +153,7 @@ const LEGAL = (() => {
           <li><strong>Moderación:</strong> decisiones sobre tus denuncias, avisos que envíes o recibas y reclamaciones.</li>
           <li><strong>Datos técnicos:</strong> dirección IP y registros de acceso necesarios para la seguridad del servicio.</li>
         </ul>
-        <p><strong>Sobre tu ubicación:</strong> solo la usamos si pulsas el botón de usar tu ubicación, para colocar el punto en el mapa desde tu propio dispositivo. Guardamos la ubicación del problema que denuncias, no dónde estás tú. Si añades una foto, usamos la ubicación que lleva dentro (o la de tu móvil, si la haces en el momento) para comprobar que está a menos de 1 km del punto. La enviamos al servidor solo para esa comprobación y no la guardamos: queda únicamente la distancia en metros.</p>
+        <p><strong>Sobre tu ubicación:</strong> solo la usamos si pulsas el botón de usar tu ubicación, para colocar el punto en el mapa desde tu propio dispositivo. Guardamos la ubicación del problema que denuncias, no dónde estás tú. Con la foto de tu denuncia, usamos la ubicación que lleva dentro (o la de tu móvil, si la haces en el momento) para comprobar que está a menos de 1 km del punto. La enviamos al servidor solo para esa comprobación y no la guardamos: queda únicamente la distancia en metros.</p>
         <p>No pedimos datos especialmente protegidos (salud, ideología, religión…). No los incluyas en tus denuncias.</p>
 
         <h2 id="finalidades">Para qué y con qué base legal</h2>

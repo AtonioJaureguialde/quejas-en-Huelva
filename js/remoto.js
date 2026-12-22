@@ -181,7 +181,19 @@ const Remoto = (() => {
 
   /* Denunciar: crea la incidencia (queda en revisión) y sube la foto ya comprobada y reducida.
      anadir_foto repite en el servidor la comprobación del kilómetro y da la ruta donde subirla. */
+  let aMedias = null;                 // denuncia creada cuya foto no llegó y que no se pudo descartar
+  async function descartar(id) {      // true: descartada · false: estaba completa, sí se envió
+    const { data, error } = await sb().rpc('descartar_sin_foto', id ? { p_id: Number(id) } : {});
+    if (error) throw error;
+    return data;
+  }
   async function denunciar(d) {
+    if (!d.foto) throw new Error('No se puede publicar sin una foto de la incidencia');
+    if (aMedias) {
+      const id = aMedias, fuera = await descartar(id);
+      aMedias = null;
+      if (!fuera) { await cargarSeguro(); return { id }; }
+    } else await descartar().catch(e => console.error('[Remoto] limpiar', e));
     const [lng, lat] = d.coords;
     const precision = d.precision != null && d.precision <= 5000 ? Math.round(d.precision) : null;
     const { data, error } = await sb().from('incidencias').insert({
@@ -190,21 +202,24 @@ const Remoto = (() => {
       direccion: (d.dir || '').slice(0, 200), municipio_id: d.munId, localidad: (d.localidad || '').slice(0, 120)
     }).select('id').single();
     if (error) throw error;
-    let fotoFallida = false;
-    if (d.foto) {
-      try {
-        const f = d.fotoInfo, copia = aBlob(d.foto);
-        const { data: ruta, error: e1 } = await sb().rpc('anadir_foto', {
-          p_incidencia: data.id, p_huella: f.huella, p_origen: f.origen, p_lat: f.gps ? f.gps[1] : null, p_lng: f.gps ? f.gps[0] : null,
-          p_ancho: f.ancho, p_alto: f.alto, p_tipo: copia.type
-        });
-        if (e1) throw e1;
-        const sub = await sb().storage.from('fotos').upload(ruta, copia, { contentType: copia.type });
-        if (sub.error) { await sb().from('fotos').delete().eq('ruta', ruta); throw sub.error; }
-      } catch (e) { console.error('[Remoto] foto', e); fotoFallida = true; }
+    try {
+      const f = d.fotoInfo, copia = aBlob(d.foto);
+      const { data: ruta, error: e1 } = await sb().rpc('anadir_foto', {
+        p_incidencia: data.id, p_huella: f.huella, p_origen: f.origen, p_lat: f.gps ? f.gps[1] : null, p_lng: f.gps ? f.gps[0] : null,
+        p_ancho: f.ancho, p_alto: f.alto, p_tipo: copia.type
+      });
+      if (e1) throw e1;
+      const sub = await sb().storage.from('fotos').upload(ruta, copia, { contentType: copia.type });
+      if (sub.error) throw sub.error;
+    } catch (e) {
+      // Sin foto no hay denuncia: se descarta y el vecino vuelve a probar con lo que ya ha escrito.
+      console.error('[Remoto] foto', e);
+      let fuera = null;
+      try { fuera = await descartar(data.id); } catch (x) { console.error('[Remoto] descartar', x); aMedias = String(data.id); }
+      if (fuera !== false) throw Object.assign(e instanceof Error ? e : new Error(e.message || String(e)), { fotoFallida: true });
     }
     await cargarSeguro();
-    return { id: String(data.id), fotoFallida };
+    return { id: String(data.id) };
   }
 
   /* Moderación mínima de la beta: publicar o no publicar. El panel completo llega después. */

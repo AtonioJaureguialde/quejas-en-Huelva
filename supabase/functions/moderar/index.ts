@@ -58,7 +58,7 @@ export const PREGUNTAS: Pregunta[] = [
     pregunta: 'Alguna foto tiene desnudos, violencia, heridas o símbolos de odio exhibidos como apoyo. (Una pintada de odio denunciada para que la limpien NO cuenta.)',
     vecino: 'La foto tiene contenido que no podemos publicar.' },
 ];
-// Estas no impiden publicar: la denuncia sale sin la foto.
+// La foto es obligatoria: si no vale, la denuncia no se publica (se miran al final, después de las duplicadas).
 export const PREGUNTAS_FOTO: Pregunta[] = [
   { id: 'foto_identifica', donde: 'f', motivo: 'datos_personales',
     pregunta: 'En alguna foto se reconoce la cara de una persona, se puede leer una matrícula o se lee un documento con datos personales. Ante la duda, responde que sí.',
@@ -145,11 +145,11 @@ export function decidir(p: Pendiente, r: any) {
     explicacion: `Otro vecino ya la había denunciado: «${dup.titulo}». Hemos sumado tu apoyo a esa incidencia.` };
   const cambia = CATEGORIAS[resp.categoria] && resp.categoria !== c.categoria;
   const fotoMal = PREGUNTAS_FOTO.filter(q => qs.includes(q) && resp[q.id]);
+  if (fotoMal.length) return { resultado: 'no_publicar', motivo: fotoMal[0].motivo, respuestas: resp,
+    explicacion: `${fotoMal.map(q => q.vecino).join(' ')}\nPuedes enviarla de nuevo con otra foto.` };
   return {
     resultado: 'publicar', respuestas: resp, categoria: cambia ? resp.categoria : c.categoria,
     explicacion: cambia ? `Cumple las condiciones. Hemos cambiado la categoría a «${CATEGORIAS[resp.categoria].split(':')[0]}».` : 'Cumple las condiciones.',
-    ...(fotoMal.length ? { quitar_fotos: true, motivo_foto: fotoMal[0].motivo,
-      explicacion_foto: `Hemos publicado tu denuncia sin la foto. ${fotoMal.map(q => q.vecino).join(' ')}` } : {}),
   };
 }
 
@@ -263,7 +263,7 @@ export async function atender(req: Request, d: Deps): Promise<Response> {
     if (mio && d.despues) d.despues(todas); else await todas;       // el vecino no espera a lo de los demás
     const f = suya && await suya.t;
     // Al vecino solo se le dice algo si la decisión se ha aplicado.
-    return json({ modo: lote.modo, revisadas: tareas.length, pausa: !!lote.pausa, limite: !!lote.limite, tuya: f && f.como === 'aplicada' ? { resultado: f.r.resultado, sinFoto: !!f.r.quitar_fotos } : null });
+    return json({ modo: lote.modo, revisadas: tareas.length, pausa: !!lote.pausa, limite: !!lote.limite, tuya: f && f.como === 'aplicada' ? { resultado: f.r.resultado } : null });
   } catch (e: any) {
     console.error('[moderar]', String(e?.message || e).slice(0, 300));
     return json({ error: 'No se ha podido revisar ahora' }, 500);

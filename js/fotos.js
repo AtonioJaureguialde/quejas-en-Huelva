@@ -65,7 +65,7 @@ const Fotos = (() => {
   }
 
   const ubicacion = () => new Promise((ok, ko) => {
-    const err = () => new FotoError('permiso', 'Para hacer la foto ahora necesitamos tu ubicación: así comprobamos que estás junto al problema. Actívala en el navegador y vuelve a probar.');
+    const err = () => new FotoError('permiso', 'Para hacer la foto ahora necesitamos tu ubicación: así comprobamos que estás junto al problema. Actívala en el navegador o elige una foto ya hecha.');
     if (!navigator.geolocation) return ko(err());
     navigator.geolocation.getCurrentPosition(
       p => (p.coords.accuracy > MAX_METROS
@@ -139,7 +139,7 @@ const Fotos = (() => {
       gps = gps || await ubicacion();
     }
     const d = gps ? metros(gps, punto) : null;      // null: sin ubicación, lo mira moderación
-    if (d > MAX_METROS) throw new FotoError('lejos', `Está hecha a ${texto(Math.max(d, 1050))} del punto que has marcado y el máximo es 1 km. Si el punto está mal, corrígelo. Si no, usa otra foto.`);
+    if (d > MAX_METROS) throw new FotoError('lejos', `Está hecha a ${texto(Math.max(d, 1050))} del punto. Usa otra foto o corrige el punto.`);
 
     const { blob, ancho, alto } = await reducir(file);
     return { url: await aDataUrl(blob), huella: m.huella, origen, gps, metros: d, ancho, alto, bytes: blob.size };

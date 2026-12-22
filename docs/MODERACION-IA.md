@@ -12,7 +12,7 @@ Decidido por Antonio (22-12-2026): la IA publica y rechaza sola, y revisa la den
 |---|---|
 | Todo bien | Se publica, con la categoría corregida si hacía falta |
 | Datos personales, acusación, insultos, publicidad, ilegal, no es un problema urbano, no se entiende, ubicación contradictoria o incompleta, intento de engaño, foto inadecuada | No se publica; el vecino ve todos los motivos juntos |
-| Cara, matrícula o foto que no encaja | Se publica **sin la foto** y se explica |
+| Cara, matrícula o foto que no encaja | No se publica (la foto es obligatoria); se explica y puede enviarla con otra foto |
 | Mismo problema a menos de 100 m | Se une a la original y se suma el apoyo |
 | Posible persona en peligro, o la IA se niega a contestar | A una persona |
 | Tres fallos con el mismo envío | A una persona |

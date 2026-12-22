@@ -640,7 +640,7 @@ UI.fotoCampo = d => {
   const msg = d.fotoMsg;
   if (d.foto) return `<div id="photo-box"><div class="photo-preview"><img src="${esc(d.foto)}" alt="Foto seleccionada"><button type="button" class="btn btn-secondary" id="photo-del">Quitar</button></div></div>
     <p class="sr-only" id="photo-res" role="status" tabindex="-1">Foto añadida</p>`;
-  const titulo = msg && ({ lejos: 'Foto bloqueada: está demasiado lejos', manipulada: 'Foto bloqueada: no es una foto original' }[msg.codigo] || 'No hemos podido usar esa foto');
+  const titulo = msg && ({ lejos: 'Foto a más de 1 km del problema', manipulada: 'Foto bloqueada: no es una foto original' }[msg.codigo] || 'No hemos podido usar esa foto');
   return `${msg ? `<div class="notice danger photo-alert" id="photo-res" role="alert" tabindex="-1">${icon('alert')}<div><strong>${titulo}</strong><p>${esc(msg.texto)}</p>${msg.codigo === 'lejos' ? '<button type="button" class="btn btn-secondary" id="photo-punto">Corregir el punto</button>' : ''}</div></div>` : ''}
     <div id="photo-box" class="photo-opts${movil ? ' two' : ''}">
       ${movil ? `<label class="photo-drop"><span class="photo-ico">${icon('camera')}</span><strong>Hacer foto ahora</strong><span class="hint">Si estás junto al problema</span><input type="file" id="f-cam" accept="image/*" capture="environment" class="sr-only"></label>` : ''}
@@ -716,7 +716,7 @@ Views.denunciar = () => {
           if (rep) document.getElementById('done-badge').innerHTML = UI.badge(rep.status);
           document.getElementById('done-next').hidden = true;     // ya no hay nada que esperar
           document.querySelector('.done-ico').hidden = !ok;
-          p.textContent = ok ? (r.tuya.sinFoto ? 'La hemos publicado sin la foto. En tu denuncia te explicamos por qué.' : 'Ya se ve en el mapa. Te avisaremos cuando cambie de estado.')
+          p.textContent = ok ? 'Ya se ve en el mapa. Te avisaremos cuando cambie de estado.'
             : r.tuya.resultado === 'duplicada' ? 'Hemos sumado tu apoyo a esa incidencia.' : 'En tu denuncia tienes el motivo. Puedes corregirlo y enviarla de nuevo, o pedir que la revise una persona.';
         });
       }
@@ -979,7 +979,7 @@ Views.denunciar = () => {
   if (s === 2) {
     if (d.foto && !Fotos.sirve(d.fotoInfo, d.coords)) {   // ha movido el punto después de elegir la foto
       d.foto = d.fotoInfo = null;
-      d.fotoMsg = { codigo: 'lejos', texto: 'Has movido el punto y ahora la foto está a más de 1 km, así que la hemos quitado. Usa otra foto o corrige el punto.' };
+      d.fotoMsg = { codigo: 'lejos', texto: 'Has movido el punto y la foto ya no vale. Usa otra foto o corrige el punto.' };
     }
     return {
       title: 'Denunciar · qué ocurre · DenunciaTuCalle',
@@ -991,8 +991,9 @@ Views.denunciar = () => {
           <p class="error" id="e-cat" hidden></p>
         </fieldset>
         <section class="flow-section" aria-labelledby="sec-foto">
-          <h2 class="sec-title" id="sec-foto">Foto <span class="hint">(opcional, pero ayuda mucho)</span></h2>
+          <h2 class="sec-title" id="sec-foto">Foto del problema</h2>
           ${UI.fotoCampo(d)}
+          <p class="error" id="e-foto" tabindex="-1" hidden></p>
         </section>
         <section class="flow-section">
           <div class="field"><h2 class="sec-title"><label for="f-desc">¿Qué pasa?</label></h2>
@@ -1069,13 +1070,14 @@ Views.denunciar = () => {
         });
         document.getElementById('flow').onsubmit = e => {
           e.preventDefault(); save(); saveLoc();
+          if (d.comprobando) return App.toast('Espera un momento: estamos comprobando la foto.', 'info');
           const errs = [];
           const setErr = (id, msg, field) => { const el = document.getElementById(id); el.textContent = msg || ''; el.hidden = !msg; if (field) field.setAttribute('aria-invalid', msg ? 'true' : 'false'); if (msg) errs.push(field || el); };
           setErr('e-cat', d.cat ? '' : 'Elige una categoría.', document.querySelector('input[name=cat]'));
+          setErr('e-foto', d.foto ? '' : d.fotoMsg ? 'Esa foto no vale. Añade otra para poder enviar la denuncia.' : 'Añade una foto del problema para poder enviarla.');
           setErr('e-desc', d.desc.length < 10 ? 'Cuenta qué pasa con al menos 10 caracteres.' : datosEvidentes(d.desc) ? AVISO_DATOS : '', document.getElementById('f-desc'));
           if (dirIn) setErr('e-dir', `${d.dir} ${d.localidad}`.trim().length < 3 ? 'Escribe la calle, el barrio o una referencia para que se pueda encontrar.' : datosEvidentes(`${d.dir} ${d.localidad}`) ? AVISO_DATOS : '', dirIn);
           if (errs.length) { errs[0].focus(); return; }
-          if (d.comprobando) return App.toast('Espera un momento: estamos comprobando la foto.', 'info');
           App.submitReport();
         };
       }
@@ -1284,7 +1286,7 @@ Views.comoFunciona = () => ({
     <h2 class="sr-only">Los cuatro pasos</h2>
     <ol class="steps" style="grid-template-columns:repeat(2,minmax(0,1fr))">
       <li><span class="step-n">1</span><div class="stack" style="gap:8px"><h3>Crea tu cuenta</h3><p>Es gratis. La usamos para que puedas seguir tus denuncias y para evitar abusos.</p></div></li>
-      <li><span class="step-n">2</span><div class="stack" style="gap:8px"><h3>Denuncia con ubicación exacta</h3><p>Coloca el pin en el mapa, elige la categoría y añade una foto si puedes. Se publica con tu apodo: das la cara, pero tu nombre, tu correo y tus datos no se muestran.</p></div></li>
+      <li><span class="step-n">2</span><div class="stack" style="gap:8px"><h3>Denuncia con ubicación exacta</h3><p>Coloca el pin en el mapa, elige la categoría y añade una foto del problema. Se publica con tu apodo: das la cara, pero tu nombre, tu correo y tus datos no se muestran.</p></div></li>
       <li><span class="step-n">3</span><div class="stack" style="gap:8px"><h3>Moderación</h3><p>Revisamos cada denuncia antes de publicarla: que sea un problema real del espacio público, sin datos personales, insultos ni contenido falso.</p></div></li>
       <li><span class="step-n">4</span><div class="stack" style="gap:8px"><h3>Apoyos y seguimiento</h3><p>Los vecinos apoyan la causa para darle visibilidad. Te avisamos cada vez que cambia de estado.</p></div></li>
     </ol>

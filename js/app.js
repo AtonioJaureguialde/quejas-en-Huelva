@@ -347,13 +347,12 @@ const App = (() => {
       const btn = document.getElementById('btn-submit'); if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = 'Enviando…'; }
       try {
         const res = await Remoto.denunciar(hecho);
-        if (res.fotoFallida) hecho.foto = null;
         app.draft = { done: res.id, hecho };
-        if (res.fotoFallida) toast('La denuncia se ha enviado, pero la foto no se ha podido subir.', 'alert');
         render();
       } catch (e) {
         d.enviando = false; if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.textContent = 'Enviar denuncia'; }
-        toast(Cuentas.traducir(e), 'alert');
+        const propio = /más de 1 km|foto está bloqueada|suspendida/.test(e.message);
+        toast(e.fotoFallida && !propio ? 'No hemos podido subir la foto y la denuncia no se ha enviado. No has perdido nada: vuelve a pulsar «Enviar».' : Cuentas.traducir(e), 'alert');
       }
       return;
     }
