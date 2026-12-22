@@ -91,6 +91,7 @@ const LEGAL = (() => {
         <ul>
           <li>Personas de nuestro equipo revisan <strong>todas las denuncias antes de publicarlas</strong>. Mientras tanto la ves en «Mis denuncias» como «En revisión». No usamos sistemas automáticos para decidir qué se publica.</li>
           <li><strong>Fotos:</strong> un sistema automático comprueba los datos ocultos de cada foto antes de enviarla. Si está hecha a más de 1 km del punto, no se puede añadir. Si no lleva ubicación, sí, y lo tenemos en cuenta al revisarla. Si tiene marcas de inteligencia artificial o de un programa de retoque, tampoco, y tu cuenta recibe un aviso. <strong>Al segundo aviso la cuenta se bloquea</strong> al momento y una persona del equipo lo revisa: confirma la expulsión definitiva o la anula.</li>
+          <li>Hace falta un correo permanente (no temporal) y solo se admite una cuenta por buzón.</li>
           <li>Con una cuenta expulsada no se puede volver a registrar el mismo correo.</li>
           <li>Si algo incumple estas normas podemos: no publicarlo, quitar o tapar los datos personales (por ejemplo, pixelar una cara o una matrícula), retirar algo ya publicado o, si alguien incumple las normas de forma grave o repetida, suspender su cuenta.</li>
           <li>Cuando tomamos una de esas medidas sobre tu contenido o tu cuenta, te explicamos el motivo, la norma incumplida y cómo reclamar (artículo 17 del Reglamento de Servicios Digitales).</li>
@@ -145,7 +146,7 @@ const LEGAL = (() => {
 
         <h2 id="datos">Qué datos tratamos</h2>
         <ul>
-          <li><strong>Cuenta:</strong> nombre y apellidos, apodo, correo electrónico, municipio y color del avatar.</li>
+          <li><strong>Cuenta:</strong> nombre y apellidos, apodo, correo electrónico, municipio y color del avatar. También un código calculado a partir del correo, para que no haya dos cuentas con el mismo buzón; se borra con la cuenta.</li>
           <li><strong>Denuncias:</strong> ubicación del problema, dirección aproximada, localidad, categoría, título, descripción y fotos.</li>
           <li><strong>Comprobación de las fotos:</strong> si se hizo en el momento o se eligió de la galería, y a cuántos metros del punto (o que no llevaba ubicación). Si se bloquea por tener marcas de IA o de retoque: la marca encontrada, la fecha y un código que identifica el archivo (no la foto).</li>
           <li><strong>Actividad:</strong> apoyos, comentarios, incidencias guardadas y avisos.</li>
@@ -167,7 +168,7 @@ const LEGAL = (() => {
             <tr><td>Estadísticas de incidencias</td><td>Se hacen con datos agregados que no identifican a nadie</td></tr>
           </tbody>
         </table></div>
-        <p>No elaboramos perfiles sobre ti. La única medida automática es la comprobación de las fotos: puede rechazar una foto y, al segundo aviso, bloquear tu cuenta de forma provisional. La expulsión siempre la decide una persona, y puedes <a href="#/condiciones/reclamar">reclamar</a>.</p>
+        <p>No elaboramos perfiles sobre ti. Solo hay dos comprobaciones automáticas. Al registrarte, que el correo no sea temporal ni de un buzón que ya tiene cuenta; se hace en nuestra base de datos, sin enviarlo a nadie. Y la de las fotos: puede rechazar una foto y, al segundo aviso, bloquear tu cuenta de forma provisional. La expulsión siempre la decide una persona, y puedes <a href="#/condiciones/reclamar">reclamar</a>.</p>
 
         <h2 id="publico">Qué se ve en público</h2>
         <p>Las incidencias publicadas son públicas para cualquiera: ubicación, dirección aproximada, categoría, título, descripción, fotos, estado, fecha y número de apoyos. Como autor, y en los comentarios, se muestra solo tu apodo. Tu nombre, tus apellidos, tu correo y tu municipio no se publican.</p>

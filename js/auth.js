@@ -10,6 +10,7 @@ const Cuentas = (() => {
   const PERMITIDAS_SIN_PERFIL = ['completar-perfil', 'condiciones', 'privacidad', 'aviso-legal', 'cookies'];
   let pendiente = null;                         // sesión iniciada con Google pero sin perfil: { id, email, nombre }
   let clave = '';                               // para no repintar si la sesión no cambia
+  let errorEnlace = '';                         // fallo del enlace del correo, para enseñarlo en «Entrar»
   let proveedores = null;                       // promesa: { google: bool } según la configuración de Supabase
 
   // Qué formas de entrar están activadas en Supabase (así el botón de Google solo sale cuando funciona).
@@ -26,7 +27,10 @@ const Cuentas = (() => {
   /* ── Errores del servidor en lenguaje llano ── */
   function traducir(e) {
     const m = String((e && (e.message || e.error_description)) || e || '');
-    if (/CUENTA_EXPULSADA/.test(m)) return 'Esta cuenta fue expulsada y ese correo no puede volver a registrarse.';
+    if (/CUENTA_EXPULSADA/.test(m)) return 'No se puede crear una cuenta con ese correo.';
+    if (/CORREO_NO_ADMITIDO/.test(m)) return 'Ese correo es temporal o no es válido. Usa tu correo de siempre (Gmail, Outlook, el de tu operador…).';
+    // Al abrir el enlace: solo lo ve quien tiene acceso a ese buzón.
+    if (/BUZON_REPETIDO|Error confirming user/i.test(m)) return 'No hemos podido activar la cuenta. Si ya tienes otra con este mismo buzón (por ejemplo, el correo escrito con o sin puntos), entra con ella.';
     if (/BETA_LLENA/.test(m)) return 'La beta está completa: ya no quedan plazas.';
     if (/BETA_CERRADA|Database error saving new user|Signups not allowed/i.test(m))
       return 'De momento solo pueden crear cuenta las personas invitadas. Usa el mismo correo al que te llegó la invitación.';
@@ -97,7 +101,8 @@ const Cuentas = (() => {
     if (location.search) history.replaceState(null, '', location.pathname + location.hash);
     clave = claveActual();
 
-    if (errUrl) setTimeout(() => App.toast(traducir(errUrl), 'alert'), 400);
+    if (errUrl && session) setTimeout(() => App.toast(traducir(errUrl), 'alert'), 400);
+    else if (errUrl) { errorEnlace = traducir(errUrl); location.replace('#/entrar'); }   // se queda a la vista en «Entrar»
     if (session && recuperar) location.replace('#/nueva-contrasena');
     else if (session) {
       const sig = localStorage.getItem(SIGUIENTE);
@@ -246,6 +251,7 @@ const Cuentas = (() => {
       </div></div>`,
       mount() {
         cargarProveedores().then(p => { const g = document.getElementById('con-google'); if (g) g.style.display = p.google ? '' : 'none'; });
+        if (errorEnlace) { errorGeneral('a-err', errorEnlace); setTimeout(() => { errorEnlace = ''; }, 2000); }  // al arrancar se pinta dos veces
         const google = document.getElementById('btn-google');
         google.onclick = () => ocupado(google, () => conGoogle(sig).catch(e => errorGeneral('a-err', e)));
         if (crear) {
@@ -268,11 +274,12 @@ const Cuentas = (() => {
                   emailRedirectTo: vuelta('?confirmada=1'),
                   data: { ...p, edad_confirmada: true, condiciones_version: String(LEGAL.UPDATED) }
                 } });
+                if (error && /CORREO_NO_ADMITIDO/.test(error.message)) return fallo('r-mail', traducir(error));
                 if (error) throw error;
                 if (data.session) return;              // sin confirmación por correo: onAuthStateChange entra
                 f.hidden = true;
                 const ok = document.getElementById('r-hecho');
-                document.getElementById('r-hecho-t').innerHTML = `Te hemos enviado un correo a <strong>${esc(email)}</strong>. Ábrelo y pulsa el enlace para activar tu cuenta. Si no llega en unos minutos, mira en «Spam».`;
+                document.getElementById('r-hecho-t').innerHTML = `Te hemos enviado un correo a <strong>${esc(email)}</strong>. Ábrelo y pulsa el enlace para activar tu cuenta. Si no llega en unos minutos, mira en «Spam». Si ya tenías cuenta con este correo, no te llegará nada: <a href="#/entrar">entra</a> o <a href="#/recuperar">recupera la contraseña</a>.`;
                 ok.hidden = false; ok.focus();
               } catch (err) { errorGeneral('a-err', err); }
             });
