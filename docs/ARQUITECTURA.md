@@ -15,7 +15,7 @@ Hoy casi todo está en una sola página larga: mapa, carrusel, formulario rápid
 | **Mapa** | `/mapa` · `/mapa/andalucia/huelva/lepe` | Explorar incidencias por territorio. Las rutas por zona son las páginas SEO | Todos |
 | **Incidencias** | `/incidencias` | Lista con filtros (zona, categoría, estado, orden). Sustituye al "feed" | Todos |
 | **Detalle** | `/incidencia/:id` | Ver una incidencia, apoyarla, comentar, compartir. Página propia, enlazable | Todos |
-| **Denunciar** | `/denunciar` | Flujo por pasos: ubicación → qué pasa → detalles → publicar | Con cuenta |
+| **Denunciar** | `/denunciar` | Dos pasos: ubicación → qué ocurre (categoría, foto y descripción) y se envía. Después, confirmación con lo que pasa ahora | Con cuenta |
 | **Estadísticas** | `/estadisticas` (+ por zona) | Cifras y evolución. Sale de la portada | Todos |
 | **Cómo funciona** | `/como-funciona` | Proceso, moderación y estados | Todos |
 | **Sobre nosotros** | `/sobre-nosotros` | Quiénes somos, sin ánimo de lucro, transparencia | Todos |
