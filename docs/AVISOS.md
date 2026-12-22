@@ -18,7 +18,7 @@ La base de datos crea un aviso (`public.notificaciones`) cuando:
 - Pruebas: `node --test supabase/tests/avisos-correo.test.mjs` y `supabase/tests/06_avisos.sql`.
 
 ## Ponerlo en marcha (Antonio, una vez)
-1. **Antes de fusionar**: Supabase › *SQL Editor*, pegar y ejecutar `supabase/migrations/20261225000001_avisos_correo.sql`.
+1. **Antes de fusionar**: Supabase › *SQL Editor*, pegar y ejecutar `supabase/migrations/20261225000002_avisos_correo.sql`.
 2. **Dominio** [PENDIENTE]: Resend solo manda a cualquier persona desde un dominio propio verificado (registros DNS). Sin dominio, solo puede mandar a tu propio correo, que vale para probar.
 3. **Resend** (resend.com, plan gratuito): crear la cuenta, añadir y verificar el dominio, y crear una *API key* con permiso de envío. La clave no va ni al repositorio ni a ningún chat.
 4. **Correos de registro** (confirmación y contraseña): Supabase › *Authentication › Emails › SMTP Settings* › activar *Custom SMTP*: servidor `smtp.resend.com`, puerto `465`, usuario `resend`, contraseña = la API key, remitente `avisos@tu-dominio`.

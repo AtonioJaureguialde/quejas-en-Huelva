@@ -1791,7 +1791,7 @@ revoke execute on function public.cambiar_moderacion_ia(text), public.panel_ia()
 grant execute on function public.cambiar_moderacion_ia(text), public.panel_ia(), public.atender_reclamacion(bigint, boolean, text) to authenticated;
 
 
--- ═══ 20261225000001_avisos_correo.sql ═══
+-- ═══ 20261225000002_avisos_correo.sql ═══
 -- ════════════════════════════════════════════════════════════════════════════
 -- Avisos por correo (beta 7/7). La función «avisos-correo» manda por Resend los
 -- avisos nuevos de quien tiene avisos_email activado. Ver docs/AVISOS.md.
