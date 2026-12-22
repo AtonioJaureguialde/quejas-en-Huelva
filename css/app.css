@@ -861,3 +861,4 @@ button.photo-drop { font: inherit; }
 .mod-pub summary { min-height: 44px; padding: 0 16px; display: flex; align-items: center; cursor: pointer; border-top: 1px solid var(--line); font-size: 14px; font-weight: 700; color: var(--danger); }
 .mod-pub form { padding: 6px 16px 16px; }
 .mod-page .side-card { background: var(--surface); }
+.notif.unread strong::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: middle; }

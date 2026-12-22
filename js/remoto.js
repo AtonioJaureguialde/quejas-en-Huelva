@@ -6,6 +6,7 @@
 const Remoto = (() => {
   const sb = () => Backend.cliente;
   let moderador = false;
+  let avisos = [];                  // public.notificaciones de la sesión (los crea la base de datos)
   let expulsiones = [];               // solo moderación: cuentas bloqueadas por fotos, a la espera de decidir
   let pendientesComentarios = [];   // solo moderación: comentarios en revisión de otros vecinos
 
@@ -64,6 +65,7 @@ const Remoto = (() => {
         sb().rpc('es_moderador').then(r => !!r.data, () => false)
       ]);
     }
+    avisos = me ? await leerAvisos() : [];
 
     await ModIA.cargar(me, moderador);
     expulsiones = moderador ? (await sb().rpc('expulsiones_pendientes')).data || [] : [];
@@ -244,7 +246,35 @@ const Remoto = (() => {
     return data && data[0] && data[0].explicacion;
   }
 
+  /* Avisos: los crea la base de datos (cambios de estado, comentarios, decisiones, reclamaciones). */
+  async function leerAvisos() {
+    const { data, error } = await sb().from('notificaciones').select('id, tipo, incidencia_id, datos, leida_en, creada_en')
+      .order('creada_en', { ascending: false }).limit(50);
+    if (error) { console.error('[Remoto] avisos', error); return avisos; }
+    return data || [];
+  }
+  async function refrescarAvisos() {
+    if (!App.user) return false;
+    const antes = avisos.map(a => a.id + (a.leida_en ? 'l' : '')).join();
+    avisos = await leerAvisos();
+    return antes !== avisos.map(a => a.id + (a.leida_en ? 'l' : '')).join();
+  }
+  async function leerTodos() {
+    if (!avisos.some(a => !a.leida_en)) return;
+    const { error } = await sb().rpc('leer_mis_avisos');
+    if (error) return console.error('[Remoto] leer avisos', error);
+    const ahora = new Date().toISOString();
+    avisos.forEach(a => { if (!a.leida_en) a.leida_en = ahora; });
+  }
+  async function avisosPorCorreo(si) {
+    const { error } = await sb().from('perfiles').update({ avisos_email: !!si }).eq('id', App.user.id);
+    if (error) throw error;
+    App.user.avisosEmail = !!si;
+  }
+
   return {
+    refrescarAvisos, leerTodos, avisosPorCorreo,
+    get avisos() { return avisos; },
     cargar: cargarSeguro, motivoBloqueo, apoyar, guardar, comentar, retirar, denunciar, moderarIncidencia, moderarComentario, decisionesDe, avisarFoto, resolverExpulsion,
     get moderador() { return moderador; },
     get expulsiones() { return expulsiones; },

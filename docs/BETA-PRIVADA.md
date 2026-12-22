@@ -70,3 +70,8 @@ Después de la beta: Astro, SEO por zona, bot de X.
 - Moderación mínima: quien está en `public.equipo` ve «Revisar (n)» en el menú y `#/moderacion`, y en cada denuncia en revisión los botones Publicar / No publicar (con motivo y explicación, que lee el autor). El panel completo llega en el PR 6.
 - Antes de fusionar: en *SQL Editor*, pegar y ejecutar el contenido de `supabase/migrations/20261222000001_datos_web.sql` (solo esa migración; `instalar-beta.sql` ya la incluye para proyectos nuevos).
 - Prueba de extremo a extremo: Postgres local + PostgREST 12 con las mismas migraciones y Playwright (la autenticación y Storage simulados).
+
+## Panel del vecino y avisos (PR 5 y 7)
+
+- *Mi cuenta* ya tenía Mis denuncias, Apoyadas, Guardadas, Avisos y Perfil. Ahora los avisos salen de la base de datos (también los de causas que apoyas) y en Perfil se eligen los avisos por correo.
+- Correo con Resend: código y pasos en `docs/AVISOS.md`. Sin activar hasta que Antonio configure Resend y un dominio.

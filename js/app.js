@@ -89,7 +89,7 @@ const App = (() => {
   function renderChrome(current) {
     const cur = n => (n === current ? ' aria-current="page"' : '');
     document.getElementById('nav-main').innerHTML = navLinks().map(([h, l]) => `<a href="#/${h}"${cur(h)}>${l}</a>`).join('');
-    const unread = user ? notifications().filter(n => n.at > seenAt()).length : 0;
+    const unread = sinLeer();
     document.getElementById('header-actions').innerHTML = user
       ? `<a class="icon-btn" href="#/mi-cuenta/avisos" aria-label="Avisos${unread ? `, ${unread} sin leer` : ''}">${icon('bell')}${unread ? '<span class="notif-dot"></span>' : ''}</a>
          <a href="#/mi-cuenta/perfil" aria-label="Mi cuenta: ${esc(user.name)}" style="text-decoration:none">${UI.avatar(user)}</a>
@@ -169,11 +169,44 @@ const App = (() => {
 
   function porRevisar() { return _reports.filter(r => r.status === 'revision').length + Remoto.comentariosPendientes.length + Remoto.expulsiones.length + ModIA.reclamaciones.length; }
   function seenAt() { try { return +localStorage.getItem('dtc3_seen_' + user.id) || 0; } catch (_) { return 0; } }
-  function markNotificationsSeen() { try { localStorage.setItem('dtc3_seen_' + user.id, String(Date.now())); } catch (_) {} renderChrome(parse().name); }
+  function markNotificationsSeen() {
+    if (Backend.activo) { Remoto.leerTodos().then(() => renderChrome(parse().name)); return; }
+    try { localStorage.setItem('dtc3_seen_' + user.id, String(Date.now())); } catch (_) {} renderChrome(parse().name);
+  }
+  const sinLeer = () => (user ? notifications().filter(n => (n.unread !== undefined ? n.unread : n.at > seenAt())).length : 0);
+
+  /* Con Supabase, los avisos son los de la base de datos (también los de causas que apoyas). */
+  function avisosReales() {
+    const est = e => (ESTADOS[e] ? ESTADOS[e].label.toLowerCase() : e);
+    const obj = { incidencia: 'tu denuncia', comentario: 'tu comentario', foto: 'tu foto', cuenta: 'tu cuenta' };
+    return Remoto.avisos.map(a => {
+      const r = a.incidencia_id ? getReportById(String(a.incidencia_id)) : null;
+      const base = { id: r ? r.id : null, title: r ? r.titulo : 'DenunciaTuCalle', at: new Date(a.creada_en).getTime(), unread: !a.leida_en, icon: 'info' };
+      const d = a.datos || {};
+      if (a.tipo === 'estado') {
+        const mia = r ? r.uid === user.id : d.de === 'revision';   // a quien apoya solo se le avisa de en proceso / resuelta
+        return { ...base, icon: d.a === 'resuelta' ? 'check' : 'info',
+          text: mia ? (d.a === 'abierta' && d.de === 'revision' ? 'Tu denuncia se ha publicado' : `Tu denuncia está ${est(d.a)}`) : `Una causa que apoyas está ${est(d.a)}` };
+      }
+      if (a.tipo === 'comentario') {
+        const c = r && (r.comentarios || []).find(x => x.id === 'c' + d.comentario);
+        return { ...base, icon: 'comment', text: `${c ? publicName(c.uid) : 'Un vecino'} ha comentado` };
+      }
+      if (a.tipo === 'moderacion') {
+        const dec = ModIA.decisiones.find(x => String(x.id) === String(d.decision));
+        if (dec && dec.objeto_tipo !== 'incidencia') return { ...base, decision: dec };
+        const o = obj[dec ? dec.objeto_tipo : 'incidencia'];
+        return { ...base, text: d.medida === 'suspender' ? 'Tu cuenta está bloqueada' : d.medida === 'retirar' ? `Hemos retirado ${o}` : d.medida === 'no_publicar' ? `No hemos publicado ${o}` : `Hay una decisión sobre ${o}` };
+      }
+      if (a.tipo === 'reclamacion') return { ...base, text: d.estimada ? 'Han revisado tu reclamación y te dan la razón' : 'Han revisado tu reclamación: se mantiene la decisión' };
+      return null;
+    }).filter(Boolean);
+  }
 
   /* Avisos derivados de la actividad en mis denuncias. */
   function notifications() {
     if (!user) return [];
+    if (Backend.activo) return avisosReales();
     const out = ModIA.decisiones.filter(d => d.objeto_tipo !== 'incidencia').map(d => ({ decision: d, at: new Date(d.creada_en).getTime() }));
     _reports.filter(r => r.uid === user.id).forEach(r => {
       (r.historial || []).forEach((h, i) => {
@@ -395,6 +428,12 @@ const App = (() => {
       document.getElementById('main').innerHTML = '<div class="wrap page"><div class="empty" style="margin-top:40px"><h3>No se ha podido cargar el mapa de España</h3><p>Revisa tu conexión y vuelve a intentarlo.</p><button class="btn btn-primary" type="button" id="btn-retry">Reintentar</button></div></div>';
       document.getElementById('btn-retry').onclick = () => location.reload();
     });
+    if (Backend.activo) {
+      // Avisos nuevos sin recargar: cada 2 minutos con la pestaña a la vista, y al volver a ella.
+      const mirar = () => { if (document.visibilityState === 'visible' && user) Remoto.refrescarAvisos().then(c => { if (c) renderChrome(parse().name); }).catch(() => {}); };
+      setInterval(mirar, 120000);
+      document.addEventListener('visibilitychange', mirar);
+    }
     if ('serviceWorker' in navigator && location.protocol.startsWith('http') && location.hostname !== 'localhost') {
       navigator.serviceWorker.register('sw.js').catch(() => {});
     }
