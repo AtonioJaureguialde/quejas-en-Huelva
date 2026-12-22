@@ -29,8 +29,9 @@ En el borrador actual las rutas serán `#/mapa`, `#/incidencia/s1`…, con la mi
 
 ### Paso de ubicación al denunciar
 - La primera vez que se pulsa Denunciar, si el navegador aún no ha preguntado, se explica para qué se usa la ubicación y se pide permiso (nunca al abrir la web).
-- **Con permiso:** solo el mapa con la posición del GPS y "¿Es aquí el problema?". El pin se puede mover como mucho 10 m. Calle y barrio se detectan solos (OpenStreetMap + Nomenclátor del INE); si no se reconocen, se piden como opcionales en "Qué ocurre". Enlace "No estoy allí ahora" → formulario.
+- **Con permiso:** solo el mapa con la posición del GPS y "¿Es aquí el problema?". El pin se puede mover como mucho 10 m, tocando el punto o arrastrándolo. Calle y barrio se detectan solos (OpenStreetMap + Nomenclátor del INE); si no se reconocen, se piden como opcionales en "Qué ocurre". Enlace "No estoy allí ahora" → formulario.
 - **Sin permiso** (o "No estoy allí"): mapa fijo arriba (a la derecha en escritorio) con "Usar mi ubicación" encima; debajo, 1 municipio · 2 punto exacto · 3 barrio y calle (opcionales). Se resalta el paso en curso.
+- **Marcar el punto (los dos mapas):** un toque pone el pin donde se pulsa; con el dedo pulsado sale una lupa por encima del dedo y el pin se fija al soltar. En el mapa sin GPS no hay pin hasta que se toca, y desde lejos un toque solo acerca. Con teclado: flechas e Intro (sin GPS) o flechas de 1 m en 1 m (con GPS).
 - La primera vez se muestra una guía corta sobre el mapa; las animaciones se desactivan con `prefers-reduced-motion`.
 
 ## 3. Contenido de la portada (solo esto)
