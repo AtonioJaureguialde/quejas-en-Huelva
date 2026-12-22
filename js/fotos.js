@@ -139,7 +139,7 @@ const Fotos = (() => {
       gps = gps || await ubicacion();
     }
     const d = gps ? metros(gps, punto) : null;      // null: sin ubicación, lo mira moderación
-    if (d > MAX_METROS) throw new FotoError('lejos', `Esa foto está hecha a ${texto(Math.max(d, 1050))} del punto que has marcado. El máximo es 1 km.`);
+    if (d > MAX_METROS) throw new FotoError('lejos', `Está hecha a ${texto(Math.max(d, 1050))} del punto que has marcado y el máximo es 1 km. Si el punto está mal, corrígelo. Si no, usa otra foto.`);
 
     const { blob, ancho, alto } = await reducir(file);
     return { url: await aDataUrl(blob), huella: m.huella, origen, gps, metros: d, ancho, alto, bytes: blob.size };

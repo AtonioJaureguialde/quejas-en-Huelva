@@ -579,8 +579,9 @@ UI.fotoCampo = d => {
   const msg = d.fotoMsg;
   if (d.foto) return `<div id="photo-box"><div class="photo-preview"><img src="${esc(d.foto)}" alt="Foto seleccionada"><button type="button" class="btn btn-secondary" id="photo-del">Quitar</button></div></div>
     ${d.fotoInfo.gps ? `<p class="photo-ok" id="photo-res" role="status" tabindex="-1">${icon('check')}<span>Ubicación comprobada: ${d.fotoInfo.origen === 'camara' && d.fotoInfo.metros < 10 ? 'junto al punto' : `a ${Fotos.texto(d.fotoInfo.metros)} del punto`}.</span></p>`
-      : `<div class="notice warn" id="photo-res" role="status" tabindex="-1">${icon('info')}<span>Puedes usarla, pero no lleva la ubicación y la revisaremos con más calma.${movil ? ' Si estás junto al problema, es mejor quitarla y hacer la foto ahora.' : ''}</span></div>`}`;
-  return `${msg ? `<div class="notice ${msg.codigo === 'manipulada' ? 'danger' : 'warn'}" id="photo-res" role="alert" tabindex="-1">${icon('alert')}<span>${esc(msg.texto)}</span></div>` : ''}
+      : `<div class="notice warn photo-alert" id="photo-res" role="alert" tabindex="-1">${icon('alert')}<div><strong>Foto sin ubicación: queda pendiente de revisión</strong><p>Puedes enviarla, pero no sabemos dónde se hizo y habrá que comprobarla antes de publicar tu denuncia. ${movil ? 'Para evitarlo, quítala y haz la foto ahora, si estás junto al problema.' : 'Para evitarlo, usa la foto original de la cámara, con la ubicación activada.'}</p></div></div>`}`;
+  const titulo = msg && ({ lejos: 'Foto bloqueada: está demasiado lejos', manipulada: 'Foto bloqueada: no es una foto original' }[msg.codigo] || 'No hemos podido usar esa foto');
+  return `${msg ? `<div class="notice danger photo-alert" id="photo-res" role="alert" tabindex="-1">${icon('alert')}<div><strong>${titulo}</strong><p>${esc(msg.texto)}</p>${msg.codigo === 'lejos' ? '<button type="button" class="btn btn-secondary" id="photo-punto">Corregir el punto</button>' : ''}</div></div>` : ''}
     <div id="photo-box" class="photo-opts${movil ? ' two' : ''}">
       ${movil ? `<label class="photo-drop"><span class="photo-ico">${icon('camera')}</span><strong>Hacer foto ahora</strong><span class="hint">Si estás junto al problema</span><input type="file" id="f-cam" accept="image/*" capture="environment" class="sr-only"></label>` : ''}
       <label class="photo-drop"><span class="photo-ico">${icon('image')}</span><strong>Elegir una foto</strong><span class="hint">Hecha a menos de 1 km del punto</span><input type="file" id="f-photo" accept="${tipos}" class="sr-only"></label>
@@ -871,7 +872,7 @@ Views.denunciar = () => {
   if (s === 2) {
     if (d.foto && !Fotos.sirve(d.fotoInfo, d.coords)) {   // ha movido el punto después de elegir la foto
       d.foto = d.fotoInfo = null;
-      d.fotoMsg = { codigo: 'lejos', texto: 'Has movido el punto y la foto queda a más de 1 km. Elige otra foto o corrige el punto.' };
+      d.fotoMsg = { codigo: 'lejos', texto: 'Has movido el punto y ahora la foto está a más de 1 km, así que la hemos quitado. Usa otra foto o corrige el punto.' };
     }
     return {
       title: 'Denunciar · qué ocurre · DenunciaTuCalle',
@@ -927,11 +928,15 @@ Views.denunciar = () => {
           save(); saveLoc();
           App.render();
           const res = document.getElementById('photo-res');
+          const img = document.querySelector('#photo-box img');
+          if (img) await img.decode().catch(() => {});       // con su alto ya puesto, para que el aviso no quede tapado
           if (res) { res.focus({ preventScroll: true }); res.scrollIntoView({ block: 'center' }); }
         };
         const cam = document.getElementById('f-cam'), gal = document.getElementById('f-photo');
         if (cam) cam.onchange = () => elegir(cam, 'camara');
         if (gal) gal.onchange = () => elegir(gal, 'galeria');
+        const punto = document.getElementById('photo-punto');
+        if (punto) punto.onclick = () => { save(); saveLoc(); d.fotoMsg = null; d.mode = 'form'; d.step = 1; App.render(); window.scrollTo(0, 0); };
         const del = document.getElementById('photo-del'); if (del) del.onclick = () => { save(); saveLoc(); d.foto = d.fotoInfo = null; App.render(); };
         document.getElementById('btn-back').onclick = () => { save(); saveLoc(); d.step = 1; App.render(); };
         document.getElementById('flow').onsubmit = e => {
@@ -1213,7 +1218,7 @@ Views.faq = () => {
     ['¿Esto sustituye a avisar al ayuntamiento?', 'No. Una denuncia aquí no es una denuncia formal ante el ayuntamiento ni la policía. Sirve para dar visibilidad y sumar apoyos.'],
     ['¿Qué significa «Apoyo esta causa»?', 'Que también te afecta o te parece importante. Cuantos más apoyos, más visible es la incidencia.'],
     ['¿En qué zonas funciona?', 'En toda España: cualquier comunidad, provincia y municipio, y también barrios, pedanías y aldeas.'],
-    ['¿Qué hacéis con mis fotos?', 'Tu propio móvil comprueba que la foto esté hecha a menos de 1 km del punto que denuncias y que no tenga marcas de IA ni de retoque. Si no lleva ubicación, puedes subirla igual y la revisa una persona. Después crea una copia pequeña sin ubicación ni datos ocultos, y solo guardamos esa copia: la original no sale de tu móvil. Te pedimos que no se vean caras ni matrículas.'],
+    ['¿Qué hacéis con mis fotos?', 'Tu propio móvil comprueba que la foto esté hecha a menos de 1 km del punto que denuncias y que no tenga marcas de IA ni de retoque. Si no lleva ubicación, puedes subirla igual, pero queda pendiente de revisión. Después crea una copia pequeña sin ubicación ni datos ocultos, y solo guardamos esa copia: la original no sale de tu móvil. Te pedimos que no se vean caras ni matrículas.'],
     ['¿Es una emergencia?', 'Si hay peligro inmediato para alguien, llama al 112.']
   ];
   return {
