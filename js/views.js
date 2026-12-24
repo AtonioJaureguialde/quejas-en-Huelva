@@ -19,7 +19,7 @@ const UI = {
   card(r) {
     const cat = getCat(r.cat);
     return `<a class="card" href="#/incidencia/${esc(r.id)}">
-      ${r.foto ? UI.media(r) : `<div class="card-cat-ico" data-cat="${esc(cat.id)}" aria-hidden="true">${icon(cat.icon)}</div>`}
+      ${r.foto ? UI.media(r) : `<div class="card-media" data-cat="${esc(cat.id)}" aria-hidden="true">${icon(cat.icon)}</div>`}
       <div class="card-body">
         <div class="card-top">${UI.badge(r.status)}<span class="card-cat">${esc(cat.label)}</span></div>
         <h3 class="card-title">${esc(r.titulo)}</h3>${UI.extracto(r)}
@@ -196,7 +196,7 @@ Views.home = () => {
           </div>
         </div>
         <div class="hero-map">
-          <div class="mini-map" id="home-map" role="img" aria-label="Mapa de España con el número de incidencias por comunidad. Pulsa una comunidad para abrir su mapa."></div>
+          <div class="mini-map" id="home-map" role="group" aria-label="Mapa de España con el número de incidencias por comunidad. Pulsa una comunidad para abrir su mapa."></div>
           <div class="legend">${UI.legend()}<a class="link-strong" href="#/mapa" style="margin-left:auto">Abrir el mapa →</a></div>
         </div>
       </section>
@@ -248,18 +248,10 @@ Views.home = () => {
       </div></section>
     </div>`,
     mount() {
-      const m = MapView.mini(document.getElementById('home-map'), {
+      App.track(MapView.mini(document.getElementById('home-map'), {
         reports: getPublicReports,
         onZone: (t, id) => App.go('#/mapa/' + zoneSlugPath(t, id))
-      });
-      App.track(m);
-      const can = GEO.ccaa.find(c => /canarias/i.test(c.name));
-      if (can && m.groups[can.id]) {
-        const a = document.createElement('a');
-        a.className = 'link-strong'; a.href = '#/mapa/' + can.slug;
-        a.textContent = `Canarias · ${m.groups[can.id].length}`;
-        document.querySelector('.hero-map .legend').insertBefore(a, document.querySelector('.hero-map .legend a'));
-      }
+      }));
     }
   };
 };
@@ -315,7 +307,7 @@ Views.mapa = (params) => {
         <div class="map-canvas" id="map-canvas"></div>
         <div class="map-overlay map-tip only-desktop"><span class="pill">${icon('info')}Acércate a la calle y mantén pulsado para denunciar en ese punto</span></div>
         <div class="map-overlay map-locate"><button type="button" class="float-btn" id="map-locate">${icon('locate')}<span class="only-desktop">Mi ubicación</span><span class="sr-only">Centrar en mi ubicación</span></button></div>
-        <div class="map-overlay map-legend"><div class="legend">${UI.legend()}<button type="button" class="link-strong" id="map-canarias" style="background:none;border:0;padding:0;color:var(--heading)">Canarias</button></div></div>
+        <div class="map-overlay map-legend"><div class="legend">${UI.legend()}</div></div>
         <div class="map-overlay map-zoom"><button type="button" id="map-zin" aria-label="Acercar">+</button><button type="button" id="map-zout" aria-label="Alejar">−</button></div>
       </section>
     </div>`,
@@ -348,7 +340,6 @@ Views.mapa = (params) => {
       document.getElementById('map-sort').onchange = e => { f.orden = e.target.value; sync(mv.state()); };
       document.getElementById('map-zin').onclick = mv.zoomIn;
       document.getElementById('map-zout').onclick = mv.zoomOut;
-      document.getElementById('map-canarias').onclick = mv.canarias;
       document.getElementById('map-locate').onclick = () => mv.locate(() => App.toast('No hemos podido obtener tu ubicación. Revisa los permisos del navegador.', 'alert'));
     }
   };
@@ -918,7 +909,8 @@ Views.denunciar = () => {
               clearTimeout(revTimer);
               if ((locIn.dataset.auto === '1' || dirIn.dataset.auto === '1')) {
                 revTimer = setTimeout(async () => {
-                  const c = pick.coords, r = await GEO.reverse(c[0], c[1], m.id);
+                  const c = pick.coords; if (!c) return;   // han cambiado de municipio mientras tanto
+                  const r = await GEO.reverse(c[0], c[1], m.id);
                   if (!r || pick.coords !== c) return;
                   if (dirIn.dataset.auto === '1') dirIn.value = r.dir;
                   if (locIn.dataset.auto === '1') locIn.value = r.localidad;

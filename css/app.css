@@ -54,6 +54,7 @@
   --gutter: 32px;
   --header-h: 72px;
   --bnav-h: 72px;
+  --mar: #dce8ec;   /* mapa: mar y todo lo que no es España */
   color-scheme: light;
 }
 
@@ -63,6 +64,7 @@
   --brand: #2d6a4a;
   --brand-deep: #0c1a12;
   --zone: #9cc7ae;
+  --mar: #24493a;
   --heading: #dcefe3;
   --ink: #ecf3ee;
   --muted: #afc2b6;
@@ -283,8 +285,10 @@ textarea.input { padding: 12px 14px; min-height: 110px; resize: vertical; line-h
   overflow: hidden; background: var(--surface); text-decoration: none; color: inherit; transition: box-shadow .15s, border-color .15s;
 }
 .card:hover { box-shadow: var(--shadow); border-color: var(--line-strong); color: inherit; }
-.card-media { aspect-ratio: 16 / 9; background: var(--surface-3); display: flex; align-items: center; justify-content: center; color: var(--subtle); }
-.card-media img { width: 100%; height: 100%; object-fit: cover; }
+.card-media { aspect-ratio: 16 / 9; background: var(--c-bg, var(--surface-3)); display: flex; align-items: center; justify-content: center; color: var(--c-ink, var(--subtle)); }
+/* Todas las fotos de las listas miden lo mismo: la foto llena el hueco, nunca lo estira. */
+.card-media, .row-card .thumb { position: relative; overflow: hidden; }
+.card-media img, .row-card .thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .card-media svg { width: 40px; height: 40px; }
 .card-cat-ico { margin: 20px 20px 0; width: 44px; height: 44px; border-radius: var(--r); background: var(--surface-2); color: var(--heading); display: flex; align-items: center; justify-content: center; }
 .card-cat-ico svg { width: 22px; height: 22px; }
@@ -301,7 +305,6 @@ textarea.input { padding: 12px 14px; min-height: 110px; resize: vertical; line-h
 }
 .row-card:hover { border-color: var(--line-strong); color: inherit; }
 .row-card .thumb { flex: none; width: 76px; height: 76px; border-radius: var(--r); background: var(--surface-3); overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--subtle); }
-.row-card .thumb img { width: 100%; height: 100%; object-fit: cover; }
 .row-card .thumb svg { width: 28px; height: 28px; }
 .row-card h3 { font-size: 16px; line-height: 1.3; }
 .row-card .meta { font-size: 13px; color: var(--muted); }
@@ -447,6 +450,12 @@ main:focus { outline: none; }
 .leaflet-container.mini-map { background: var(--surface); }
 /* Portada: comunidades sin incidencias, visibles sobre el fondo en ambos temas */
 .mini-map path.zone-shape { fill-opacity: .2; stroke: var(--surface); }
+/* En oscuro, el mapa va en tonos claros para que destaque sobre el fondo */
+[data-theme="dark"] .mini-map path.zone-shape { fill: #cfe3d6; fill-opacity: 1; }
+[data-theme="dark"] .mini-map path.zone-st { fill-opacity: 1; stroke: var(--surface); stroke-opacity: 1; }
+[data-theme="dark"] .mini-map path.zone-st.abierta { fill: #f3a9a4; }
+[data-theme="dark"] .mini-map path.zone-st.proceso { fill: #9ccfff; }
+[data-theme="dark"] .mini-map path.zone-st.resuelta { fill: #86d3a5; }
 .legend { display: flex; gap: 18px; font-size: 14px; font-weight: 700; flex-wrap: wrap; align-items: center; }
 .legend span { display: inline-flex; align-items: center; gap: 8px; }
 .legend .dot { width: 14px; height: 14px; }
@@ -480,11 +489,11 @@ main:focus { outline: none; }
 .map-main { flex: 1; position: relative; min-width: 0; background: var(--surface-2); }
 .map-canvas { position: absolute; inset: 0; }
 .map-overlay { position: absolute; z-index: 500; }
-.map-tip { top: 16px; left: 16px; right: 140px; display: flex; gap: 8px; pointer-events: none; }
+.map-tip { bottom: 80px; right: 76px; left: 208px; justify-content: flex-end; display: flex; gap: 8px; pointer-events: none; }
 .map-tip .pill { background: var(--surface); border-radius: var(--r); padding: 10px 14px; box-shadow: var(--shadow); font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 8px; pointer-events: auto; }
 .map-tip svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
 .map-locate { top: 16px; right: 16px; }
-.map-legend { left: 16px; bottom: 16px; background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); padding: 10px 14px; font-size: 13px; }
+.map-legend { max-width: calc(100% - 284px); right: 76px; bottom: 24px; background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); padding: 10px 14px; font-size: 13px; }
 .map-zoom { right: 16px; bottom: 16px; display: flex; flex-direction: column; background: var(--surface); border-radius: var(--r); box-shadow: var(--shadow); overflow: hidden; }
 .map-zoom button { width: 44px; height: 44px; border: 0; background: var(--surface); font-size: 22px; font-weight: 600; color: var(--heading); }
 .map-zoom button + button { border-top: 1px solid var(--line); }
@@ -493,7 +502,26 @@ main:focus { outline: none; }
 .float-btn svg { width: 18px; height: 18px; }
 
 /* Leaflet */
-.leaflet-container { font-family: var(--font); background: var(--surface-2); }
+.leaflet-container { font-family: var(--font); background: var(--mar); }
+.leaflet-fuera-pane svg { max-width: none; max-height: none; }
+.leaflet-container path.fuera { fill: var(--mar); }
+/* Recuadro de Canarias */
+.canarias { position: relative; display: block; width: 176px; padding: 6px 10px 8px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--mar); color: var(--heading); font: 700 13px/1.3 var(--font); text-align: left; cursor: pointer; }
+.leaflet-bottom .canarias { margin: 0 0 16px 16px; }
+.mini-map .canarias { background: var(--surface); }
+.mini-map .canarias { width: 148px; }
+.mini-map .leaflet-bottom .canarias { margin: 0 0 4px 4px; }
+.canarias:hover { border-color: var(--heading); }
+.canarias:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.canarias svg { display: block; width: 100%; height: auto; margin-top: 4px; }
+.canarias path { fill: #f2efe9; stroke: var(--line-strong); stroke-width: .5; }
+.mini-map .canarias path { stroke: none; }
+.mini-map .canarias[data-st=""] path { fill: #cfdcd4; }
+.canarias[data-st="abierta"] path { fill: #f3a9a4; }
+.canarias[data-st="proceso"] path { fill: #9ccfff; }
+.canarias[data-st="resuelta"] path { fill: #86d3a5; }
+.canarias-c { position: absolute; top: 5px; right: 6px; }
+.canarias .count-pin { min-width: 26px; height: 26px; padding: 0 6px; }
 [data-theme="dark"] .leaflet-control-attribution { background: rgba(21, 33, 26, .9); color: var(--ink); }
 [data-theme="dark"] .leaflet-control-attribution a { color: var(--blue-ink); }
 /* Relleno de zonas sin incidencias: por CSS para que siga al tema al cambiarlo sin recargar */
@@ -530,8 +558,9 @@ main:focus { outline: none; }
 
 /* Detalle */
 .detail { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 40px; padding-top: 24px; align-items: start; }
-.detail-media { aspect-ratio: 16 / 9; border-radius: var(--r-lg); background: var(--surface-3); overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--subtle); }
-.detail-media img { width: 100%; height: 100%; object-fit: cover; }
+/* Foto en grande y entera, sin recortar, sea vertical u horizontal. */
+.detail-media { border-radius: var(--r-lg); background: var(--surface-3); overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--subtle); min-height: 200px; }
+.detail-media img { display: block; width: 100%; height: auto; max-height: 78vh; object-fit: contain; }
 .detail-media svg { width: 52px; height: 52px; }
 .detail h1 { font-size: 36px; }
 .detail-meta { color: var(--muted); font-size: 15px; }
@@ -594,7 +623,7 @@ fieldset.flow-section > legend.sec-title + * { clear: both; }
 .pk-status span { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px; background: var(--surface); color: var(--ink); font-weight: 700; font-size: 14px; box-shadow: var(--shadow-lg); }
 .pk-status span.ok { background: var(--st-resuelta-strong); color: #fff; }
 .pk-status svg { width: 16px; height: 16px; }
-.pk-gps-btn { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 600; min-height: 52px; box-shadow: var(--shadow-lg); }
+.pk-gps-btn { position: absolute; left: 120px; right: 10px; bottom: 10px; z-index: 600; min-height: 52px; box-shadow: var(--shadow-lg); }
 @media (min-width: 1024px) {
   .pk-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: start; gap: 40px; }
   .pk-mapcol { order: 2; top: calc(var(--header-h) + 16px); margin: 0; padding: 0; }
@@ -764,6 +793,9 @@ button.photo-drop { font: inherit; }
   .hero h1 { font-size: 46px; }
   .nav-main a { padding: 10px 9px; font-size: 14px; }
 }
+@media (max-width: 1100px) {
+  .map-tip { top: 16px; bottom: auto; left: 16px; right: 170px; justify-content: flex-start; }
+}
 @media (max-width: 1020px) {
   .hero-copy { grid-column: span 12; }
   .hero-map { grid-column: span 12; margin-top: 32px; }
@@ -798,6 +830,15 @@ button.photo-drop { font: inherit; }
   .steps li { padding: 18px; flex-direction: row; align-items: flex-start; gap: 14px; }
   .steps li .step-n { flex: none; }
   .cards { grid-template-columns: 1fr; gap: 12px; }
+  .card { flex-direction: row; padding: 12px; gap: 14px; border-radius: 16px; }
+  .card-media { flex: none; width: 104px; height: 104px; aspect-ratio: auto; border-radius: var(--r); }
+  .card-body { padding: 0; gap: 6px; min-width: 0; }
+  .card-title { font-size: 16px; line-height: 1.3; }
+  .card-meta { font-size: 13px; }
+  .canarias { width: 118px; padding: 5px 8px 6px; font-size: 12px; }
+  .mini-map .canarias { width: 108px; }
+  .leaflet-bottom .canarias { margin: 0 0 12px 12px; }
+  .pk-layout .leaflet-bottom .canarias { width: 100px; margin: 0 0 10px 10px; }   /* deja sitio a «Usar mi ubicación» */
   .cta-box { grid-template-columns: 1fr; padding: 24px; border-radius: 20px; }
   .page-head { padding: 24px 0 16px; }
   .page-head h1 { font-size: 32px; }
@@ -809,7 +850,6 @@ button.photo-drop { font: inherit; }
   .map-main { height: 58vh; min-height: 360px; order: 1; }
   .map-side-head { padding: 16px; }
   .map-side-head h1 { font-size: 24px; }
-  .map-tip { right: 16px; }
   .map-locate { top: auto; bottom: 16px; right: 72px; }
   .map-legend { display: none; }
   .detail h1 { font-size: 28px; }
