@@ -248,7 +248,7 @@ const MapView = (() => {
       `<a href="#/incidencia/${esc(r.id)}" style="display:flex;gap:8px;align-items:center"><span class="dot ${esc(r.status)}"></span>${esc(r.titulo)}</a>`).join('')}</div>`;
   }
 
-  const zoneColor = () => getComputedStyle(document.documentElement).getPropertyValue('--zone').trim() || '#1a3a2a';
+  const zoneColor = () => getComputedStyle(document.documentElement).getPropertyValue('--zone').trim() || '#3563f0';
   const zoneStyle = has => ({ fillColor: zoneColor(), fillOpacity: has ? 0.16 : 0.05, color: '#ffffff', weight: 1.2, opacity: 1, className: 'zone-shape' });
   const majorityStyle = st => ({ fillColor: COLORS[st].pt, fillOpacity: 0.3, color: COLORS[st].strong, weight: 1.5, opacity: 0.8, className: 'zone-st ' + st });
 
@@ -443,7 +443,7 @@ const MapView = (() => {
 
   /* ════════ Colocar el pin (común a picker y confirm) ════════ */
   const PIN_ICON = () => L.divIcon({ className: 'loc-pin', iconSize: [44, 56], iconAnchor: [22, 54],
-    html: '<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1C6 1 2 5.3 2 11c0 7.5 10 18 10 18s10-10.5 10-18C22 5.3 18 1 12 1z" fill="#c2410c" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="11" r="3.6" fill="#fff"/></svg>' });
+    html: '<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1C6 1 2 5.3 2 11c0 7.5 10 18 10 18s10-10.5 10-18C22 5.3 18 1 12 1z" fill="#3563f0" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="11" r="3.6" fill="#fff"/></svg>' });
   const newPin = ll => L.marker(ll, { icon: PIN_ICON(), interactive: false, keyboard: false });
 
   /* Lupa: copia ampliada de lo que ya se ve en el mapa (no descarga teselas), por encima del dedo. */
@@ -600,7 +600,7 @@ const MapView = (() => {
     const map = L.map(el, { zoomControl: true, minZoom: 15, maxZoom: 19, doubleClickZoom: false, tapHold: false });
     tiles(map);
     map.setView(origin, 19);
-    L.circle(origin, { radius, color: '#c2410c', weight: 2, dashArray: '4 4', fillOpacity: 0.08, interactive: false }).addTo(map);
+    L.circle(origin, { radius, color: '#3563f0', weight: 2, dashArray: '4 4', fillOpacity: 0.08, interactive: false }).addTo(map);
     const pin = newPin(origin).addTo(map);
     let pos = origin;
     const clamp = ll => {

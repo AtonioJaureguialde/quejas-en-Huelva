@@ -1,6 +1,6 @@
 /* sw.js — red primero para los archivos de la app (así cada despliegue se ve al instante)
  * y caché como respaldo sin conexión. Las teselas del mapa no se guardan. */
-const CACHE_NAME = 'dtc-v52';
+const CACHE_NAME = 'dtc-v53';
 const ASSETS = [
   './',
   './index.html',
@@ -11,6 +11,7 @@ const ASSETS = [
   './js/geo.js',
   './js/data.js',
   './js/icons.js',
+  './js/ilustraciones.js',
   './js/map.js',
   './js/fotos.js',
   './js/legal.js',
@@ -25,8 +26,8 @@ const ASSETS = [
   './assets/icon-192.png',
   './assets/icon-512.png',
   './vendor/fonts/fonts.css',
-  './vendor/fonts/manrope-latin-wght-normal.woff2',
-  './vendor/fonts/lora-latin-700-normal.woff2',
+  './vendor/fonts/figtree-latin-wght-normal.woff2',
+  './vendor/fonts/outfit-latin-wght-normal.woff2',
   './vendor/leaflet/leaflet.css',
   './vendor/leaflet/leaflet.js',
   './vendor/topojson.min.js',

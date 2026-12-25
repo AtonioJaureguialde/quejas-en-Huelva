@@ -83,7 +83,7 @@ const App = (() => {
   function navLinks() {
     return user
       ? [['mapa', 'Mapa'], ['incidencias', 'Incidencias'], ['mi-cuenta', 'Mis denuncias'], ['estadisticas', 'Estadísticas']]
-      : [['mapa', 'Mapa'], ['incidencias', 'Incidencias'], ['como-funciona', 'Cómo funciona'], ['sobre-nosotros', 'Sobre nosotros'], ['preguntas-frecuentes', 'FAQ']];
+      : [['mapa', 'Mapa'], ['incidencias', 'Incidencias'], ['como-funciona', 'Cómo funciona']];
   }
 
   function renderChrome(current) {
@@ -117,16 +117,21 @@ const App = (() => {
       <a href="#/incidencias"${current === 'incidencias' || current === 'incidencia' ? ' aria-current="page"' : ''}>${icon('list')}Incidencias</a>
       <a href="${user ? '#/mi-cuenta' : '#/entrar'}"${acc ? ' aria-current="page"' : ''}>${icon('user')}Cuenta</a>`;
 
-    document.getElementById('site-footer').innerHTML = `<div class="wrap">
+    const ls = xs => `<ul>${xs.map(([h, l]) => `<li><a href="#/${h}">${l}</a></li>`).join('')}</ul>`;
+    // La llamada a denunciar sobra en las pantallas donde ya se está denunciando, entrando o revisando.
+    const conCta = !['denunciar', 'entrar', 'recuperar', 'nueva-contrasena', 'completar-perfil', 'moderacion'].includes(current);
+    document.getElementById('site-footer').innerHTML = `${conCta ? `<div class="wrap foot-cta"><h2>¿Qué falla en tu calle?</h2><a class="btn btn-primary btn-lg" href="#/denunciar">${icon('camera')}Denunciar con una foto</a></div>${ILUSTRA.calle}` : ''}
+    <div class="foot-in"><div class="wrap">
       <div class="footer-grid">
-        <div><div class="footer-brand">Denuncia<span>TuCalle</span></div><p style="margin-top:10px;font-size:14px">Proyecto ciudadano sin ánimo de lucro.</p>
+        <div class="footer-about"><div class="footer-brand"><span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 34 42"><path d="M17 2a15 15 0 0 1 15 15c0 11-15 23-15 23S2 28 2 17A15 15 0 0 1 17 2z"/><circle cx="17" cy="17" r="6"/></svg></span>DenunciaTuCalle</div><p class="footer-lead">Problemas de la calle, a la vista de todos. Proyecto vecinal sin ánimo de lucro.</p>
           ${SOCIAL.length ? `<div class="footer-social">${SOCIAL.map(s => `<a href="${esc(s.url)}" aria-label="${esc(s.label)}" rel="noopener" target="_blank">${icon(s.icon)}</a>`).join('')}</div>` : ''}</div>
-        <nav aria-label="Explorar"><h2>Explorar</h2><ul><li><a href="#/mapa">Mapa</a></li><li><a href="#/incidencias">Incidencias</a></li><li><a href="#/estadisticas">Estadísticas</a></li></ul></nav>
-        <nav aria-label="Información"><h2>Información</h2><ul><li><a href="#/como-funciona">Cómo funciona</a></li><li><a href="#/sobre-nosotros">Sobre nosotros</a></li><li><a href="#/preguntas-frecuentes">Preguntas frecuentes</a></li></ul></nav>
-        <nav aria-label="Legal"><h2>Legal</h2><ul><li><a href="#/aviso-legal">Aviso legal</a></li><li><a href="#/condiciones">Condiciones de uso</a></li><li><a href="#/privacidad">Privacidad</a></li><li><a href="#/cookies">Cookies</a></li></ul></nav>
+        <nav aria-label="Participa"><h2>Participa</h2>${ls([['denunciar', 'Denunciar'], ['mi-cuenta', 'Mis denuncias']])}</nav>
+        <nav aria-label="Explora"><h2>Explora</h2>${ls([['mapa', 'Mapa'], ['incidencias', 'Incidencias'], ['estadisticas', 'Estadísticas']])}</nav>
+        <nav aria-label="Conócenos"><h2>Conócenos</h2>${ls([['como-funciona', 'Cómo funciona'], ['sobre-nosotros', 'Sobre nosotros'], ['preguntas-frecuentes', 'Preguntas frecuentes']])}</nav>
       </div>
-      <div class="footer-bottom">© ${new Date().getFullYear()} DenunciaTuCalle · No sustituye a una denuncia formal ante el ayuntamiento o la policía · Versión de prueba con datos de ejemplo</div>
-    </div>`;
+      <div class="footer-bottom"><p>No sustituye a una denuncia formal ante el ayuntamiento o la policía. Versión de prueba con datos de ejemplo.</p>
+        <nav aria-label="Legal">${ls([['aviso-legal', 'Aviso legal'], ['condiciones', 'Condiciones de uso'], ['privacidad', 'Privacidad'], ['cookies', 'Cookies']])}</nav></div>
+    </div></div>`;
   }
 
   /* Menú lateral (móvil) */

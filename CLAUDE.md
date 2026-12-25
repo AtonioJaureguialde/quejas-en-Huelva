@@ -6,7 +6,7 @@ Plataforma ciudadana sin ánimo de lucro para denunciar problemas urbanos en tod
 
 ## Stack actual
 HTML/CSS/JS vanilla (sin build), supabase-js en `vendor/supabase` (`js/config.js` + `js/backend.js`; vacío = modo demo; ver `docs/BETA-PRIVADA.md`), PWA (`sw.js`, `manifest.json`), Leaflet + OpenStreetMap, TopoJSON (`municipalities.json`, ids INE), datos en localStorage. Despliegue: Netlify (rama de producción = `main`).
-Sin CDNs: Leaflet, TopoJSON y las fuentes (Lora, Manrope) se sirven desde `vendor/`. La CSP de `_headers` solo permite nuestro dominio, las teselas de OSM y Nominatim (calle al denunciar): si añades un recurso externo, actualízala.
+Sin CDNs: Leaflet, TopoJSON y las fuentes (Outfit, Figtree) se sirven desde `vendor/`. La CSP de `_headers` solo permite nuestro dominio, las teselas de OSM y Nominatim (calle al denunciar): si añades un recurso externo, actualízala.
 Destino previsto: Astro (front) + backend por decidir; recomendación actual Supabase (Postgres + PostGIS, Auth, Storage, RLS, región UE). WordPress, si se usa, solo para blog/páginas. Banahosting solo sirve para Astro estático.
 
 ## Estructura del código
@@ -20,8 +20,9 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - Avisos: `public.notificaciones` (los crea la base de datos), en la web desde `js/remoto.js`; por correo con `supabase/functions/avisos-correo/` (Resend). Ver `docs/AVISOS.md`.
 - `js/data.js`: datos, estados (`ESTADOS`), categorías y persistencia. `js/geo.js`: territorio (INE). `js/icons.js`: iconos SVG.
 - `supabase/`: esquema de la base de datos para la migración (tablas, RLS, moderación, mapa) y sus pruebas. Ver `docs/MODELO-DATOS.md`.
-- `css/app.css`: tokens (claro/oscuro) → componentes → páginas. Naranja de texto y botones `#c2410c`; `#f4650c` solo decorativo.
-- Diseño de referencia: lienzo "DenunciaTuCalle · Rediseño" en Claude.
+- `css/app.css`: tokens (claro/oscuro) → componentes → páginas. Amarillo `--accent` solo como relleno con texto azul noche (nunca texto ni borde sobre claro); líneas e iconos `--marca`, foco `--focus`.
+- `js/ilustraciones.js`: dibujos SVG de la web (decorativos).
+- Diseño de referencia: lienzo «DenunciaTuCalle: diseño nuevo» en Claude, una página por paso.
 
 ## Decisiones de producto
 - Cuenta obligatoria para denunciar, con nombre y apellidos (privados); **sin denuncias anónimas** (todo el mundo da la cara); en público solo se ve el **apodo**, nunca el correo ni otros datos. Moderación previa de todo; delegada en la IA (publica y rechaza sola), con reclamación a una persona.
@@ -32,8 +33,8 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - Al denunciar, dos pasos: ubicación; y categoría → foto (obligatoria, también en la base de datos) → «¿Qué pasa?» (obligatorio), desde donde se envía, sin pantalla de repaso. No se pide título: lo genera `tituloAuto` (`js/data.js`) con la categoría y la calle.
 - Geolocalización obligatoria; fotos comprobadas en el dispositivo (a 1 km como mucho del punto, sin marcas de IA ni retoque; 2.º aviso = cuenta bloqueada y expulsión confirmada por moderación) y guardadas solo como copia WebP sin metadatos. Ver `docs/FOTOS.md`.
 - Territorio: CCAA > provincia > municipio (INE) + `localidad` libre (pedanía/aldea/barrio), con sugerencias del Nomenclátor del INE (`data/nomenclator/<prov>.json`, generado con `scripts/nomenclator.mjs` desde el fichero nacional del INE; actualizar una vez al año) y `locId` = código INE de la entidad cuando coincide.
-- Sin página de contacto (redes en el pie). Header dual según sesión: sin cuenta Mapa · Incidencias · Cómo funciona · Sobre nosotros · FAQ; con cuenta Mapa · Incidencias · Mis denuncias · Estadísticas.
-- Paleta: #1a3a2a (marca) y #f4650c (acento). Fuentes: Lora (títulos) + Manrope.
+- Sin página de contacto (redes en el pie). Header dual según sesión: sin cuenta Mapa · Incidencias · Cómo funciona (Sobre nosotros y preguntas, en el pie y el menú); con cuenta Mapa · Incidencias · Mis denuncias · Estadísticas.
+- Paleta (rediseño, 25-12-2026): azul #3563f0, azul noche #0b1440, amarillo #ffc83d (botones), melocotón #ff8e78, cielo #bfd0ff, menta #cdebd3 y fondo #f5f7ff; siempre con versión oscura. Fuentes: Outfit (títulos) + Figtree. Se pasa a la web por partes: 1.º colores, letras, cabecera y pie.
 
 ## Flujo de trabajo
 - Desarrollo en local: doble clic en `iniciar.bat` (o `npx serve -l 3000 .`) y abrir http://localhost:3000. Primera instalación en Windows: `scripts/instalar.ps1`.

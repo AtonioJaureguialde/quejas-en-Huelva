@@ -236,16 +236,6 @@ Views.home = () => {
         <div class="section-head"><h2 id="solved-title">Resueltas gracias a los vecinos</h2><a class="link-strong" href="#/incidencias?estado=resuelta">Ver resueltas →</a></div>
         <div class="cards">${solved.map(UI.card).join('')}</div>
       </div></section>` : ''}
-
-      <section class="band" aria-labelledby="cta-title"><div class="wrap">
-        <div class="cta-box">
-          <div><h2 id="cta-title">Tu calle también es tu derecho.</h2>
-          <p>${u ? 'Denuncia lo que veas, apoya las causas de tus vecinos y recibe avisos cuando algo cambie.' : 'Crea tu cuenta gratis para denunciar, apoyar las causas de tus vecinos y recibir avisos cuando algo cambie.'}</p></div>
-          <div class="stack">${u
-            ? `<a class="btn btn-primary btn-lg" href="#/denunciar">${icon('plus')}Denunciar</a><a class="btn btn-secondary btn-lg" href="#/mi-cuenta">Ver mis denuncias</a>`
-            : `<a class="btn btn-primary btn-lg" href="#/entrar?crear=1">Crear cuenta</a><a class="btn btn-secondary btn-lg" href="#/entrar">Ya tengo cuenta</a>`}</div>
-        </div>
-      </div></section>
     </div>`,
     mount() {
       App.track(MapView.mini(document.getElementById('home-map'), {
@@ -1284,7 +1274,7 @@ Views.comoFunciona = () => ({
   html: `<div class="wrap page">
     <header class="page-head"><h1>Cómo funciona</h1><p>De ver un problema en tu calle a que quede resuelto, en cuatro pasos.</p></header>
     <h2 class="sr-only">Los cuatro pasos</h2>
-    <ol class="steps" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+    <ol class="steps steps-2">
       <li><span class="step-n">1</span><div class="stack" style="gap:8px"><h3>Crea tu cuenta</h3><p>Es gratis. La usamos para que puedas seguir tus denuncias y para evitar abusos.</p></div></li>
       <li><span class="step-n">2</span><div class="stack" style="gap:8px"><h3>Denuncia con ubicación exacta</h3><p>Coloca el pin en el mapa, elige la categoría y añade una foto del problema. Se publica con tu apodo: das la cara, pero tu nombre, tu correo y tus datos no se muestran.</p></div></li>
       <li><span class="step-n">3</span><div class="stack" style="gap:8px"><h3>Moderación</h3><p>Revisamos cada denuncia antes de publicarla: que sea un problema real del espacio público, sin datos personales, insultos ni contenido falso.</p></div></li>
