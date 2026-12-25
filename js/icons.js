@@ -41,7 +41,7 @@ const ICON_PATHS = {
   sound: '<path d="M4 9h4l5-4v14l-5-4H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>',
   dots: '<circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/>',
   // estados
-  's-abierta': '<circle cx="12" cy="12" r="4" fill="currentColor"/>',
+  's-abierta': '<path d="M12 4v9.5M12 19v.01"/>',
   's-proceso': '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   's-resuelta': '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
   's-revision': '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',

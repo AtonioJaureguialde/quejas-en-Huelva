@@ -275,8 +275,9 @@ const App = (() => {
     const btn = document.getElementById('btn-support');
     if (btn) {
       btn.setAttribute('aria-pressed', String(res.supported));
-      btn.innerHTML = `${icon(res.supported ? 'check' : 'support')}<span>${res.supported ? 'Apoyas esta causa' : 'Apoyo esta causa'}</span>`;
-      document.getElementById('sup-n').textContent = res.count;
+      btn.classList.toggle('ya', res.supported);
+      btn.innerHTML = UI.apoyo(res.supported, btn.hasAttribute('data-con-n') ? res.count : null);
+      document.querySelectorAll('.sup-n').forEach(x => { x.textContent = res.count; });
     }
     toast(res.supported ? 'Gracias por apoyar esta causa.' : 'Has retirado tu apoyo.');
   }
