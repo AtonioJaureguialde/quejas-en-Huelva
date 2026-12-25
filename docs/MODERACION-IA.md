@@ -35,6 +35,9 @@ Nunca se publica por defecto. Si el texto, el punto o la foto cambian mientras l
 ## Qué recibe la IA
 Título (lo pone la web), descripción, categoría, municipio, provincia, dirección, localidad, fotos (WebP sin metadatos), y título y descripción de las incidencias cercanas ya publicadas. **No recibe** nombre, apodo, correo, número de cuenta ni coordenadas.
 
+## Conexión con la IA
+Claude Haiku 5.5 a través de **OpenRouter** (`conexion`, en la función): mismo modelo y mismo precio por uso que en Anthropic; OpenRouter cobra una comisión al comprar saldo. Pedimos solo proveedores que no guarden datos ni entrenen con ellos (`data_collection: deny`) y que respeten el formato de respuesta (`require_parameters`). Con `ANTHROPIC_API_KEY` en lugar de `OPENROUTER_API_KEY` va directo a Anthropic. Los textos legales tendrán que nombrar a OpenRouter y al proveedor.
+
 ## Reclamar
 Cada decisión tiene «Pide que lo revise una persona» (una vez, 6 meses). El equipo contesta en «Revisar»; si da la razón al vecino, se publica en el mismo paso (`atender_reclamacion`).
 
@@ -47,11 +50,11 @@ Cada decisión tiene «Pide que lo revise una persona» (una vez, 6 meses). El e
 Jev (TypeSafe) solo contesta preguntas de sí o no y es más barato, pero las fotos tendrían que pasar igualmente por Haiku, así que el ahorro es de céntimos por cada 1.000 y se añade un segundo proveedor que recibiría datos de vecinos. Las preguntas (`PREGUNTAS`) y la decisión (`decidir`) no dependen de Claude: para cambiar o añadir proveedor solo hay que tocar `peticion` y `revisar`.
 
 ## Ponerla en marcha
-1. **Antes de fusionar**, ejecutar en Supabase › SQL Editor las migraciones que falten, por orden (22-12: faltan `20261223000001_verificar_fotos.sql` y `20261224000001_moderacion_ia.sql`). Si se fusiona sin ellas, a quien tenga cuenta no le cargan las incidencias. La vista previa del PR usa la misma base de datos que la web.
-2. En platform.claude.com: cuenta de API (se paga aparte del plan mensual de Claude), 5 $ de saldo y un tope de gasto mensual. Crear una clave.
-3. Supabase › Edge Functions › Secrets: `ANTHROPIC_API_KEY`. La clave no va ni al repositorio ni a ningún chat.
+1. Base de datos: hecho el 22-12-2026.
+2. En openrouter.ai › Keys: crear una clave solo para esta web, con límite de gasto.
+3. Supabase › Edge Functions › Secrets: `OPENROUTER_API_KEY`. La clave no va ni al repositorio ni a ningún chat.
 4. Supabase › Edge Functions › crear la función **moderar** desde el editor y pegar `supabase/functions/moderar/index.ts`. Desactivar «Verify JWT» (la función ya comprueba la sesión).
-5. En la vista previa, «Revisar» › IA › **Pasar el examen**. Después, fusionar los PR 25, 26 y 27 en ese orden.
+5. En la web, «Revisar» › IA › **Pasar el examen**. Si la IA no contesta, ahí sale el error.
 
 ## Pruebas
 - `supabase/tests/05_moderacion_ia.sql` (permisos, modos, cambios a mitad, reclamaciones, límites), dentro de `probar.sh`.

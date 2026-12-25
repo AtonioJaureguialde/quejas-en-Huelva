@@ -4,9 +4,19 @@
 //  3. Con las respuestas decide este código, no la IA (decidir), y lo guarda la base de datos (ia_aplicar).
 // Si algo falla, no se publica: queda para una persona o para el siguiente intento.
 // Todo va en un archivo para poder pegarlo en el editor de Supabase. Pruebas: node --test supabase/tests/moderar.test.mjs
-// Secreto necesario: ANTHROPIC_API_KEY (Supabase › Edge Functions › Secrets). Nunca en el repositorio.
+// Secreto necesario: OPENROUTER_API_KEY (Supabase › Edge Functions › Secrets). Nunca en el repositorio.
+// También vale ANTHROPIC_API_KEY, para ir directo a Anthropic; si están las dos, se usa OpenRouter.
 
 const MODELO = 'claude-haiku-5-5';
+// Cómo se llega a la IA. OpenRouter acepta las mismas peticiones que Anthropic; solo cambia el nombre del modelo.
+// data_collection 'deny': solo proveedores que no se quedan los datos ni entrenan con ellos.
+// require_parameters: solo proveedores que respetan el formato de respuesta que pedimos.
+export function conexion(env: (k: string) => string | undefined): { opciones: any; extra: any } | null {
+  const o = env('OPENROUTER_API_KEY')?.trim(), a = env('ANTHROPIC_API_KEY')?.trim();
+  if (o) return { opciones: { apiKey: null, authToken: o, baseURL: 'https://openrouter.ai/api' },
+    extra: { model: 'anthropic/claude-haiku-5.5', provider: { data_collection: 'deny', require_parameters: true } } };
+  return a ? { opciones: { apiKey: a, authToken: null, baseURL: 'https://api.anthropic.com' }, extra: {} } : null;
+}
 const CATEGORIAS: Record<string, string> = {
   calzada: 'Calzada y aceras: baches, socavones, bordillos, señales y semáforos',
   alumbrado: 'Alumbrado: farolas y luces de la calle',
@@ -174,7 +184,7 @@ export async function revisar(p: Pendiente, ia: any, bajar: (ruta: string) => Pr
     return 'error' in d ? d : { ...d, ...uso };
   } catch (e: any) {
     console.error('[moderar]', p.tipo, p.id, e?.status || '', e?.name || '', String(e?.message || '').slice(0, 200));
-    return { error: tipoDeError(e) };
+    return { error: tipoDeError(e), detalle: String(e?.message || e?.name || '').slice(0, 200) };
   }
 }
 
@@ -241,7 +251,7 @@ export async function atender(req: Request, d: Deps): Promise<Response> {
       if (!d.ia) return json({ error: 'Falta la clave de la IA' }, 503);
       const res = await porTandas(EXAMEN, 6, async e => {
         const t0 = Date.now(), r: any = await revisar(e.caso, d.ia, d.bajar);
-        return { ms: Date.now() - t0, nombre: e.nombre, bien: corregir(e, r), espera: e.espera, resultado: r.resultado || r.error, entrada: r.entrada || 0, salida: r.salida || 0 };
+        return { ms: Date.now() - t0, nombre: e.nombre, bien: corregir(e, r), espera: e.espera, resultado: r.resultado || r.error, entrada: r.entrada || 0, salida: r.salida || 0, detalle: r.detalle };
       });
       return json({ casos: res });
     }
@@ -277,8 +287,9 @@ if (D?.serve) {
   const { default: Anthropic } = await import('npm:@anthropic-ai/sdk@1.24.0');
   const clave = D.env.get('SUPABASE_SERVICE_ROLE_KEY') || Object.values(JSON.parse(D.env.get('SUPABASE_SECRET_KEYS') || '{}'))[0];
   const sb = createClient(D.env.get('SUPABASE_URL'), clave, { auth: { persistSession: false, autoRefreshToken: false } });
-  const key = D.env.get('ANTHROPIC_API_KEY');
-  const ia = key ? new Anthropic({ apiKey: key, timeout: 40_000, maxRetries: 1 }) : null;
+  const con = conexion(k => D.env.get(k));
+  const cliente = con && new Anthropic({ ...con.opciones, timeout: 40_000, maxRetries: 1 });
+  const ia = cliente && { messages: { create: (q: any) => cliente.messages.create({ ...q, ...con.extra }) } };
   const rpc = async (fn: string, args: any) => { const { data, error } = await sb.rpc(fn, args); if (error) throw error; return data; };
   const deps: Deps = {
     ia, rpc,
