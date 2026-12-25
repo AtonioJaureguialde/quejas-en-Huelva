@@ -106,7 +106,7 @@ UI.panelIA = () => {
   const p = ModIA.panel;
   if (!p) return '';
   const sel = MODOS_IA.find(m => m[0] === p.modo) || MODOS_IA[0];
-  // Precio de Claude Haiku 5.5: 0,10 $ por millón de tokens de entrada y 0,50 $ de salida.
+  // Precio de Claude Haiku 5.5, igual en OpenRouter: 0,10 $ por millón de tokens de entrada y 0,50 $ de salida.
   const coste = (p.mes.entrada * 0.1 + p.mes.salida * 0.5) / 1e6;
   return `<section class="side-card" aria-labelledby="ia-t"><h2 id="ia-t">Moderación automática</h2>
     ${p.admin ? `<fieldset class="field" style="border:0;padding:0;margin:0"><legend class="sr-only">Modo</legend>
@@ -168,7 +168,8 @@ UI.montarIA = (root, repasar) => {
     if (!r || !r.casos) { res.textContent = 'No se ha podido pasar. Comprueba que la función «moderar» y su clave están puestas en Supabase.'; return; }
     const bien = r.casos.filter(c => c.bien).length, t = r.casos.map(c => c.ms).sort((a, b) => a - b);
     const eur = r.casos.reduce((s, c) => s + c.entrada * 0.1 + c.salida * 0.5, 0) / 1e6 / r.casos.length * 1000;
-    res.innerHTML = `<p><strong>${bien} de ${r.casos.length} bien.</strong> Tiempo habitual: ${(t[Math.floor(t.length / 2)] / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} s. Coste: ${eur.toLocaleString('es-ES', { maximumFractionDigits: 2 })} $ por cada 1.000 envíos sin foto.</p>
+    const fallo = (r.casos.find(c => c.detalle) || {}).detalle;   // por qué no contesta la IA: sin saldo, clave mal…
+    res.innerHTML = `${fallo ? `<p class="notice warn">${icon('alert')}<span style="overflow-wrap:anywhere">La IA ha dado este error: ${esc(fallo)}</span></p>` : ''}<p><strong>${bien} de ${r.casos.length} bien.</strong> Tiempo habitual: ${(t[Math.floor(t.length / 2)] / 1000).toLocaleString('es-ES', { maximumFractionDigits: 1 })} s. Coste: ${eur.toLocaleString('es-ES', { maximumFractionDigits: 2 })} $ por cada 1.000 envíos sin foto.</p>
       <ul class="examen">${r.casos.map(c => `<li class="${c.bien ? 'ok' : 'mal'}">${icon(c.bien ? 'check' : 'alert')}<span>${esc(c.nombre)}${c.bien ? '<span class="sr-only">: bien</span>' : `: esperaba «${esc(RES_IA[c.espera])}» y ha salido «${esc(RES_IA[c.resultado] || 'sin respuesta')}»`}</span></li>`).join('')}</ul>`;
   };
   root.querySelectorAll('[data-deshacer]').forEach(b => { b.onclick = () => con([b], () => ModIA.deshacer(b.dataset.tipo, b.dataset.id, b.dataset.deshacer === '1',
