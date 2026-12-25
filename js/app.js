@@ -344,15 +344,15 @@ const App = (() => {
     if (Backend.activo) {
       if (d.enviando) return;
       d.enviando = true;
-      const btn = document.getElementById('btn-submit'); if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = 'Enviando…'; }
+      const btn = document.getElementById('btn-submit'), rotulo = btn && btn.textContent; if (btn) { btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = 'Enviando…'; }
       try {
         const res = await Remoto.denunciar(hecho);
         app.draft = { done: res.id, hecho };
         render();
       } catch (e) {
-        d.enviando = false; if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.textContent = 'Enviar denuncia'; }
+        d.enviando = false; if (btn) { btn.disabled = false; btn.removeAttribute('aria-busy'); btn.textContent = rotulo; }
         const propio = /más de 1 km|foto está bloqueada|suspendida/.test(e.message);
-        toast(e.fotoFallida && !propio ? 'No hemos podido subir la foto y la denuncia no se ha enviado. No has perdido nada: vuelve a pulsar «Enviar».' : Cuentas.traducir(e), 'alert');
+        toast(e.fotoFallida && !propio ? 'No hemos podido subir la foto y la denuncia no se ha enviado. No has perdido nada: vuelve a pulsar el botón.' : Cuentas.traducir(e), 'alert');
       }
       return;
     }

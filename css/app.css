@@ -906,3 +906,16 @@ button.photo-drop { font: inherit; }
 .mod-pub form { padding: 6px 16px 16px; }
 .mod-page .side-card { background: var(--surface); }
 .notif.unread strong::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); margin-right: 8px; vertical-align: middle; }
+
+/* Denuncia automática (js/denuncia-auto.js) */
+.auto-manual { text-align: center; }
+.auto-manual button { background: none; border: 0; min-height: 44px; padding: 8px 12px; color: var(--accent-ink); font: inherit; font-weight: 700; cursor: pointer; }
+.auto-ia { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 24px; color: var(--muted); font-size: 14px; font-weight: 600; }
+.auto-ia svg { width: 18px; height: 18px; flex: none; }
+.auto-ia .spinner { width: 18px; height: 18px; border-width: 3px; margin: 0; flex: none; }
+.flow .auto-map { height: 200px; min-height: 0; }
+.auto-foto { display: grid; gap: 14px; }
+.auto-repaso h2.label { font-family: inherit; }
+.auto-repaso .photo-preview, .auto-repaso .photo-preview img { max-height: 180px; }
+/* En el móvil, el botón siempre a mano: se puede publicar sin bajar. */
+@media (max-width: 899px) and (min-height: 641px) { .auto-repaso .input, .auto-repaso .select, .auto-repaso button { scroll-margin-bottom: 170px; } .auto-repaso .flow-actions { position: sticky; bottom: calc(var(--bnav-h) + 18px); z-index: 10; } }

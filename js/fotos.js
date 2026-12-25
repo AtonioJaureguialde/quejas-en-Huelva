@@ -70,7 +70,7 @@ const Fotos = (() => {
     navigator.geolocation.getCurrentPosition(
       p => (p.coords.accuracy > MAX_METROS
         ? ko(new FotoError('imprecisa', 'Tu móvil no sabe bien dónde está. Sal a un sitio abierto, activa la ubicación precisa y vuelve a probar.'))
-        : ok([p.coords.longitude, p.coords.latitude])),
+        : ok({ punto: [p.coords.longitude, p.coords.latitude], precision: p.coords.accuracy })),
       () => ko(err()), { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 });
   });
 
@@ -124,7 +124,8 @@ const Fotos = (() => {
   }
   const aDataUrl = blob => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(r.error); r.readAsDataURL(blob); });
 
-  /* Todo el recorrido. origen: 'camara' (hecha ahora) o 'galeria'. punto: [lng, lat] de la denuncia.
+  /* Todo el recorrido. origen: 'camara' (hecha ahora) o 'galeria'. punto: [lng, lat] de la denuncia, o null si
+     todavía no se sabe (denuncia automática: el punto sale de la foto). precision: metros de error del GPS del móvil, si se sabe.
      gps y metros son null si la foto no lleva ubicación. Devuelve { url, huella, origen, gps, metros, ancho, alto, bytes } o lanza FotoError. */
   async function preparar(file, origen, punto) {
     if (file.size > MAX_ORIGINAL) throw new FotoError('grande', 'Esa imagen pesa demasiado. Prueba con otra.');
@@ -132,17 +133,20 @@ const Fotos = (() => {
     const m = await leer(file);
     if (m.senal) throw new FotoError('manipulada', '', { senal: m.senal, detalle: m.detalle, huella: m.huella });
 
-    let gps = m.gps;
+    let gps = m.gps, precision = null;
     if (origen === 'camara') {
       const hecha = Math.min(m.fecha || Infinity, file.lastModified || Infinity);
       if (Date.now() - hecha > RECIENTE) throw new FotoError('antigua', 'Esa foto no es de ahora. Haz una nueva o elígela de la galería.');
-      gps = gps || await ubicacion();
+      if (!gps || !punto) {      // sin punto manda el móvil, que dice cuánto se puede equivocar
+        try { const u = await ubicacion(); gps = u.punto; precision = u.precision; }
+        catch (e) { if (!gps) throw e; }
+      }
     }
-    const d = gps ? metros(gps, punto) : null;      // null: sin ubicación, lo mira moderación
+    const d = gps && punto ? metros(gps, punto) : null;      // null: sin ubicación, lo mira moderación
     if (d > MAX_METROS) throw new FotoError('lejos', `Está hecha a ${texto(Math.max(d, 1050))} del punto. Usa otra foto o corrige el punto.`);
 
     const { blob, ancho, alto } = await reducir(file);
-    return { url: await aDataUrl(blob), huella: m.huella, origen, gps, metros: d, ancho, alto, bytes: blob.size };
+    return { url: await aDataUrl(blob), huella: m.huella, origen, gps, precision, metros: d, ancho, alto, bytes: blob.size };
   }
 
   /* Si después se mueve el punto, ¿la foto sigue valiendo? */

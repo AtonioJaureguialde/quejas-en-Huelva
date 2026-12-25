@@ -15,6 +15,7 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - `js/views.js`: una función por pantalla que devuelve `{ title, desc, html, mount }`.
 - `js/map.js`: `MapView.explore / mini / picker / single` (Leaflet). El nivel lo marca el zoom (<7 comunidades, <10 provincias, <12 municipios, ≥12 puntos); cada zona con incidencias lleva una capa del color del estado mayoritario y un contador; los puntos solapados se agrupan con su número. Solo se ve España: hasta zoom 9 se dibuja un mapa propio (tierra, límites y nombres; mar `--mar`), después entra OpenStreetMap, y Canarias va en un recuadro (`soloEspana`). Colores de estado: abierta rojo, en proceso azul claro, resuelta verde (`--st-*`).
 - `js/moderacion-ia.js` + `supabase/functions/moderar/`: moderación con IA (empieza apagada). Ver `docs/MODERACION-IA.md`.
+- `js/denuncia-auto.js` + `supabase/functions/redactar/`: denuncia automática (foto → la IA rellena → repaso). Empieza apagada. Ver `docs/DENUNCIA-AUTOMATICA.md`.
 - `js/fotos.js`: comprueba y reduce la foto antes de enviarla.
 - Avisos: `public.notificaciones` (los crea la base de datos), en la web desde `js/remoto.js`; por correo con `supabase/functions/avisos-correo/` (Resend). Ver `docs/AVISOS.md`.
 - `js/data.js`: datos, estados (`ESTADOS`), categorías y persistencia. `js/geo.js`: territorio (INE). `js/icons.js`: iconos SVG.

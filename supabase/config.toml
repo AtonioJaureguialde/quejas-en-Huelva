@@ -1,3 +1,5 @@
 # La función comprueba ella misma la sesión de quien llama (auth.getUser).
 [functions.moderar]
 verify_jwt = false
+[functions.redactar]
+verify_jwt = false

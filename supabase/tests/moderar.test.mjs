@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PREGUNTAS, preguntasPara, peticion, decidir, datosEvidentes, tipoDeError, revisar, atender, EXAMEN, corregir } from '../functions/moderar/index.ts';
+import { PREGUNTAS, preguntasPara, peticion, decidir, datosEvidentes, tipoDeError, revisar, atender, EXAMEN, corregir, conexion } from '../functions/moderar/index.ts';
 
 const caso = (x = {}, cercanas = []) => ({ revision: 1, tipo: 'incidencia', id: 9, cercanas, contenido: { titulo: 'Bache en la calle', descripcion: '', categoria: 'calzada', municipio: 'Huelva', provincia: 'Huelva', direccion: 'Calle Marina, 1', localidad: '', fotos: [], ...x } });
 const conFoto = { fotos: [{ id: 'f', ruta: '9/a.webp', metros: 20 }] };
@@ -67,20 +67,20 @@ test('comentario: ni ubicación, ni foto, ni categoría', () => {
 test('fallos de la IA', async () => {
   const con = async f => { const o = console.error; console.error = () => {}; try { return await revisar(caso(), ia(f), bajar); } finally { console.error = o; } };
   assert.equal((await con(() => msg({}, { stop_reason: 'refusal', content: [] }))).resultado, 'persona');
-  assert.deepEqual(await con(() => msg({}, { stop_reason: 'max_tokens' })), { error: 'fallo' });
-  assert.deepEqual(await con(() => ({ ...msg({}), content: [{ type: 'text', text: 'no soy json' }] })), { error: 'fallo' });
+  assert.equal((await con(() => msg({}, { stop_reason: 'max_tokens' }))).error, 'fallo');
+  assert.equal((await con(() => ({ ...msg({}), content: [{ type: 'text', text: 'no soy json' }] }))).error, 'fallo');
   const lanza = (status, message, name) => () => { throw Object.assign(new Error(message), { status, name }); };
-  assert.deepEqual(await con(lanza(529, 'overloaded')), { error: 'aplazada' });
-  assert.deepEqual(await con(lanza(401, 'invalid x-api-key')), { error: 'aplazada' });
-  assert.deepEqual(await con(lanza(400, 'Your credit balance is too low')), { error: 'aplazada' });
-  assert.deepEqual(await con(lanza(400, 'Could not process image')), { error: 'fallo' });
-  assert.deepEqual(await con(lanza(undefined, 'Connection error.', 'APIConnectionError')), { error: 'aplazada' });
+  assert.equal((await con(lanza(529, 'overloaded'))).error, 'aplazada');
+  assert.equal((await con(lanza(401, 'invalid x-api-key'))).error, 'aplazada');
+  assert.equal((await con(lanza(400, 'Your credit balance is too low'))).error, 'aplazada');
+  assert.equal((await con(lanza(400, 'Could not process image'))).error, 'fallo');
+  assert.equal((await con(lanza(undefined, 'Connection error.', 'APIConnectionError'))).error, 'aplazada');
   assert.equal(tipoDeError(new Error('No se ha podido abrir la foto')), 'fallo');
 });
 test('si la foto no se puede abrir, no se publica', async () => {
   const o = console.error; console.error = () => {};
   const r = await revisar(caso(conFoto), ia(() => assert.fail('no debe preguntar sin la foto')), async () => { throw new Error('No se ha podido abrir la foto'); });
-  console.error = o; assert.deepEqual(r, { error: 'fallo' });
+  console.error = o; assert.equal(r.error, 'fallo');
 });
 
 const pedir = (cuerpo, d, token = 't') => atender(new Request('http://x/', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify(cuerpo) }), d);
@@ -117,4 +117,19 @@ test('los casos del examen se pueden aprobar', () => {
     const r = { ...limpias(e.caso), ...(e.si ? { [e.si]: true } : {}), ...(e.categoria ? { categoria: e.categoria } : {}), ...(e.espera === 'persona' ? { amenaza_vida: true } : {}), ...(e.espera === 'duplicada' ? { duplicada_de: '77' } : {}) };
     assert.ok(corregir(e, decidir(e.caso, r)), e.nombre);
   }
+});
+
+test('conexión: OpenRouter primero, Anthropic si no, y nada sin clave', () => {
+  const con = x => conexion(k => x[k]);
+  const o = con({ OPENROUTER_API_KEY: ' or-1 ', ANTHROPIC_API_KEY: 'an-1' });
+  assert.deepEqual(o.opciones, { apiKey: null, authToken: 'or-1', baseURL: 'https://openrouter.ai/api' });   // la clave de Anthropic no sale hacia OpenRouter
+  assert.equal(o.extra.model, 'anthropic/claude-haiku-5.5'); assert.equal(o.extra.provider.data_collection, 'deny');
+  const a = con({ ANTHROPIC_API_KEY: 'an-1' });
+  assert.equal(a.opciones.apiKey, 'an-1'); assert.deepEqual(a.extra, {});
+  assert.equal(con({}), null); assert.equal(con({ OPENROUTER_API_KEY: '  ' }), null);
+});
+test('examen: si la IA no contesta, el administrador ve por qué', async () => {
+  const o = console.error; console.error = () => {};
+  const r = await revisar(caso(), { messages: { create: async () => { throw Object.assign(new Error('Insufficient credits'), { status: 402 }); } } }, async () => ({}));
+  console.error = o; assert.equal(r.error, 'aplazada'); assert.match(r.detalle, /Insufficient credits/);
 });
