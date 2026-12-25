@@ -272,13 +272,14 @@ const App = (() => {
   const busy = new Set();
   function pintarApoyo(res) {
     if (!res) return;
-    const btn = document.getElementById('btn-support');
-    if (btn) {
+    document.querySelectorAll('#btn-support, [data-apoyo]').forEach(btn => {
       btn.setAttribute('aria-pressed', String(res.supported));
       btn.classList.toggle('ya', res.supported);
       btn.innerHTML = UI.apoyo(res.supported, btn.hasAttribute('data-con-n') ? res.count : null);
-      document.querySelectorAll('.sup-n').forEach(x => { x.textContent = res.count; });
-    }
+    });
+    document.querySelectorAll('.sup-n').forEach(x => { x.textContent = res.count; });
+    document.querySelectorAll('.fsu').forEach(x => x.classList.toggle('ya', res.supported));
+    const txt = document.getElementById('sup-txt'); if (txt) txt.textContent = UI.cuantos(res.count, res.supported);
     toast(res.supported ? 'Gracias por apoyar esta causa.' : 'Has retirado tu apoyo.');
   }
   function bookmark(id) {
