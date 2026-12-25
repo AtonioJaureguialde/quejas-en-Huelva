@@ -606,7 +606,7 @@ Views.moderacion = (params = [], query = {}) => {
     publicadas: () => (pub.length ? `<p class="muted">Ya se ven en la web, de la más nueva a la más antigua.</p><ul class="mod-pubs">${pub.slice(0, ver).map(UI.modPublicada).join('')}</ul>
       ${pub.length > ver ? `<a class="btn btn-secondary" href="#/moderacion/publicadas?ver=${ver + 20}">Ver más (quedan ${pub.length - ver})</a>` : ''}`
       : UI.empty('Todavía no hay nada publicado', 'Aquí verás las incidencias que ya están en la web.')),
-    ia: () => (ModIA.panel ? UI.panelIA() + UI.ultimasIA() : UI.empty('No se puede mostrar', 'No hemos podido cargar los datos de la IA. Vuelve a intentarlo en un momento.'))
+    ia: () => (ModIA.panel ? UI.panelIA() + DenunciaAuto.panel() + UI.ultimasIA() : UI.empty('No se puede mostrar', 'No hemos podido cargar los datos de la IA. Vuelve a intentarlo en un momento.'))
   }[tab]();
   const nombre = { pendientes: 'Pendientes', publicadas: 'Publicadas', ia: 'IA' };
   return {
@@ -617,17 +617,17 @@ Views.moderacion = (params = [], query = {}) => {
         `<a href="#/moderacion${id === 'pendientes' ? '' : '/' + id}"${id === tab ? ' aria-current="page"' : ''}>${nombre[id]}${n === null ? '' : ` <span class="count">${n}</span>`}</a>`).join('')}</nav>
       <div class="stack" style="gap:28px">${cuerpo}</div>
     </div>`,
-    mount() { const m = document.getElementById('main'); UI.montarModeracion(m); UI.montarExpulsiones(m); UI.montarRetirar(m); UI.montarIA(m, tab === 'pendientes'); }
+    mount() { const m = document.getElementById('main'); UI.montarModeracion(m); UI.montarExpulsiones(m); UI.montarRetirar(m); UI.montarIA(m, tab === 'pendientes'); DenunciaAuto.montarPanel(m); }
   };
 };
 
 /* Foto de la denuncia. Con el móvil: hacerla ahora (vale la ubicación del móvil) o elegir una ya hecha.
    En el ordenador, solo elegirla. Si lleva o no ubicación no se le dice al vecino: es una pista para moderación (UI.fotoCheck). */
-UI.fotoCampo = d => {
+UI.fotoCampo = (d, auto) => {
   const movil = matchMedia('(pointer: coarse)').matches;
   // En Android, la galería quita la ubicación de la foto: se abre «Archivos», que suele conservarla (docs/FOTOS.md).
   const android = /Android/i.test(navigator.userAgent);
-  const elegir = `<span class="photo-ico">${icon('image')}</span><strong>Elegir una foto</strong><span class="hint">Hecha a menos de 1 km del punto</span>`;
+  const elegir = `<span class="photo-ico">${icon('image')}</span><strong>Elegir una foto</strong><span class="hint">${auto ? 'Que se vea bien el problema' : 'Hecha a menos de 1 km del punto'}</span>`;
   const msg = d.fotoMsg;
   if (d.foto) return `<div id="photo-box"><div class="photo-preview"><img src="${esc(d.foto)}" alt="Foto seleccionada"><button type="button" class="btn btn-secondary" id="photo-del">Quitar</button></div></div>
     <p class="sr-only" id="photo-res" role="status" tabindex="-1">Foto añadida</p>`;
@@ -657,12 +657,36 @@ Views.cuentaBloqueada = () => ({
   }
 });
 
+/* Botones de UI.fotoCampo: llama a elegir(file, 'camara' | 'galeria'). */
+UI.montarFoto = elegir => {
+  const cam = document.getElementById('f-cam'), gal = document.getElementById('f-photo');
+  if (cam) cam.onchange = () => elegir(cam.files[0], 'camara');
+  if (gal) gal.onchange = () => elegir(gal.files[0], 'galeria');
+  const arch = document.getElementById('photo-files'), archIn = document.getElementById('f-file');
+  if (arch) {
+    archIn.onchange = () => elegir(archIn.files[0], 'galeria');
+    arch.onclick = async () => {
+      if (!window.showOpenFilePicker) return archIn.click();
+      let file;
+      try {   // en Chrome abre Archivos directamente, sin ofrecer la cámara
+        const [h] = await showOpenFilePicker({ excludeAcceptAllOption: true, types: [{ description: 'Fotos', accept: {
+          'image/jpeg': ['.jpg', '.jpeg'], 'image/png': ['.png'], 'image/webp': ['.webp'], 'image/heic': ['.heic'], 'image/heif': ['.heif'] } }] });
+        file = await h.getFile();
+      } catch (e) { if (e.name !== 'AbortError') { console.error('[Fotos] archivos', e); archIn.click(); } return; }
+      elegir(file, 'galeria');
+    };
+  }
+};
+
 /* ── Denunciar ── */
 Views.denunciar = () => {
   if (!App.user) { App.go('#/entrar?next=' + encodeURIComponent('#/denunciar')); return null; }
   if (App.user.suspendida) return Views.cuentaBloqueada();
   const d = App.draft;
-  const steps = ['Ubicación', 'Qué ocurre'];
+  // Denuncia automática (js/denuncia-auto.js): se empieza por la foto y se termina en el repaso.
+  if (!d.done && !d.step && !d.coords && DenunciaAuto.disponible) return DenunciaAuto.inicio(d);
+  if (!d.done && d.step === 3) return DenunciaAuto.repaso(d);
+  const steps = ['Ubicación', d.auto ? 'Repaso' : 'Qué ocurre'];
   const s = d.step || 1;
   const head = `<div class="flow-head">
       <h1 id="flow-title">Denunciar</h1>
@@ -821,7 +845,7 @@ Views.denunciar = () => {
             const c = cf.get();
             const here = GEO.locate(c[0], c[1]) || mun;
             Object.assign(d, { coords: c, munId: here.id, municipio: here.name, via: 'gps', precision: accuracy || null,
-              dir: loc.dir || '', localidad: loc.localidad || '', locId: loc.locId || '', step: 2 });
+              dir: loc.dir || '', localidad: loc.localidad || '', locId: loc.locId || '', step: d.auto ? 3 : 2 });
             App.render();
           };
         }
@@ -951,7 +975,7 @@ Views.denunciar = () => {
             if (falta) { err.textContent = falta; err.hidden = false; dirIn.focus(); return; }
             markTuto();
             Object.assign(d, { coords: pick.coords, munId: pick.mun.id, municipio: pick.mun.name, via: 'mapa', precision: null,
-              dir: dirIn.value.trim(), localidad: locIn.value.trim(), step: 2 });
+              dir: dirIn.value.trim(), localidad: locIn.value.trim(), step: d.auto ? 3 : 2 });
             const hit = GEO.matchLocalidad(d.munId, d.localidad);   // nombre oficial y código INE si está en el nomenclátor
             if (hit) [d.localidad, d.locId] = hit; else d.locId = '';
             App.render();
@@ -959,7 +983,7 @@ Views.denunciar = () => {
         }
 
         /* ── Elegir modo ── */
-        if (d.mode === 'form' || (d.coords && d.via !== 'gps')) { d.mode = 'form'; showForm(); return; }
+        if (d.mode === 'form' || (d.coords && d.via !== 'gps')) { d.mode = 'form'; showForm(d.avisoPunto); return; }
         const st = await geoState();
         if (st === 'granted') startGps();
         else if (st === 'denied' || !navigator.geolocation) { d.mode = 'form'; showForm(); }
@@ -1032,23 +1056,7 @@ Views.denunciar = () => {
           if (img) await img.decode().catch(() => {});       // con su alto ya puesto, para que el aviso no quede tapado
           if (res) { res.focus({ preventScroll: true }); (img ? document.getElementById('photo-box') : res).scrollIntoView({ block: 'center' }); }
         };
-        const cam = document.getElementById('f-cam'), gal = document.getElementById('f-photo');
-        if (cam) cam.onchange = () => elegir(cam.files[0], 'camara');
-        if (gal) gal.onchange = () => elegir(gal.files[0], 'galeria');
-        const arch = document.getElementById('photo-files'), archIn = document.getElementById('f-file');
-        if (arch) {
-          archIn.onchange = () => elegir(archIn.files[0], 'galeria');
-          arch.onclick = async () => {
-            if (!window.showOpenFilePicker) return archIn.click();
-            let file;
-            try {   // en Chrome abre Archivos directamente, sin ofrecer la cámara
-              const [h] = await showOpenFilePicker({ excludeAcceptAllOption: true, types: [{ description: 'Fotos', accept: {
-                'image/jpeg': ['.jpg', '.jpeg'], 'image/png': ['.png'], 'image/webp': ['.webp'], 'image/heic': ['.heic'], 'image/heif': ['.heif'] } }] });
-              file = await h.getFile();
-            } catch (e) { if (e.name !== 'AbortError') { console.error('[Fotos] archivos', e); archIn.click(); } return; }
-            elegir(file, 'galeria');
-          };
-        }
+        UI.montarFoto(elegir);
         const punto = document.getElementById('photo-punto');
         if (punto) punto.onclick = () => { save(); saveLoc(); d.fotoMsg = null; d.mode = 'form'; d.step = 1; App.render(); window.scrollTo(0, 0); };
         const del = document.getElementById('photo-del'); if (del) del.onclick = () => { save(); saveLoc(); d.foto = d.fotoInfo = null; App.render(); };

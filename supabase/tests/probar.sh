@@ -25,3 +25,5 @@ $P -f supabase/migrations/20261225000001_correos_temporales.sql > /dev/null
 $P -f supabase/tests/06_correos.sql
 $P -f supabase/tests/07_avisos.sql
 $P -f supabase/tests/08_foto_obligatoria.sql
+$P -f supabase/migrations/20261226000001_denuncia_auto.sql > /dev/null 2>&1   # repetible
+$P -f supabase/tests/09_denuncia_auto.sql

@@ -67,7 +67,7 @@ const Remoto = (() => {
     }
     avisos = me ? await leerAvisos() : [];
 
-    await ModIA.cargar(me, moderador);
+    await Promise.all([ModIA.cargar(me, moderador), DenunciaAuto.cargar(me)]);
     expulsiones = moderador ? (await sb().rpc('expulsiones_pendientes')).data || [] : [];
 
     const porId = new Map();
