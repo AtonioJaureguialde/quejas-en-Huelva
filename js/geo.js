@@ -120,6 +120,8 @@ const GEO = (() => {
   function espana() {
     return cache.espana || (cache.espana = topojson.merge(topo, topo.objects.autonomous_regions.geometries.filter(g => !SKIP_CCAA.has(g.id))));
   }
+  /** Fronteras interiores entre comunidades ('autonomous_regions') o provincias ('provinces'). */
+  function fronteras(objeto) { return topojson.mesh(topo, topo.objects[objeto], (a, b) => a !== b); }
   function featureOf(level, id) {
     if (level === 'ccaa') return ccaaFeatures().find(f => f.id === id);
     if (level === 'prov') return provFeatures().find(f => f.id === id);
@@ -254,7 +256,7 @@ const GEO = (() => {
     get muns() { return MUN; },
     ccaaById: id => ccaaById[id], provById: id => provById[id], munById: id => munById[id],
     ccaaOfProv, provsOfCcaa, munsOfProv, chainOf, search,
-    espana, ccaaFeatures, provFeatures, munFeatures, featureOf, locate,
+    espana, fronteras, ccaaFeatures, provFeatures, munFeatures, featureOf, locate,
     loadNomen, localidadesDe, matchLocalidad, codigoLocalidad, fillLocalidades, reverse,
     /** Nombre legible "Municipio (Provincia)" a partir de un informe. */
     labelOf(r) {

@@ -305,7 +305,7 @@ Views.mapa = (params) => {
       </aside>
       <section class="map-main" aria-label="Mapa">
         <div class="map-canvas" id="map-canvas"></div>
-        <div class="map-overlay map-tip only-desktop"><span class="pill">${icon('info')}Acércate a la calle y mantén pulsado para denunciar en ese punto</span></div>
+        <div class="map-overlay map-tip only-desktop"><span class="pill">${icon('info')}Mantén pulsado en una calle para denunciar ahí</span></div>
         <div class="map-overlay map-locate"><button type="button" class="float-btn" id="map-locate">${icon('locate')}<span class="only-desktop">Mi ubicación</span><span class="sr-only">Centrar en mi ubicación</span></button></div>
         <div class="map-overlay map-legend"><div class="legend">${UI.legend()}</div></div>
         <div class="map-overlay map-zoom"><button type="button" id="map-zin" aria-label="Acercar">+</button><button type="button" id="map-zout" aria-label="Alejar">−</button></div>

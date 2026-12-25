@@ -54,7 +54,7 @@
   --gutter: 32px;
   --header-h: 72px;
   --bnav-h: 72px;
-  --mar: #dce8ec;   /* mapa: mar y todo lo que no es España */
+  --mar: #c3dbe6;   /* mapa: mar y todo lo que no es España (igual en los dos temas) */
   color-scheme: light;
 }
 
@@ -64,7 +64,6 @@
   --brand: #2d6a4a;
   --brand-deep: #0c1a12;
   --zone: #9cc7ae;
-  --mar: #24493a;
   --heading: #dcefe3;
   --ink: #ecf3ee;
   --muted: #afc2b6;
@@ -450,9 +449,10 @@ main:focus { outline: none; }
 .leaflet-container.mini-map { background: var(--surface); }
 /* Portada: comunidades sin incidencias, visibles sobre el fondo en ambos temas */
 .mini-map path.zone-shape { fill-opacity: .2; stroke: var(--surface); }
-/* En oscuro, el mapa va en tonos claros para que destaque sobre el fondo */
-[data-theme="dark"] .mini-map path.zone-shape { fill: #cfe3d6; fill-opacity: 1; }
-[data-theme="dark"] .mini-map path.zone-st { fill-opacity: 1; stroke: var(--surface); stroke-opacity: 1; }
+/* En oscuro, el mismo mapa claro que en la página del mapa: tierra crema y mar azul */
+[data-theme="dark"] .leaflet-container.mini-map { background: var(--mar); }
+[data-theme="dark"] .mini-map path.zone-shape { fill: #f7f4ec; fill-opacity: 1; stroke: #a09c8f; }
+[data-theme="dark"] .mini-map path.zone-st { fill-opacity: 1; stroke: #6b6860; stroke-opacity: 1; }
 [data-theme="dark"] .mini-map path.zone-st.abierta { fill: #f3a9a4; }
 [data-theme="dark"] .mini-map path.zone-st.proceso { fill: #9ccfff; }
 [data-theme="dark"] .mini-map path.zone-st.resuelta { fill: #86d3a5; }
@@ -489,7 +489,7 @@ main:focus { outline: none; }
 .map-main { flex: 1; position: relative; min-width: 0; background: var(--surface-2); }
 .map-canvas { position: absolute; inset: 0; }
 .map-overlay { position: absolute; z-index: 500; }
-.map-tip { bottom: 80px; right: 76px; left: 208px; justify-content: flex-end; display: flex; gap: 8px; pointer-events: none; }
+.map-tip { bottom: 80px; right: 76px; left: 52%; justify-content: flex-end; display: flex; gap: 8px; pointer-events: none; }
 .map-tip .pill { background: var(--surface); border-radius: var(--r); padding: 10px 14px; box-shadow: var(--shadow); font-size: 14px; color: var(--muted); display: flex; align-items: center; gap: 8px; pointer-events: auto; }
 .map-tip svg { width: 18px; height: 18px; color: var(--accent); flex: none; }
 .map-locate { top: 16px; right: 16px; }
@@ -503,20 +503,24 @@ main:focus { outline: none; }
 
 /* Leaflet */
 .leaflet-container { font-family: var(--font); background: var(--mar); }
-.leaflet-fuera-pane svg { max-width: none; max-height: none; }
-.leaflet-container path.fuera { fill: var(--mar); }
+.leaflet-base-pane svg { max-width: none; max-height: none; }
+.leaflet-container path.tierra { fill: #f7f4ec; fill-opacity: 1; stroke: #7f8f96; stroke-width: 1; stroke-opacity: 1; }
+.leaflet-container path.linde { fill: none; stroke: #d3cfc2; stroke-width: .8; stroke-opacity: 1; }
+.leaflet-container path.linde.ccaa { stroke: #a09c8f; stroke-width: 1.2; }
+.nombre-zona { color: #2f3f47; font: 700 12px/14px var(--font); text-align: center; white-space: pre; display: flex; align-items: center; justify-content: center;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; }
 /* Recuadro de Canarias */
-.canarias { position: relative; display: block; width: 176px; padding: 6px 10px 8px; border: 1px solid var(--line-strong); border-radius: var(--r); background: var(--mar); color: var(--heading); font: 700 13px/1.3 var(--font); text-align: left; cursor: pointer; }
+.canarias { position: relative; display: block; width: 176px; padding: 6px 10px 8px; border: 1px solid #6f8791; border-radius: var(--r); background: var(--mar); color: #1a3a2a; font: 700 13px/1.3 var(--font); text-align: left; cursor: pointer; }
 .leaflet-bottom .canarias { margin: 0 0 16px 16px; }
-.mini-map .canarias { background: var(--surface); }
+[data-theme="light"] .mini-map .canarias { background: var(--surface); }
 .mini-map .canarias { width: 148px; }
 .mini-map .leaflet-bottom .canarias { margin: 0 0 4px 4px; }
-.canarias:hover { border-color: var(--heading); }
+.canarias:hover { border-color: #1a3a2a; }
 .canarias:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .canarias svg { display: block; width: 100%; height: auto; margin-top: 4px; }
-.canarias path { fill: #f2efe9; stroke: var(--line-strong); stroke-width: .5; }
-.mini-map .canarias path { stroke: none; }
-.mini-map .canarias[data-st=""] path { fill: #cfdcd4; }
+.canarias path { fill: #f7f4ec; stroke: #7f8f96; stroke-width: .5; }
+[data-theme="light"] .mini-map .canarias path { stroke: none; }
+[data-theme="light"] .mini-map .canarias[data-st=""] path { fill: #cfdcd4; }
 .canarias[data-st="abierta"] path { fill: #f3a9a4; }
 .canarias[data-st="proceso"] path { fill: #9ccfff; }
 .canarias[data-st="resuelta"] path { fill: #86d3a5; }
