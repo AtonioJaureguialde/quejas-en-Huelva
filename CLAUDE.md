@@ -16,6 +16,7 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - `js/map.js`: `MapView.explore / mini / picker / single` (Leaflet). El nivel lo marca el zoom (<7 comunidades, <10 provincias, <12 municipios, ≥12 puntos); cada zona con incidencias lleva una capa del color del estado mayoritario y un contador; los puntos solapados se agrupan con su número. Colores de estado: abierta rojo, en proceso azul claro, resuelta verde (`--st-*`).
 - `js/moderacion-ia.js` + `supabase/functions/moderar/`: moderación con IA (empieza apagada). Ver `docs/MODERACION-IA.md`.
 - `js/fotos.js`: comprueba y reduce la foto antes de enviarla.
+- Avisos: `public.notificaciones` (los crea la base de datos), en la web desde `js/remoto.js`; por correo con `supabase/functions/avisos-correo/` (Resend). Ver `docs/AVISOS.md`.
 - `js/data.js`: datos, estados (`ESTADOS`), categorías y persistencia. `js/geo.js`: territorio (INE). `js/icons.js`: iconos SVG.
 - `supabase/`: esquema de la base de datos para la migración (tablas, RLS, moderación, mapa) y sus pruebas. Ver `docs/MODELO-DATOS.md`.
 - `css/app.css`: tokens (claro/oscuro) → componentes → páginas. Naranja de texto y botones `#c2410c`; `#f4650c` solo decorativo.

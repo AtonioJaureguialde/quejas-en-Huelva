@@ -1160,13 +1160,16 @@ Views.cuenta = ([tab = 'denuncias']) => {
     : UI.empty('Aún no has denunciado nada', 'Cuando envíes una denuncia, aquí verás su estado.', '<a class="btn btn-primary" href="#/denunciar">Denunciar</a>');
   if (tab === 'apoyadas') body = supported.length ? `<div class="cards">${supported.map(UI.card).join('')}</div>` : UI.empty('No apoyas ninguna causa todavía', 'Pulsa «Apoyo esta causa» en una incidencia para seguirla.', '<a class="btn btn-secondary" href="#/incidencias">Ver incidencias</a>');
   if (tab === 'guardadas') body = saved.length ? `<div class="cards">${saved.map(UI.card).join('')}</div>` : UI.empty('No tienes incidencias guardadas', 'Usa «Guardar» para tenerlas a mano.');
-  if (tab === 'avisos') body = notifs.length ? `<div>${notifs.map(n => n.decision ? `<div class="notif">${UI.decision(n.decision, n.decision.objeto_tipo === 'comentario' ? 'tu comentario' : 'tu foto')}</div>` : `<a class="notif" href="#/incidencia/${esc(n.id)}"><span class="ico">${icon(n.icon)}</span><span><strong>${esc(n.text)}</strong><br><span class="muted" style="font-size:14px">${esc(n.title)} · ${esc(relativeTime(n.at))}</span></span></a>`).join('')}</div>`
+  if (tab === 'avisos') body = notifs.length ? `<div>${notifs.map(n => n.decision ? `<div class="notif">${UI.decision(n.decision, n.decision.objeto_tipo === 'comentario' ? 'tu comentario' : 'tu foto')}</div>` : (() => { const tag = n.id ? 'a' : 'div', nuevo = n.unread ? '<span class="sr-only">Nuevo. </span>' : '';
+      return `<${tag} class="notif${n.unread ? ' unread' : ''}"${n.id ? ` href="#/incidencia/${esc(n.id)}"` : ''}><span class="ico">${icon(n.icon)}</span><span>${nuevo}<strong>${esc(n.text)}</strong><br><span class="muted" style="font-size:14px">${esc(n.title)} · ${esc(relativeTime(n.at))}</span></span></${tag}>`; })()).join('')}</div>`
     : UI.empty('No tienes avisos', 'Te avisaremos cuando tus denuncias cambien de estado o reciban comentarios.');
   if (tab === 'perfil') body = `<form class="stack" id="prof" style="max-width:520px" novalidate>
       <div class="field"><label class="label" for="p-name">Nombre</label><input class="input" id="p-name" maxlength="60" value="${esc(u.name)}" autocomplete="given-name"></div>
       <div class="field"><label class="label" for="p-ape">Apellidos</label><input class="input" id="p-ape" maxlength="80" value="${esc(u.apellidos || '')}" autocomplete="family-name"></div>
       <div class="field"><label class="label" for="p-apodo">Apodo <span class="hint">(lo único que se ve en público)</span></label><input class="input" id="p-apodo" maxlength="30" value="${esc(u.apodo)}" autocomplete="nickname" aria-describedby="p-apodo-e"><p class="error" id="p-apodo-e" hidden></p></div>
       <div class="field"><span class="label" id="p-geo-l">Tu municipio</span><div class="geo-picker" id="p-geo" role="group" aria-labelledby="p-geo-l"></div></div>
+      ${Backend.activo ? `<div class="field"><label class="check"><input type="checkbox" id="p-mail"${u.avisosEmail !== false ? ' checked' : ''} aria-describedby="p-mail-h"><span>Recibir avisos por correo</span></label>
+        <span class="hint" id="p-mail-h">Cuando se publique o cambie de estado una denuncia tuya o una causa que apoyas, y cuando te comenten. Se guarda al marcarlo.</span></div>` : ''}
       <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label" style="margin-bottom:8px">Tema</legend>
         <div class="seg">${[['', 'Como el dispositivo'], ['light', 'Claro'], ['dark', 'Oscuro']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}"${(App.theme() || '') === v ? ' checked' : ''}>${l}</label>`).join('')}</div></fieldset>
       <div class="row"><button class="btn btn-primary" type="submit">Guardar cambios</button><button class="btn btn-ghost" type="button" id="btn-logout">${icon('logout')}Cerrar sesión</button></div>
@@ -1199,6 +1202,10 @@ Views.cuenta = ([tab = 'denuncias']) => {
       if (tab !== 'perfil') return;
       GeoPicker.mount('p-geo', 'p', { withLocalidad: false, value: u.munId });
       document.querySelectorAll('input[name=theme]').forEach(r => r.onchange = () => App.setTheme(r.value));
+      const pm = document.getElementById('p-mail');
+      if (pm) pm.onchange = () => Remoto.avisosPorCorreo(pm.checked)
+        .then(() => App.toast(pm.checked ? 'Te avisaremos también por correo.' : 'Ya no te mandaremos avisos por correo.'))
+        .catch(e => { pm.checked = !pm.checked; App.toast(Cuentas.traducir(e), 'alert'); });
       document.getElementById('btn-logout').onclick = App.logout;
       document.getElementById('prof').onsubmit = e => {
         e.preventDefault();
