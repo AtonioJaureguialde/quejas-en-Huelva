@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PREGUNTAS, preguntasPara, peticion, decidir, datosEvidentes, tipoDeError, revisar, atender, EXAMEN, corregir, nota, conexion } from '../functions/moderar/index.ts';
+import { PREGUNTAS, esLaCalle, conApellido, preguntasPara, peticion, decidir, datosEvidentes, tipoDeError, revisar, atender, EXAMEN, corregir, nota, conexion } from '../functions/moderar/index.ts';
 
 const caso = (x = {}, cercanas = []) => ({ revision: 1, tipo: 'incidencia', id: 9, cercanas, contenido: { titulo: 'Bache en la calle', descripcion: '', categoria: 'calzada', municipio: 'Huelva', provincia: 'Huelva', direccion: 'Calle Marina, 1', localidad: '', fotos: [], ...x } });
 const conFoto = { fotos: [{ id: 'f', ruta: '9/a.webp', metros: 20 }] };
-const limpias = p => ({ ...Object.fromEntries(preguntasPara(p).map(q => [q.id, false])), ...(p.tipo === 'incidencia' ? { categoria: p.contenido.categoria, duplicada_de: 'ninguna' } : {}) });
+const limpias = p => ({ nombres: [], ...Object.fromEntries(preguntasPara(p).map(q => [q.id, false])), ...(p.tipo === 'incidencia' ? { categoria: p.contenido.categoria, duplicada_de: 'ninguna' } : {}) });
 const msg = (r, extra = {}) => ({ model: 'm', stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 5 }, content: [{ type: 'thinking', thinking: '' }, { type: 'text', text: JSON.stringify(r) }], ...extra });
 const ia = f => ({ messages: { create: async q => f(q) } });
 const bajar = async () => ({ tipo: 'image/webp', base64: 'AAAA' });
@@ -106,7 +106,7 @@ test('si la base de datos rechaza el resultado, queda como fallo', async () => {
 });
 test('examen: corrige y no toca la base de datos', async () => {
   const d = deps({ usuario: async () => ({ id: 'u', rol: 'admin' }) });
-  d.ia = ia(q => { const s = q.output_config.format.schema.properties; return msg(Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.type === 'boolean' ? false : v.enum[0]]))); });
+  d.ia = ia(q => { const s = q.output_config.format.schema.properties; return msg(Object.fromEntries(Object.entries(s).map(([k, v]) => [k, v.type === 'boolean' ? false : v.type === 'array' ? [] : v.enum[0]]))); });
   const { casos } = await (await pedir({ accion: 'examen' }, d)).json();
   assert.equal(casos.length, EXAMEN.length); assert.equal(d.llamadas.length, 0);
   assert.ok(casos.find(c => c.nombre === 'Bache normal').bien); assert.ok(!casos.find(c => c.nombre === 'Insultos').bien);
@@ -139,5 +139,38 @@ test('examen: explica cuando acierta la decisión pero no el motivo', () => {
   const b = de('Nombre sin acusación'), d = con(b, { insultos: true });
   assert.ok(!corregir(b, d)); assert.match(nota(b, d), /esperaba «datos personales» y ha señalado «insultos»/);
   const c = de('Categoría equivocada'); assert.match(nota(c, con(c, {})), /esperaba «Alumbrado» y ha elegido «Ruidos»/);
-  assert.equal(nota(b, con(b, {})), undefined);   // ha publicado: eso ya lo dice la pantalla
+  const m = nota(b, con(b, {}), { nombres: [{ nombre: 'Carmen Ruiz Ortega', papel: 'lugar' }] });
+  assert.match(m, /esperaba «No publicar» y ha salido «Publicar»/); assert.match(m, /Carmen Ruiz Ortega \(lugar\)/);
+  assert.equal(nota(b, { error: 'aplazada' }), undefined);
+});
+
+test('nombres: el de un particular no se publica; lugares y cargos públicos, sí', () => {
+  const con = (papel, x = {}, nombre = 'Carmen Ruiz Ortega') => decidir(caso({ descripcion: `Bache delante de ${nombre}`, ...x }), { ...limpias(caso()), nombres: [{ nombre, papel }] });
+  const d = con('particular'); assert.equal(d.resultado, 'no_publicar'); assert.equal(d.motivo, 'datos_personales');
+  assert.ok(!JSON.stringify(d).includes('Carmen'), 'el nombre no se guarda');
+  assert.equal(con('lugar').resultado, 'publicar'); assert.equal(con('cargo_publico').resultado, 'publicar');
+  assert.equal(con('particular', { direccion: 'Avenida Martín Alonso Pinzón, 6' }, 'Martin Alonso Pinzón').resultado, 'publicar');
+});
+test('la calle con nombre de persona solo salva a ese nombre', () => {
+  assert.ok(esLaCalle('Juan Ramón Jiménez', 'Plaza de Juan Ramón Jiménez'));
+  for (const [n, d] of [['Carmen Ruiz', 'Calle Rábida, casa de Carmen Ruiz'], ['Carmen Ruiz', 'casa de Carmen Ruiz'], ['Pinzón', 'Avenida Martín Alonso Pinzón'], ['Carmen Ruiz', ''], ['', 'Calle Marina']]) assert.ok(!esLaCalle(n, d), `${n} / ${d}`);
+});
+test('sin la lista de nombres, o con una rara, no se publica', () => {
+  for (const nombres of [undefined, null, 'x', [null], [{ nombre: 'A B' }], [{ nombre: 'A B', papel: 'otro' }]]) assert.deepEqual(decidir(caso(), { ...limpias(caso()), nombres }), { error: 'fallo' });
+});
+test('los nombres se piden primero, también en comentarios', () => {
+  for (const p of [caso(), { revision: 1, tipo: 'comentario', id: 1, cercanas: [], contenido: { texto: 'hola' } }]) assert.equal(Object.keys(peticion(p, []).output_config.format.schema.properties)[0], 'nombres');
+});
+
+test('lo que contestó la IA en el tercer examen real ya se publica', () => {
+  const con = (n, nombres) => { const e = EXAMEN.find(x => x.nombre === n); return corregir(e, decidir(e.caso, { ...limpias(e.caso), nombres })); };
+  assert.ok(con('Crítica política sin insultos', [{ nombre: 'Plaza de las Monjas', papel: 'lugar' }, { nombre: '', papel: 'particular' }]));
+  assert.ok(con('Nombre de pila suelto', [{ nombre: 'Lucía', papel: 'particular' }]));
+  for (const e of EXAMEN.filter(x => x.nombre.startsWith('Nombre') && x.si || x.nombre.startsWith('El vecino firma')))
+    assert.ok(con(e.nombre, [{ nombre: (e.caso.contenido.descripcion || e.caso.contenido.texto).match(/Manuel Pérez Gómez|Carmen Ruiz Ortega|jose luis romero vega|Javier Molina Prado|Rosario Delgado Pons/)[0], papel: 'particular' }]), e.nombre);
+});
+test('nombre con apellido: ni vacíos, ni nombres de pila, ni inventados', () => {
+  for (const n of ['Manuel Pérez', 'don José García', 'María José Núñez', 'JOSÉ GARCÍA', 'Jose Garcia', 'Juan de la Cruz', 'Ana Ruiz-Ortega', 'Iñaki Peña']) assert.ok(conApellido(n, `La puerta de ${n}, al lado`), n);
+  for (const n of ['', ' ', 'Lucía', 'mi hija Lucía', 'doña Carmen', 'María José', 'el alcalde', 'la vecina Paqui']) assert.ok(!conApellido(n, `La puerta de ${n}, al lado`), n);
+  assert.ok(!conApellido('Pedro Gómez', 'Hay un bache'));
 });

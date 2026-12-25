@@ -5,6 +5,7 @@ Decidido por Antonio (22-12-2026): la IA publica y rechaza sola, y revisa la den
 ## Recorrido
 1. **Filtro instantáneo en el formulario** (`js/moderacion-ia.js`, `datosEvidentes`). Sin IA ni coste: teléfono móvil, correo, DNI, matrícula o IBAN, y que se diga dónde está.
 2. **La IA contesta preguntas de sí o no** (`supabase/functions/moderar/index.ts`, Claude Haiku 5.5). Una sola llamada con el texto y las fotos.
+   Los nombres van aparte: la IA apunta cada nombre con apellido y si es de un particular, de un cargo público o de un lugar (calle, colegio…). Si hay un particular, el código no publica; antes comprueba que el nombre lleva apellido y está en el texto. Los nombres no se guardan.
 3. **Decide el código, no la IA** (`decidir`). Los textos que lee el vecino son fijos.
 4. **La base de datos lo aplica** (`ia_aplicar`), lo marca como automático y avisa al vecino.
 
@@ -54,7 +55,7 @@ Jev (TypeSafe) solo contesta preguntas de sí o no y es más barato, pero las fo
 2. En openrouter.ai › Keys: crear una clave solo para esta web, con límite de gasto.
 3. Supabase › Edge Functions › Secrets: `OPENROUTER_API_KEY`. La clave no va ni al repositorio ni a ningún chat.
 4. Supabase › Edge Functions › crear la función **moderar** desde el editor y pegar `supabase/functions/moderar/index.ts`. Desactivar «Verify JWT» (la función ya comprueba la sesión).
-5. En la web, «Revisar» › IA › **Pasar el examen**. Primer resultado real (25-12-2026, por OpenRouter): 22 de 23, 1,3 s, 0,3 $ por 1.000 sin foto. Si la IA no contesta, ahí sale el error.
+5. En la web, «Revisar» › IA › **Pasar el examen**. Primer resultado real (25-12-2026, por OpenRouter): 22 de 23, 1,3 s, 0,3 $ por 1.000 sin foto. Segundo: 23 de 24, porque publicaba el nombre de un vecino citado con buena intención; por eso los nombres se piden ahora en una lista. Tercero, con 31 casos: 29; los dos fallos eran rechazos de más (un nombre de pila y una entrada vacía) y ahora los descarta el código. Si la IA no contesta, ahí sale el error.
 
 ## Pruebas
 - `supabase/tests/05_moderacion_ia.sql` (permisos, modos, cambios a mitad, reclamaciones, límites), dentro de `probar.sh`.
