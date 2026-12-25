@@ -4,7 +4,7 @@
    Si la IA falla no se pierde nada: el vecino escribe el texto y sigue. */
 const DenunciaAuto = (() => {
   const sb = () => Backend.cliente;
-  const RADIO = [10, 50];                 // metros que se puede mover el pin en el repaso, según la precisión del GPS
+  const PRECISION = 50;                   // metros: si el móvil afina menos, el vecino comprueba el punto en el mapa
   let info = { disponible: false };
   const ABIERTA = false;                  // a true el día que se encienda para todos los vecinos: la web anuncia la IA también sin sesión
 
@@ -40,11 +40,11 @@ const DenunciaAuto = (() => {
   }
 
   /* Vuelta a la foto. Lo que escribió la IA se descarta; lo que escribió el vecino a mano, no. */
-  const quitarFoto = (d, texto) => {
+  const quitarFoto = (d, texto, codigo = 'otro') => {
     if (d.ia && ['lista', 'pensando'].includes(d.ia.estado)) { d.desc = ''; d.cat = null; }
     d.foto = d.fotoInfo = d.ia = d.coords = d.alTerminar = null;
     d.dir = d.localidad = d.locId = d.munId = d.municipio = ''; d.mode = null;
-    d.step = 0; d.fotoMsg = texto ? { codigo: 'otro', texto } : null;
+    d.step = 0; d.yo = d.mover = d.faltaDonde = false; d.fotoMsg = texto ? { codigo, texto } : null;
   };
 
   /* Foto ya comprobada: ¿sabemos dónde está? */
@@ -53,126 +53,150 @@ const DenunciaAuto = (() => {
     const mun = gps && GEO.locate(gps[0], gps[1]);
     if (gps && !mun) return quitarFoto(d, 'Esa foto está hecha fuera de España.');
     d.auto = true; d.dir = null;
-    if (!gps) { d.step = 1; return; }                  // sin ubicación: la marca en el mapa
+    if (!gps) { d.step = 1; d.mode = 'form'; d.faltaDonde = true; return; }                  // sin ubicación: la marca en el mapa
     Object.assign(d, { coords: gps, munId: mun.id, municipio: mun.name, via: 'gps', precision: precision == null ? null : Math.round(precision) });
-    if (precision > RADIO[1]) {                        // el móvil no afina: que lo marque el vecino
+    if (precision > PRECISION) {                        // el móvil no afina: que lo marque el vecino
       Object.assign(d, { step: 1, mode: 'form', via: 'mapa', precision: null, dir: '',
         avisoPunto: `Tu móvil se puede equivocar hasta ${Math.round(precision)} m. Comprueba el punto en el mapa.` });
     } else d.step = 3;
   }
 
+  const arriba = () => { window.scrollTo(0, 0); const t = document.getElementById('flow-title'); if (t) t.focus({ preventScroll: true }); };
+  const tick = '<svg viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="17" fill="#FFC83D"/><path d="m10 17.5 5 5 9-10" fill="none" stroke="#0B1440" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
   /* ── Pantalla 1: la foto ── */
   function inicio(d) {
+    const elegir = async (file, origen) => {
+      if (!file) return;
+      document.getElementById('photo-box').innerHTML = '<p class="photo-wait" role="status"><span class="spinner" aria-hidden="true"></span>Comprobando la foto y el lugar…</p>';
+      d.coords = null;
+      await App.addPhoto(file, origen);
+      if (App.draft !== d || d.step) return;           // se ha ido a otra pantalla mientras tanto
+      if (d.foto) { colocar(d); if (d.foto) redactar(d); }
+      if (!location.hash.startsWith('#/denunciar')) return;
+      App.render(); arriba();
+    };
+    if (d.fotoMsg) return UI.avisoFoto(d, elegir);
     return {
-      title: 'Denunciar con una foto · DenunciaTuCalle',
-      html: `<div class="wrap"><div class="flow">
-        <div class="flow-head"><h1 id="flow-title">Denuncia con una foto</h1>
-          <p class="muted">Enséñanos el problema. Escribimos la denuncia por ti y tú la repasas.</p></div>
-        <section class="auto-foto" aria-label="Foto del problema">${UI.fotoCampo(d, true)}</section>
-        <p class="hint">Una inteligencia artificial mira la foto para elegir el tipo de problema y escribir el texto. No le decimos quién eres ni dónde estás.</p>
-        <div class="auto-manual"><button type="button" class="link-strong" id="auto-no">Prefiero rellenarla yo</button></div>
-      </div></div>`,
+      title: 'Denunciar con una foto · DenunciaTuCalle', bodyClass: UI.FLUJO,
+      html: UI.pantalla({ arte: DIB.camaraVisor, ab: '#FFC83D', cuerpo: `<h1 class="dh" id="flow-title" tabindex="-1">Enséñanos qué falla</h1>
+        <p class="dp">Haz una foto y la IA escribe la denuncia. Tú la repasas antes de enviarla.</p>
+        <div class="bts" id="photo-box">${UI.fotoBotones()}</div>
+        <button type="button" class="lnk" id="auto-no">Prefiero escribirla yo</button>
+        <p class="dp peq">La IA ve la foto, pero no quién eres ni dónde estás.</p>${UI.reglasFoto}` }),
       mount() {
         document.getElementById('auto-no').onclick = () => { App.draft = { step: 1 }; App.render(); window.scrollTo(0, 0); };
-        UI.montarFoto(async (file, origen) => {
-          if (!file) return;
-          document.getElementById('photo-box').innerHTML = `<p class="photo-wait" role="status">${icon('camera')}Comprobando la foto y el lugar…</p>`;
-          d.coords = null;
-          await App.addPhoto(file, origen);
-          if (App.draft !== d || d.step) return;       // se ha ido a otra pantalla mientras tanto
-          if (d.foto) { colocar(d); if (d.foto) redactar(d); }
-          if (!location.hash.startsWith('#/denunciar')) return;
-          App.render();
-          if (d.step) window.scrollTo(0, 0);
-          else { const res = document.getElementById('photo-res'); if (res) { res.focus({ preventScroll: true }); res.scrollIntoView({ block: 'center' }); } }
-        });
+        UI.montarFoto(elegir);
       }
     };
   }
 
-  const ESTADO_IA = {
-    pensando: ['', 'Escribiendo la denuncia…'],
-    lista: ['info', 'Lo ha escrito una inteligencia artificial. Corrige lo que no sea exacto.'],
-    sin_problema: ['alert', 'No distinguimos bien el problema. Escríbelo tú o cambia la foto.'],
-    limite: ['info', 'Hoy no podemos escribir más denuncias por ti. Cuéntalo tú en una frase.'],
-    fallo: ['info', 'No hemos podido escribirla. Cuéntalo tú en una frase.']
-  };
-  const MSG_CARA = 'Se ve la cara de alguien, una matrícula u otro dato personal. Haz otra foto en la que no salga.';
-
-  /* ── Pantalla 2: repaso y enviar ── */
-  function repaso(d) {
-    if (d.ia && d.ia.estado === 'identifica') { quitarFoto(d, MSG_CARA); return inicio(d); }
-    if (!d.foto || !Fotos.sirve(d.fotoInfo, d.coords)) { quitarFoto(d, d.foto ? 'El punto que has marcado está a más de 1 km de donde hiciste la foto. Vuelve a empezar con otra foto.' : ''); return inicio(d); }
-    const verbo = info.publica ? 'Publicar denuncia' : 'Enviar denuncia';
+  /* ── Pantalla 2: la IA la mira. Cada línea sale cuando de verdad se sabe. ── */
+  function mirando(d) {
     return {
-      title: 'Repasa tu denuncia · DenunciaTuCalle',
-      html: `<div class="wrap"><form class="flow auto-repaso" id="flow" novalidate>
-        <div class="flow-head"><h1 id="flow-title" tabindex="-1">Repasa y ${info.publica ? 'publica' : 'envía'}</h1></div>
-        <div class="photo-preview"><img src="${esc(d.foto)}" alt="Tu foto del problema"><button type="button" class="btn btn-secondary" id="photo-del">Cambiar foto</button></div>
-        <p class="flow-place">${icon('pin')}<span id="auto-sitio" aria-live="polite"></span></p>
-        <section class="flow-section">
-          <p class="auto-ia" id="ia-estado" role="status"></p>
-          <div class="field"><label class="label" for="f-desc">¿Qué pasa?</label>
-            <textarea class="input" id="f-desc" rows="3" maxlength="600" required aria-describedby="ia-estado e-desc"></textarea>
-            <p class="error" id="e-desc" hidden></p></div>
-          <div class="field"><label class="label" for="f-cat">Tipo de problema</label>
-            <select class="select" id="f-cat" required aria-describedby="e-cat"><option value="">Elige uno</option>${CATEGORIAS.map(c => `<option value="${c.id}">${esc(c.label)}</option>`).join('')}</select>
-            <p class="error" id="e-cat" hidden></p></div>
-        </section>
-        <section class="flow-section" aria-labelledby="auto-donde">
-          <h2 class="label" id="auto-donde">¿Dónde está?</h2>
-          <div class="picker-map auto-map" id="pk-map" aria-label="Mapa con el punto del problema" aria-describedby="auto-keys"></div>
-          <p class="hint">Toca el mapa para afinar el punto.</p><span class="sr-only" id="auto-keys">Con el teclado, cada flecha mueve el pin 1 metro.</span>
-          <div class="field" id="auto-dir" hidden><label class="label" for="f-dir">Calle o referencia</label>
-            <input class="input" id="f-dir" maxlength="120" placeholder="Ej.: Calle Mayor, frente a la farmacia" autocomplete="street-address" aria-describedby="e-dir">
+      title: 'Mirando tu foto · DenunciaTuCalle', bodyClass: UI.FLUJO,
+      html: UI.pantalla({ claseArte: 'lleno', arte: `<div class="ft"><img src="${esc(d.foto)}" alt=""><span class="barra"></span>${DIB.visor}</div>`,
+        cuerpo: `<div role="status"><h1 class="dh" id="flow-title" tabindex="-1">Mirando tu foto</h1>
+          <ul class="d-ok" id="mira-ok"><li style="--d:.3s">${tick}La foto vale</li></ul></div>
+          <p class="dp esp">Ahora escribimos el texto.</p><button type="button" class="lnk" id="mira-yo">Escribirla yo</button>` }),
+      mount() {
+        const lista = document.getElementById('mira-ok');
+        const anota = t => { if (document.body.contains(lista)) lista.insertAdjacentHTML('beforeend', `<li style="--d:.1s">${tick}${esc(t)}</li>`); };
+        const c = d.coords, calle = d.dir == null ? GEO.reverse(c[0], c[1], d.munId).then(r => { if (d.coords === c && d.dir == null) Object.assign(d, r || { dir: '', localidad: '', locId: '' }); }, () => {}) : Promise.resolve();
+        calle.then(() => anota([d.dir || d.localidad, d.municipio].filter(Boolean).join(', ')));
+        document.getElementById('mira-yo').onclick = () => { d.yo = true; App.render(); arriba(); };
+        d.alTerminar = async () => {
+          if (!document.body.contains(lista)) return;      // está en otra pantalla: lo verá al volver
+          const cat = d.ia.estado === 'lista' && getCat(d.cat);
+          if (cat) { anota('Es un problema de ' + cat.label.toLowerCase()); await new Promise(r => setTimeout(r, 900)); }
+          if (App.draft === d && document.body.contains(lista)) { App.render(); arriba(); }
+        };
+      }
+    };
+  }
+
+  /* La IA no distingue el problema, o falta saber dónde es. */
+  const aviso = (titulo, ab, arte, texto, botones, mount) => ({
+    title: titulo + ' · DenunciaTuCalle', bodyClass: UI.FLUJO,
+    html: UI.pantalla({ arte, ab, cuerpo: `<div role="status"><h1 class="dh" id="flow-title" tabindex="-1">${titulo}</h1><p class="dp">${texto}</p></div><div class="bts">${botones}</div>` }), mount
+  });
+  function faltaDonde(d) {
+    return aviso('Falta saber dónde es', '#BFD0FF', DIB.falta, 'No tenemos la ubicación de tu foto. Marca el punto en el mapa.',
+      '<button type="button" class="btn btn-primary btn-lg" id="falta-ok">Marcar en el mapa</button>',
+      () => { document.getElementById('falta-ok').onclick = () => { d.faltaDonde = false; App.render(); window.scrollTo(0, 0); }; });
+  }
+  function noClaro(d) {
+    return aviso('No lo vemos claro', '#FFC83D', DIB.noClaro, 'La IA no distingue el problema. Cuéntalo tú en una frase o prueba con otra foto.',
+      '<button type="button" class="btn btn-primary btn-lg" id="nc-yo">Escribirlo yo</button><button type="button" class="btn btn-lg d-seg" id="nc-otra">Usar otra foto</button>',
+      () => {
+        document.getElementById('nc-yo').onclick = () => { d.yo = true; App.render(); arriba(); };
+        document.getElementById('nc-otra').onclick = () => { quitarFoto(d); App.render(); arriba(); };
+      });
+  }
+
+  const ESTADO_IA = {
+    pensando: 'La IA sigue escribiendo. Puedes adelantarte.',
+    lista: 'Lo ha escrito una IA. Corrige lo que no sea exacto.',
+    limite: 'Hoy la IA no puede escribir más denuncias por ti. Cuéntalo tú en una frase.',
+    fallo: 'La IA no ha podido escribirla. Cuéntalo tú en una frase.'
+  };
+  const MSG_CARA = 'Haz otra foto sin caras, matrículas ni datos de nadie. Esta no la guardamos.';
+
+  /* ── Pantalla 3: repaso y enviar ── */
+  function repaso(d) {
+    const ia = (d.ia && d.ia.estado) || 'fallo';
+    if (ia === 'identifica') { quitarFoto(d, MSG_CARA, 'persona'); return inicio(d); }
+    if (!d.foto || !Fotos.sirve(d.fotoInfo, d.coords)) { quitarFoto(d, d.foto ? 'El punto que has marcado está a más de 1 km de donde hiciste la foto. Vuelve a empezar con otra foto.' : '', 'lejos'); return inicio(d); }
+    if (ia === 'pensando' && !d.yo) return mirando(d);
+    if (ia === 'sin_problema' && !d.yo) return noClaro(d);
+    return {
+      title: 'Repasa tu denuncia · DenunciaTuCalle', bodyClass: UI.FLUJO,
+      html: UI.pantalla({ form: true, clase: 'rep', claseArte: 'lleno', oculto: false,
+        arte: `<div class="ft"><img src="${esc(d.foto)}" alt="Tu foto del problema"></div><button type="button" class="camb" id="photo-del">Cambiar foto</button>`,
+        cuerpo: `<h1 class="dh" id="flow-title" tabindex="-1">¿Está bien así?</h1>
+          <div class="cam"><label for="f-desc">Qué pasa</label><textarea id="f-desc" rows="3" maxlength="600" required aria-describedby="ia-estado e-desc" placeholder="Por ejemplo, la farola lleva días sin encenderse."></textarea>
+            <span class="hint" id="ia-estado" role="status"></span><p class="error" id="e-desc" hidden></p></div>
+          <fieldset class="cam" aria-describedby="e-cat"><legend>Tipo de problema</legend>
+            <div class="chs">${CATEGORIAS.map(c => `<label class="d-chip"><input type="radio" class="sr-only" name="cat" value="${c.id}">${esc(c.label)}</label>`).join('')}</div>
+            <p class="error" id="e-cat" hidden></p></fieldset>
+          <div class="cam"><span>Dónde está</span>
+            <button type="button" class="lug" id="auto-otro"><span class="mm" aria-hidden="true">${DIB.callejero}${DIB.punto}</span><span class="lt" id="auto-sitio" aria-live="polite"></span><span class="mv">Mover</span></button></div>
+          <div class="cam" id="auto-dir" hidden><label for="f-dir">Calle o referencia</label><input id="f-dir" maxlength="120" placeholder="Por ejemplo, calle Ancha, 12" autocomplete="street-address" aria-describedby="e-dir">
             <p class="error" id="e-dir" hidden></p></div>
-          <div class="auto-manual"><button type="button" class="link-strong" id="auto-otro">Está en otro sitio</button></div>
-        </section>
-        <p class="hint send-note">Saldrá con tu apodo, <strong>${esc(App.user.apodo)}</strong>, después de una revisión. No sustituye a una denuncia oficial ante el ayuntamiento o la policía. Al enviarla aceptas las <a href="#/condiciones/normas">normas de publicación</a>.</p>
-        <div class="flow-actions"><button class="btn btn-primary btn-lg" type="submit" id="btn-submit">${verbo}</button></div>
-      </form></div>`,
+          <p class="dp peq">No sustituye a una denuncia oficial ante el ayuntamiento o la policía. Al enviarla aceptas las <a href="#/condiciones/normas">normas de publicación</a>.</p>`,
+        pie: `<button class="btn btn-primary btn-lg" type="submit" id="btn-submit">${info.publica ? 'Publicar denuncia' : 'Enviar denuncia'}</button><p class="dp peq">Saldrá con tu apodo, ${esc(App.user.apodo)}, después de una revisión.</p>` }),
       mount() {
         const $ = id => document.getElementById(id);
-        const desc = $('f-desc'), cat = $('f-cat'), dirIn = $('f-dir'), sitio = $('auto-sitio');
-        const save = () => { d.desc = desc.value.trim(); d.cat = cat.value || null; };
-        desc.value = d.desc || ''; cat.value = d.cat || '';
-        const pintarIA = () => {
-          const e = (d.ia && d.ia.estado) || 'fallo', [ico, texto] = ESTADO_IA[e] || ESTADO_IA.fallo;
-          $('ia-estado').innerHTML = `${ico ? icon(ico) : '<span class="spinner" aria-hidden="true"></span>'}<span>${texto}</span>`;
-          desc.setAttribute('aria-busy', String(e === 'pensando'));
-          desc.placeholder = e === 'pensando' ? '' : 'Ej.: Hay un bache profundo junto al paso de peatones.';
-        };
+        const desc = $('f-desc'), dirIn = $('f-dir'), sitio = $('auto-sitio'), cats = [...document.querySelectorAll('input[name=cat]')];
+        const marcada = () => (cats.find(c => c.checked) || {}).value || null, marcar = v => cats.forEach(c => { c.checked = c.value === v; });
+        const save = () => { d.desc = desc.value.trim(); d.cat = marcada(); };
+        desc.value = d.desc || ''; marcar(d.cat);
+        const pintarIA = () => { const e = d.ia ? d.ia.estado : 'fallo'; $('ia-estado').textContent = e === 'sin_problema' ? '' : ESTADO_IA[e] || ESTADO_IA.fallo; };
         pintarIA();
         d.alTerminar = () => {
           if (!document.body.contains(desc)) return;   // está en otra pantalla: lo verá al volver
-          if (d.ia.estado === 'identifica') { quitarFoto(d, MSG_CARA); App.render(); window.scrollTo(0, 0); const r = $('photo-res'); if (r) r.focus({ preventScroll: true }); return; }
+          if (d.ia.estado === 'identifica') { quitarFoto(d, MSG_CARA, 'persona'); App.render(); return; }
           if (!desc.value.trim() && d.ia.estado === 'lista') desc.value = d.desc;
-          if (!cat.value && d.cat) cat.value = d.cat;
+          if (!marcada() && d.cat) marcar(d.cat);
           pintarIA();
         };
-        desc.oninput = cat.onchange = save;
+        desc.oninput = save; cats.forEach(c => { c.onchange = save; });
 
         // Lugar: la calle sale del punto. Si no se reconoce, se pide.
         let buscando = null;
         const pintarSitio = () => {
-          sitio.textContent = [d.dir, d.localidad, d.municipio].filter(Boolean).join(' · ');
+          sitio.innerHTML = `<b>${esc(d.dir || d.localidad || d.municipio)}</b><br>${esc([d.dir && d.localidad, (d.dir || d.localidad) && d.municipio].filter(Boolean).join(' · '))}`;
           if (!d.dir && !d.localidad) $('auto-dir').hidden = false;
         };
-        const buscar = (c, espera = 0) => (buscando = (async () => {
+        const buscar = c => (buscando = (async () => {
           sitio.textContent = 'Buscando la calle…';
-          if (espera) await new Promise(r => setTimeout(r, espera));
-          if (d.coords !== c) return;
           const r = await GEO.reverse(c[0], c[1], d.munId);
           if (d.coords !== c) return;
           Object.assign(d, r || { dir: '', localidad: '', locId: '' });
           pintarSitio();
         })());
         if (d.dir == null) buscar(d.coords); else pintarSitio();
-        const radius = Math.min(RADIO[1], Math.max(RADIO[0], d.precision == null ? RADIO[1] : d.precision));
-        App.track(MapView.confirm($('pk-map'), { center: d.coords, radius,
-          onMove: c => { const m = GEO.locate(c[0], c[1]); if (m) { d.munId = m.id; d.municipio = m.name; } d.coords = c; buscar(c, 700); },
-          onLimit: () => App.toast('Aquí el pin solo se mueve unos metros. Si está más lejos, pulsa «Está en otro sitio».', 'info') }));
-        $('auto-otro').onclick = () => { save(); d.step = 1; d.mode = 'form'; d.via = 'mapa'; d.precision = null; d.avisoPunto = null; d.dir = d.dir || ''; App.render(); window.scrollTo(0, 0); };
+        $('auto-otro').onclick = () => { save(); d.step = 1; d.mode = 'form'; d.mover = true; d.avisoPunto = null; d.dir = d.dir || ''; App.render(); window.scrollTo(0, 0); };
         $('photo-del').onclick = () => { quitarFoto(d); App.render(); window.scrollTo(0, 0); };
 
         $('flow').onsubmit = async e => {
@@ -186,7 +210,7 @@ const DenunciaAuto = (() => {
           const errs = [];
           const setErr = (id, msg, campo) => { $(id).textContent = msg; $(id).hidden = !msg; campo.setAttribute('aria-invalid', String(!!msg)); if (msg) errs.push(campo); };
           setErr('e-desc', d.desc.length < 10 ? 'Cuenta qué pasa con al menos 10 caracteres.' : datosEvidentes(d.desc) ? AVISO_DATOS : '', desc);
-          setErr('e-cat', d.cat ? '' : 'Elige el tipo de problema.', cat);
+          setErr('e-cat', d.cat ? '' : 'Elige el tipo de problema.', cats[0]);
           const donde = `${d.dir || ''} ${d.localidad || ''}`.trim();
           setErr('e-dir', donde.length < 3 ? 'Escribe la calle o una referencia para que se pueda encontrar.' : datosEvidentes(donde) ? AVISO_DATOS : '', dirIn);
           if (errs.length) { if (errs[0] === dirIn) $('auto-dir').hidden = false; errs[0].focus(); return; }
@@ -222,5 +246,5 @@ const DenunciaAuto = (() => {
     }; });
   }
 
-  return { cargar, inicio, repaso, panel, montarPanel, get disponible() { return !!info.disponible; }, get anunciada() { return ABIERTA || !!info.disponible; } };
+  return { cargar, inicio, repaso, faltaDonde, panel, montarPanel, get disponible() { return !!info.disponible; }, get anunciada() { return ABIERTA || !!info.disponible; } };
 })();

@@ -218,7 +218,7 @@ const LEGAL = (() => {
             <tr><td><code>dtc3_session</code></td><td>Mantener tu sesión iniciada</td><td>Hasta que cierres sesión</td></tr>
             <tr><td><code>dtc_theme</code></td><td>Recordar el tema claro u oscuro que elijas</td><td>Hasta que lo cambies</td></tr>
             <tr><td><code>dtc3_seen_…</code></td><td>Saber qué avisos has visto</td><td>Hasta que borres los datos del navegador</td></tr>
-            <tr><td><code>dtc_tuto_ubicacion</code></td><td>No repetirte la ayuda para marcar la ubicación</td><td>Hasta que borres los datos del navegador</td></tr>
+            <tr><td><code>dtc_mapa_visto</code></td><td>No repetirte la presentación y la ayuda del mapa</td><td>Hasta que borres los datos del navegador</td></tr>
             <tr><td><code>dtc3_users</code>, <code>dtc3_reports</code>, <code>ap_…</code></td><td>Solo en esta versión de prueba: guardar cuentas, denuncias y apoyos de ejemplo</td><td>Hasta que borres los datos del navegador</td></tr>
             <tr><td>Caché de la aplicación</td><td>Que la web cargue rápido y funcione sin conexión</td><td>Se renueva con cada versión</td></tr>
           </tbody>

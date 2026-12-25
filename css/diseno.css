@@ -50,15 +50,15 @@
 .dz .disc { position:relative;overflow:hidden;display:block;box-sizing:border-box;width:100%;max-width:140px;aspect-ratio:1;border-radius:50%;padding:20%;transition:box-shadow .3s ease }
 .dz .disc.rect { max-width:none;aspect-ratio:auto;border-radius:0;padding:28px 0;display:flex;justify-content:center }
 .dz .disc::before { content:"";position:absolute;left:50%;top:50%;width:150%;aspect-ratio:1;border-radius:50%;background:#FFC83D;transform:translate(-50%,-50%) scale(0);transition:transform .5s cubic-bezier(.5,0,.1,1) }
-.dz .tile:hover .disc::before,.dz .tile:focus-visible .disc::before,.dz .tile[aria-pressed=true] .disc::before { transform:translate(-50%,-50%) scale(1) }
-.dz .tile[aria-pressed=true] .disc { box-shadow:0 0 0 5px var(--bg),0 0 0 9px var(--ink) }
+.dz .tile:hover .disc::before,.dz .tile:focus-visible .disc::before,.dz .tile:is([aria-pressed=true],:has(input:checked)) .disc::before { transform:translate(-50%,-50%) scale(1) }
+.dz .tile:is([aria-pressed=true],:has(input:checked)) .disc { box-shadow:0 0 0 5px var(--bg),0 0 0 9px var(--ink) }
 .dz .ic { transition:transform .5s cubic-bezier(.3,1.5,.5,1) }
 .dz .ic * { transition:fill .3s ease,stroke .3s ease }
-.dz .tile:hover .ic,.dz .tile:focus-visible .ic,.dz .tile[aria-pressed=true] .ic { transform:scale(1.16) }
-.dz :is(.tile:hover,.tile:focus-visible,.tile[aria-pressed=true]) .ic .a { fill:#0B1440 }
-.dz :is(.tile:hover,.tile:focus-visible,.tile[aria-pressed=true]) .ic .z { fill:#FFC83D }
-.dz :is(.tile:hover,.tile:focus-visible,.tile[aria-pressed=true]) .ic .s { stroke:#0B1440 }
-.dz :is(.tile:hover,.tile:focus-visible,.tile[aria-pressed=true]) .ic .d-l { fill:#0B1440;fill-opacity:.28 }
+.dz .tile:hover .ic,.dz .tile:focus-visible .ic,.dz .tile:is([aria-pressed=true],:has(input:checked)) .ic { transform:scale(1.16) }
+.dz :is(.tile:hover,.tile:focus-visible,.tile:is([aria-pressed=true],:has(input:checked))) .ic .a { fill:#0B1440 }
+.dz :is(.tile:hover,.tile:focus-visible,.tile:is([aria-pressed=true],:has(input:checked))) .ic .z { fill:#FFC83D }
+.dz :is(.tile:hover,.tile:focus-visible,.tile:is([aria-pressed=true],:has(input:checked))) .ic .s { stroke:#0B1440 }
+.dz :is(.tile:hover,.tile:focus-visible,.tile:is([aria-pressed=true],:has(input:checked))) .ic .d-l { fill:#0B1440;fill-opacity:.28 }
 .dz .m { transform-box:view-box }
 .dz .m0 { transform-origin:60px 98px }
 .dz .m1 { transform-origin:60px 10px }
@@ -67,16 +67,16 @@
 .dz .m4 { transform-origin:60px 108px }
 .dz .m5 { transform-box:fill-box;transform-origin:50% 50% }
 .dz .m6 { transform-origin:24px 60px }
-.dz :is(.tile:hover,.tile:focus-visible,.tile[aria-pressed=true],.go) .m { animation-duration:1.1s;animation-iteration-count:2;animation-timing-function:ease-in-out }
-.dz :is(.tile:hover,.tile:focus-visible,.tile[aria-pressed=true],.go) .d1 { animation-delay:.16s }
-.dz :is(.tile:hover,.tile:focus-visible,.tile[aria-pressed=true],.go) .d2 { animation-delay:.32s }
-.dz :is(.tile:hover,.tile:focus-visible,.tile[aria-pressed=true],.go) .m0 { animation-name:m0 }
-.dz :is(.tile:hover,.tile:focus-visible,.tile[aria-pressed=true],.go) .m1 { animation-name:m1 }
-.dz :is(.tile:hover,.tile:focus-visible,.tile[aria-pressed=true],.go) .m2 { animation-name:m2 }
-.dz :is(.tile:hover,.tile:focus-visible,.tile[aria-pressed=true],.go) .m3 { animation-name:m3 }
-.dz :is(.tile:hover,.tile:focus-visible,.tile[aria-pressed=true],.go) .m4 { animation-name:m4 }
-.dz :is(.tile:hover,.tile:focus-visible,.tile[aria-pressed=true],.go) .m5 { animation-name:m5 }
-.dz :is(.tile:hover,.tile:focus-visible,.tile[aria-pressed=true],.go) .m6 { animation-name:m6 }
+.dz :is(.tile:hover,.tile:focus-visible,.tile:is([aria-pressed=true],:has(input:checked)),.go) .m { animation-duration:1.1s;animation-iteration-count:2;animation-timing-function:ease-in-out }
+.dz :is(.tile:hover,.tile:focus-visible,.tile:is([aria-pressed=true],:has(input:checked)),.go) .d1 { animation-delay:.16s }
+.dz :is(.tile:hover,.tile:focus-visible,.tile:is([aria-pressed=true],:has(input:checked)),.go) .d2 { animation-delay:.32s }
+.dz :is(.tile:hover,.tile:focus-visible,.tile:is([aria-pressed=true],:has(input:checked)),.go) .m0 { animation-name:m0 }
+.dz :is(.tile:hover,.tile:focus-visible,.tile:is([aria-pressed=true],:has(input:checked)),.go) .m1 { animation-name:m1 }
+.dz :is(.tile:hover,.tile:focus-visible,.tile:is([aria-pressed=true],:has(input:checked)),.go) .m2 { animation-name:m2 }
+.dz :is(.tile:hover,.tile:focus-visible,.tile:is([aria-pressed=true],:has(input:checked)),.go) .m3 { animation-name:m3 }
+.dz :is(.tile:hover,.tile:focus-visible,.tile:is([aria-pressed=true],:has(input:checked)),.go) .m4 { animation-name:m4 }
+.dz :is(.tile:hover,.tile:focus-visible,.tile:is([aria-pressed=true],:has(input:checked)),.go) .m5 { animation-name:m5 }
+.dz :is(.tile:hover,.tile:focus-visible,.tile:is([aria-pressed=true],:has(input:checked)),.go) .m6 { animation-name:m6 }
 .dz .fdown { animation:fdown .5s cubic-bezier(.2,.8,.3,1) backwards }
 .dz .tag { animation:tag .45s .42s cubic-bezier(.3,1.8,.5,1) backwards }
 .dz .ty i { font-style:normal;animation:ty .016s linear backwards }
@@ -178,15 +178,22 @@
 /* ── Mapa ── */
 .dz .top { display:flex;align-items:center;justify-content:space-between;padding:0 clamp(18px,3vw,40px);height:68px;box-sizing:border-box;background:var(--bg) }
 .dz .top b { display:flex;gap:10px;align-items:center;font:600 22px Outfit,sans-serif }
-.dz .lnk { border:0;background:none;color:var(--ink);font:700 18px Figtree,sans-serif;text-decoration:underline;text-underline-offset:5px;min-height:48px;padding:0;cursor:pointer }
+.dz .lnk,.dz .sal { border:0;background:none;color:var(--ink);font:700 18px Figtree,sans-serif;text-decoration:underline;text-underline-offset:5px;min-height:48px;padding:0;cursor:pointer }
+.dz .sal { font-size:17px }
+.dz .scr { display:grid;grid-template-columns:1fr 1fr;min-height:732px }
 .dz .art { position:relative;overflow:hidden;background:var(--ab);display:flex;align-items:center;justify-content:center;min-height:0 }
 .dz .art>svg:first-child { width:min(78%,560px);height:auto }
 .dz .art.mapa { cursor:crosshair }
 .dz .cuerpo { display:flex;flex-direction:column;justify-content:center;min-width:0 }
+.dz .cw { display:flex;flex-direction:column;gap:22px;padding:40px clamp(24px,5vw,72px);max-width:560px;width:100%;box-sizing:border-box }
 .dz .pie { padding:0 clamp(24px,5vw,72px) 32px;max-width:560px;width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:10px }
 .dz .dh { margin:0;font:400 clamp(38px,5vw,64px)/1.03 Outfit,sans-serif;letter-spacing:-.01em;text-wrap:balance }
 .dz .dp { margin:0;font-size:20px;line-height:1.45 }
+.dz .dp.peq { font-size:16px }
 .dz .paso { margin:0 0 -12px;font-weight:700;font-size:17px }
+.dz .bts { display:flex;flex-direction:column;gap:12px }
+.dz .d-seg { background:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);width:100% }
+.dz .cw>.lnk { align-self:flex-start }
 .dz .cam { display:flex;flex-direction:column;gap:10px }
 .dz .cam>span:first-child { font-weight:700 }
 .dz .cam textarea,.dz .cam input { font:400 19px/1.45 Figtree,sans-serif;color:var(--ink);background:var(--card);border:2px solid var(--raya);border-radius:8px;padding:14px 16px;width:100%;box-sizing:border-box;resize:vertical;min-height:58px }
@@ -195,11 +202,32 @@
 .dz .cam :is(textarea,input)::placeholder { color:var(--ink);opacity:.72 }
 .dz .chs { display:flex;flex-wrap:wrap;gap:8px }
 .dz .d-chip { min-height:46px;border:2px solid var(--ink);background:none;color:var(--ink);border-radius:999px;padding:0 16px;font:600 16px Figtree,sans-serif;cursor:pointer;transition:background .2s,transform .3s cubic-bezier(.3,1.6,.5,1) }
-.dz .d-chip[aria-pressed=true] { background:#FFC83D;color:#0B1440;border-color:#FFC83D;box-shadow:0 0 0 2px #0B1440;transform:scale(1.04) }
+.dz .d-chip:is([aria-pressed=true],:has(input:checked)) { background:#FFC83D;color:#0B1440;border-color:#FFC83D;box-shadow:0 0 0 2px #0B1440;transform:scale(1.04) }
+.dz .c7 { display:grid;grid-template-columns:repeat(4,1fr);gap:16px 12px }
+.dz .c7 .cat { display:flex;flex-direction:column;align-items:center;gap:8px;border:0;background:none;padding:4px 0;color:var(--ink);font:600 15px/1.2 Figtree,sans-serif;cursor:pointer }
+.dz .c7 .disc { max-width:84px }
+[data-theme="light"] .dz .c7 .cat:last-child .disc:not(:hover) { box-shadow:inset 0 0 0 2px #A9B8EC }
+.dz .lug { display:flex;align-items:center;gap:16px;text-align:left;border:2px solid var(--raya);background:var(--card);color:var(--ink);border-radius:8px;padding:8px;font:400 18px/1.35 Figtree,sans-serif;cursor:pointer }
+.dz .mm { position:relative;width:112px;height:76px;border-radius:5px;overflow:hidden;flex:none }
 .dz .lt { flex:1 }
 .dz .mv { font-weight:700;text-decoration:underline;text-underline-offset:5px;padding-right:10px }
+.dz .pinm { position:absolute;width:54px;height:68px;transform:translate(-50%,-100%);transition:left .35s cubic-bezier(.2,.8,.3,1),top .35s cubic-bezier(.2,.8,.3,1);animation:cae .6s cubic-bezier(.3,1.4,.5,1) backwards }
+.dz .mm .pinm { width:28px;height:35px }
 .dz .pista { position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:#0B1440;color:#FFFFFF;border-radius:999px;padding:9px 20px;font-weight:600;font-size:16px;white-space:nowrap;pointer-events:none }
+.dz .ft { position:relative;width:100%;overflow:hidden }
+.dz .art.lleno { background:#1B2A6B }
+.dz .art.lleno>.ft { position:absolute;inset:0 }
+.dz .camb { position:absolute;left:20px;bottom:20px;min-height:48px;border:0;border-radius:6px;background:#FFFFFF;color:#0B1440;font:700 16px Figtree,sans-serif;padding:0 18px;cursor:pointer }
+.dz .vac { position:absolute;inset:0;z-index:1;background:#FFC83D;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:20px;box-sizing:border-box }
+.dz .vac svg:first-child { width:min(60%,320px);min-height:0;flex:0 1 auto }
+.dz .vb2 { display:flex;gap:10px;width:100%;max-width:420px }
+.dz .vb2 .d-seg { color:#0B1440;box-shadow:inset 0 0 0 2px #0B1440 }
+.dz .vb2 .b { padding:0 12px!important;font-size:17px!important }
+.dz .vis2 { position:absolute;left:50%;top:50%;width:min(80%,500px);transform:translate(-50%,-50%);animation:late 1.6s ease-in-out infinite }
 .dz .barra { position:absolute;left:0;right:0;height:8px;background:#FFC83D;top:0;animation:barra 1.7s ease-in-out infinite alternate }
+.dz .d-ok { list-style:none;margin:26px 0 0;padding:0;display:flex;flex-direction:column;gap:16px;font-size:20px;font-weight:600 }
+.dz .d-ok li { display:flex;gap:14px;align-items:center;animation:fup .45s var(--d) cubic-bezier(.2,.8,.3,1) backwards }
+.dz .d-ok svg { width:34px;height:34px;flex:none;animation:tag .45s var(--d) cubic-bezier(.3,1.8,.5,1) backwards }
 .dz .esp { animation:fup .4s 2.5s backwards }
 .dz .ruta { list-style:none;margin:0;padding:0;display:flex;flex-direction:column }
 .dz .ruta li { position:relative;padding:0 0 22px 44px;display:flex;flex-direction:column;font-size:19px }
@@ -207,15 +235,25 @@
 .dz .ruta li::after { content:"";position:absolute;left:12px;top:26px;bottom:-2px;width:4px;background:var(--ink) }
 .dz .ruta li:last-child::after { display:none }
 .dz .ruta .ya::before { background:var(--ink) }
+.dz .ruta .ah::before { background:#FFC83D;animation:late 1.6s ease-in-out infinite }
+.dz .visor,.dz .late { transform-origin:320px 320px;animation:late 2.8s ease-in-out infinite }
+.dz .late { animation-delay:-1.4s }
 .dz .abre { transform-origin:320px 320px;animation:abre 1s cubic-bezier(.3,1.3,.5,1) backwards,gira 40s 1s linear infinite }
+.dz .tick { stroke-dasharray:140;animation:tick .4s .8s ease-out backwards }
+.dz .proto .cw,.dz .proto .pie { animation:fup .5s .15s cubic-bezier(.2,.8,.3,1) backwards }
 @media (max-width:760px) {
+  .dz .scr { grid-template-columns:1fr;grid-template-rows:300px 1fr;min-height:776px }
   .dz .art>svg:first-child { width:auto;height:88% }
-  .dz .art.mapa { position:relative;height:auto }
+  .dz .art.lleno,.dz .art.mapa { position:relative;height:auto }
   .dz .rep { grid-template-rows:230px auto }
+  .dz .vac { gap:12px;padding:14px 20px }
+  .dz .d-man { grid-template-rows:380px 1fr }
   .dz .cuerpo { justify-content:flex-start }
+  .dz .cw { padding:26px 20px 20px;gap:18px;max-width:none }
   .dz .pie { padding:14px 20px 18px;max-width:none;margin-top:auto;position:sticky;bottom:0;background:var(--bg);border-top:2px solid var(--raya) }
   .dz .dh { font-size:38px }
   .dz .dp { font-size:19px }
+  .dz .dp.peq { font-size:16px;text-align:left }
   .dz .top { height:68px }
 }
 .dz .mapa4 { flex:1;min-height:0;display:grid;grid-template-columns:400px 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:"p l" "h l" "c l" }
@@ -332,7 +370,7 @@
 .dz .cf .disc { width:92px;padding:17px }
 .dz .ord { display:flex;gap:22px }
 .dz .ord button { min-height:46px;border:0;background:none;color:var(--ink);font:600 17px Figtree,sans-serif;cursor:pointer;padding:0 2px }
-.dz .ord [aria-pressed=true] { box-shadow:inset 0 -4px 0 #FFC83D }
+.dz .ord :is([aria-pressed=true],:has(input:checked)) { box-shadow:inset 0 -4px 0 #FFC83D }
 .dz .res { padding:20px clamp(20px, 5vw, 72px) 88px }
 .dz .cu { margin:0 0 14px;min-height:48px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 20px }
 .dz .disc.td { position:absolute;right:18px;bottom:-30px;width:68px;max-width:none;padding:0;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 5px var(--card) }
@@ -341,12 +379,11 @@
 .dz .nada svg { width:300px }
 .dz .nada h2 { font-size:40px;line-height:1.05 }
 .dz .nada p { margin:12px 0 0;font-size:20px }
-.dz .busco { animation:busco 3.6s ease-in-out infinite }
 .dz .d1 { display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;font-weight:600 }
 .dz .d2 { font-weight:600 }
 .dz .acc { display:flex;flex-wrap:wrap;gap:4px 28px }
 .dz .acc .lnk { display:inline-flex;align-items:center;gap:9px }
-.dz .acc [aria-pressed=true] svg { fill:#FFC83D }
+.dz .acc :is([aria-pressed=true],:has(input:checked)) svg { fill:#FFC83D }
 .dz .dos { display:grid;grid-template-columns:1fr 1fr;gap:clamp(36px,5vw,80px);padding:72px clamp(20px, 5vw, 72px) }
 .dz .dos>div { display:flex;flex-direction:column;gap:20px;min-width:0 }
 .dz .dos .lnk { align-self:flex-start;display:inline-flex;align-items:center }
@@ -372,6 +409,7 @@
 .dz .cp i { display:block;height:20px;border-radius:10px;background:#0B1440 }
 .dz .x0 { animation:cifa .5s cubic-bezier(.3,1.5,.5,1) }
 .dz .cid { font-size:24px;font-weight:600 }
+.dz .d-man p { margin:0;font:400 clamp(34px,4.8vw,62px)/1.1 Outfit,sans-serif;letter-spacing:-.01em;max-width:17em;text-wrap:balance }
 .dz .pts li { padding:6px 0 }
 @media (max-width:760px) {
   .dz .cp { margin:4px 0 0 }
@@ -434,14 +472,16 @@
 @keyframes v2 { 0%{clip-path:circle(0% at 74% 50%);z-index:2;visibility:visible}1.4%{clip-path:circle(16% at 74% 50%);z-index:2;visibility:visible}4%{clip-path:circle(130% at 74% 50%);z-index:2;visibility:visible}24.9%{clip-path:circle(130% at 74% 50%);z-index:2;visibility:visible}25%{clip-path:circle(130% at 74% 50%);z-index:1;visibility:visible}30%{clip-path:circle(130% at 74% 50%);z-index:1;visibility:visible}30.1%,100%{clip-path:circle(0% at 74% 50%);z-index:0;visibility:hidden} }
 @keyframes v3 { 0%{clip-path:polygon(100% 0%,100% 0%,140% 100%,140% 100%);z-index:2;visibility:visible}4%{clip-path:polygon(-40% 0%,100% 0%,140% 100%,0% 100%);z-index:2;visibility:visible}24.9%{clip-path:polygon(-40% 0%,100% 0%,140% 100%,0% 100%);z-index:2;visibility:visible}25%{clip-path:polygon(-40% 0%,100% 0%,140% 100%,0% 100%);z-index:1;visibility:visible}30%{clip-path:polygon(-40% 0%,100% 0%,140% 100%,0% 100%);z-index:1;visibility:visible}30.1%,100%{clip-path:polygon(100% 0%,100% 0%,140% 100%,140% 100%);z-index:0;visibility:hidden} }
 @keyframes vb { 0%{transform:scaleX(0)}25%{transform:scaleX(1)}25.1%,100%{transform:scaleX(0)} }
+@keyframes cae { from{margin-top:-260px} }
 @keyframes barra { to{top:calc(100% - 8px)} }
+@keyframes late { 50%{scale:1.06} }
 @keyframes abre { from{transform:scale(0) rotate(-140deg)} }
+@keyframes tick { from{stroke-dashoffset:140} }
 @keyframes fly { from{transform:translate(-260px,60px)}to{transform:translate(300px,-90px)} }
 @keyframes flap { 50%{transform:scaleY(.35)} }
 @keyframes nube { from{translate:-24px}to{translate:24px} }
 @keyframes dedo { 0%,100%{translate:14px 22px}45%,60%{translate:0 0} }
 @keyframes onda { 0%,45%{transform:scale(.3);opacity:0}50%{opacity:1}95%,100%{transform:scale(2.4);opacity:0} }
-@keyframes busco { 25%{transform:translate(26px,-12px)}60%{transform:translate(-24px,14px)} }
 @keyframes cifa { from{transform:translateY(40px) scale(.8)} }
 
 /* ── Portada: maquetación ── */
@@ -517,7 +557,7 @@
 .leaflet-container path.linde.ccaa { stroke: var(--li); stroke-width: 1.6; }
 .leaflet-tile-pane { filter: grayscale(1) brightness(.55) contrast(2.1) brightness(1.64) sepia(.55) hue-rotate(190deg) saturate(2.3); }
 [data-theme="dark"] .leaflet-tile-pane { filter: grayscale(1) brightness(.56) contrast(2) invert(1) brightness(.62) sepia(.7) hue-rotate(192deg) saturate(3.2); }
-.leaflet-container .nombre-zona { color: #0b1440; font: 600 13px/15px var(--font); }
+.leaflet-container .nombre-zona {text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 4px #fff, 0 0 4px #fff; color: #0b1440; font: 600 13px/15px var(--font); }
 .canarias, .canarias:hover { border: 2px dashed rgba(255, 255, 255, .55); border-radius: 0 14px 0 0; background: transparent; color: #fff; }
 .canarias path, .canarias[data-st] path { fill: var(--land); stroke: none; }
 .canarias:hover path { fill: #ffc83d; }
@@ -586,3 +626,58 @@ dialog.dz { background: transparent; padding: 0; position: fixed; inset: 0; }
   .dz .fim .ic { width: 66px; }
   body.con-mapa { overscroll-behavior: none; }
 }
+
+/* ── Denunciar ── */
+.con-flujo .site-header, .con-flujo .bnav { display: none; }
+body.con-flujo { padding-bottom: 0; }
+.dz.proto { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+.dz .top { flex: none; }
+.dz .sal { display: inline-flex; align-items: center; }
+.dz .scr { flex: 1; min-height: 0; }
+@media (min-width: 761px) {
+  .dz .scr .art { position: sticky; top: 0; height: calc(100vh - 68px); min-height: 480px; }
+}
+.dz .btn-lg.d-seg { background: transparent; color: var(--ink); border: 0; box-shadow: inset 0 0 0 2px var(--ink); }
+.dz .btn-lg.d-seg:hover { background: var(--soft); color: var(--ink); }
+.dz .bts .btn, .dz .pie .btn, .dz .cw > .btn { width: 100%; }
+.dz label.btn { position: relative; cursor: pointer; }
+.dz :is(label.btn, .c7 .cat, .d-chip):has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 4px; border-radius: 8px; }
+.dz .d-chip { display: inline-flex; align-items: center; position: relative; }
+.dz .d-chip:has(input:focus-visible) { border-radius: 999px; }
+.dz .c7 .cat { position: relative; }
+.dz fieldset.cam { border: 0; margin: 0; padding: 0; min-width: 0; }
+.dz .cam legend { float: left; width: 100%; padding: 0; margin: 0 0 10px; }
+.dz .cam legend + * { clear: both; }
+.dz .cam > legend, .dz .cam > label:first-child, .dz .cam > span:first-child { font-weight: 700; }
+.dz .cam small { font-size: 16px; font-weight: 400; }
+.dz .cam .hint, .dz .cw .hint { font-size: 16px; color: var(--ink); }
+.dz .cam .searchbox { min-height: 58px; border: 2px solid; border-radius: 8px; }
+.dz .cam .searchbox input { border: 0; background: none; min-height: 0; padding: 0; }
+.dz .cam .searchbox input:focus-visible { outline: none; }
+.dz .cw .error, .dz .vac .error { font-size: 17px; font-weight: 600; margin: 0; }
+.dz .cw > .lnk, .dz .pie > .lnk { align-self: flex-start; }
+.dz .dh:focus { outline: none; }
+.dz .dp.peq a { color: inherit; }
+.dz .ft { height: 100%; }
+.dz .ft img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dz .art .picker-map { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; border: 0; border-radius: 0; isolation: isolate; z-index: 0; }
+.dz .art .pista { z-index: 2; }
+.dz .art .pista:empty { display: none; }
+.dz .lug .mm svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dz .vac .error { background: #0b1440; color: #fff; border-radius: 6px; padding: 8px 14px; }
+.dz .vb2 .btn { flex: 1; padding: 0 12px; font-size: 17px; }
+.dz .vb2 .btn-primary { background: #0b1440; color: #fff; }
+.dz .vb2 .d-seg, .dz .vb2 .d-seg:hover { color: #0b1440; box-shadow: inset 0 0 0 2px #0b1440; background: transparent; }
+.dz .vac :focus-visible, .dz .vac label.btn:has(input:focus-visible) { outline-color: #0b1440; }
+.dz .vb2 .photo-wait { width: 100%; min-height: 60px; color: #0b1440; }
+.dz .bts .photo-wait { min-height: 132px; }
+.dz .photo-wait .spinner { margin: 0; width: 24px; height: 24px; }
+.dz .ruta[hidden] { display: none; }
+@media (max-width: 760px) {
+  .dz .d-man { grid-template-rows: 340px 1fr; }
+  .dz .pie { z-index: 3; }
+  .dz .scr :is(input, textarea, button, label) { scroll-margin-bottom: 180px; }
+}
+.dz .c7 .cat { text-align: center; }
+.dz .vac label svg, .dz .vac button svg { width: 24px; height: 24px; flex: none; }
+.dz .cw > div > .dh + .dp { margin-top: 18px; }

@@ -618,6 +618,7 @@ const MapView = (() => {
     const map = L.map(el, { zoomControl: true, minZoom: 15, maxZoom: 19, doubleClickZoom: false, tapHold: false });
     tiles(map);
     map.setView(origin, 19);
+    el.classList.add('calles');
     L.circle(origin, { radius, color: '#3563f0', weight: 2, dashArray: '4 4', fillOpacity: 0.08, interactive: false }).addTo(map);
     const pin = newPin(origin).addTo(map);
     let pos = origin;
@@ -655,6 +656,7 @@ const MapView = (() => {
     const p = posOf(r);
     const map = L.map(el, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false });
     tiles(map);
+    el.classList.add('calles');
     if (p) { map.setView(p, r.coords ? 16 : 13); L.marker(p, { icon: pinIcon(r.status), interactive: false, keyboard: false }).addTo(map); }
     else map.fitBounds(SPAIN);
     setTimeout(() => map.invalidateSize(), 60);

@@ -21,6 +21,7 @@ const ASSETS = [
   './js/views.js',
   './js/inicio.js',
   './js/vista-mapa.js',
+  './js/vista-denunciar.js',
   './js/moderacion-ia.js',
   './js/denuncia-auto.js',
   './js/remoto.js',
