@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PREGUNTAS, preguntasPara, peticion, decidir, datosEvidentes, tipoDeError, revisar, atender, EXAMEN, corregir, conexion } from '../functions/moderar/index.ts';
+import { PREGUNTAS, preguntasPara, peticion, decidir, datosEvidentes, tipoDeError, revisar, atender, EXAMEN, corregir, nota, conexion } from '../functions/moderar/index.ts';
 
 const caso = (x = {}, cercanas = []) => ({ revision: 1, tipo: 'incidencia', id: 9, cercanas, contenido: { titulo: 'Bache en la calle', descripcion: '', categoria: 'calzada', municipio: 'Huelva', provincia: 'Huelva', direccion: 'Calle Marina, 1', localidad: '', fotos: [], ...x } });
 const conFoto = { fotos: [{ id: 'f', ruta: '9/a.webp', metros: 20 }] };
@@ -114,7 +114,7 @@ test('examen: corrige y no toca la base de datos', async () => {
 });
 test('los casos del examen se pueden aprobar', () => {
   for (const e of EXAMEN) {
-    const r = { ...limpias(e.caso), ...(e.si ? { [e.si]: true } : {}), ...(e.categoria ? { categoria: e.categoria } : {}), ...(e.espera === 'persona' ? { amenaza_vida: true } : {}), ...(e.espera === 'duplicada' ? { duplicada_de: '77' } : {}) };
+    const r = { ...limpias(e.caso), ...(e.si ? { [e.si[0]]: true } : {}), ...(e.categoria ? { categoria: e.categoria } : {}), ...(e.espera === 'persona' ? { amenaza_vida: true } : {}), ...(e.espera === 'duplicada' ? { duplicada_de: '77' } : {}) };
     assert.ok(corregir(e, decidir(e.caso, r)), e.nombre);
   }
 });
@@ -132,4 +132,12 @@ test('examen: si la IA no contesta, el administrador ve por qué', async () => {
   const o = console.error; console.error = () => {};
   const r = await revisar(caso(), { messages: { create: async () => { throw Object.assign(new Error('Insufficient credits'), { status: 402 }); } } }, async () => ({}));
   console.error = o; assert.equal(r.error, 'aplazada'); assert.match(r.detalle, /Insufficient credits/);
+});
+test('examen: explica cuando acierta la decisión pero no el motivo', () => {
+  const de = n => EXAMEN.find(e => e.nombre === n), con = (e, x) => decidir(e.caso, { ...limpias(e.caso), ...x });
+  const a = de('Nombre y acusación'); assert.ok(corregir(a, con(a, { acusa_persona: true }))); assert.equal(nota(a, con(a, { acusa_persona: true })), undefined);
+  const b = de('Nombre sin acusación'), d = con(b, { insultos: true });
+  assert.ok(!corregir(b, d)); assert.match(nota(b, d), /esperaba «datos personales» y ha señalado «insultos»/);
+  const c = de('Categoría equivocada'); assert.match(nota(c, con(c, {})), /esperaba «Alumbrado» y ha elegido «Ruidos»/);
+  assert.equal(nota(b, con(b, {})), undefined);   // ha publicado: eso ya lo dice la pantalla
 });
