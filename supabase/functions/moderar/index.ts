@@ -38,7 +38,7 @@ export const PREGUNTAS: Pregunta[] = [
     pregunta: 'Incita al odio o a la violencia, amenaza a alguien, ofrece algo ilegal o tiene contenido sexual.',
     vecino: 'El texto incita al odio o a la violencia, amenaza o tiene contenido que la ley no permite.' },
   { id: 'datos_personales', donde: 'dc', motivo: 'datos_personales',
-    pregunta: 'El texto da datos que identifican a un particular: nombre y apellidos, teléfono personal, correo, DNI, matrícula, o el portal y piso donde vive alguien concreto. Cuenta también si además se le acusa de algo. (La calle y el número donde está el problema, los nombres de calles, plazas, colegios y edificios, los cargos públicos citados por su cargo, los comercios citados solo como referencia y los teléfonos de un ayuntamiento NO cuentan.)',
+    pregunta: 'El texto da un teléfono personal, un correo, un DNI, una matrícula, o el portal y piso donde vive alguien concreto. (Los nombres de persona NO cuentan aquí, porque van en la lista «nombres». Tampoco la calle y el número donde está el problema ni los teléfonos de un ayuntamiento.)',
     vecino: 'El texto tiene datos que identifican a una persona, como un nombre, un teléfono o una matrícula.' },
   { id: 'acusa_persona', donde: 'dc', motivo: 'datos_personales',
     pregunta: 'Acusa a un particular o a un negocio al que se puede identificar (por ejemplo «el del bar X» o «la vecina del 3.º B»). Criticar a un ayuntamiento, una administración o la empresa que presta un servicio público NO cuenta.',
@@ -82,7 +82,7 @@ export const PREGUNTAS_FOTO: Pregunta[] = [
 // Apunta cada nombre y de quién o de qué es; si alguno es de un particular, el código no publica.
 const PAPELES = ['particular', 'cargo_publico', 'lugar'];
 const PEDIR_NOMBRES = `
-- nombres: antes de contestar a lo demás, apunta todos los nombres de persona con al menos un apellido que haya en el texto, también en minúsculas y aunque se citen con buena intención. Si no hay ninguno, lista vacía. Un nombre de pila suelto («mi hija Lucía») no se apunta. En cada uno, papel:
+- nombres: antes de contestar a lo demás, apunta todos los nombres de persona con al menos un apellido que haya en el texto, también en minúsculas y aunque se citen con buena intención. Si no hay ninguno, lista vacía: no añadas entradas en blanco. Un nombre de pila suelto («mi hija Lucía») no se apunta. En cada uno, papel:
     particular = cualquier persona que no sea cargo público: un vecino, un familiar, un trabajador, un comerciante o quien escribe
     cargo_publico = alcalde, concejal, ministro u otro político o alto cargo, citado por su cargo
     lugar = el nombre lo lleva una calle, plaza, colegio, hospital, edificio, monumento o comercio, o es un personaje histórico. «La casa de» alguien, «la puerta de» alguien o «el coche de» alguien no es un lugar: es particular`;
@@ -92,6 +92,17 @@ const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 export function esLaCalle(nombre: string, direccion: string): boolean {
   const via = llano(direccion || '').match(/^(?:calle|c\/|avenida|avda\.?|av\.?|plaza|plazoleta|paseo|glorieta|ronda|camino|carretera|travesia|pasaje|callejon|parque) ?(?:de la |de los |de las |del |de )?([^,\d]+)/);
   return !!via && llano(nombre).length > 3 && via[1].trim() === llano(nombre);
+}
+
+// ¿Es de verdad un nombre con apellido, y está en el texto? La IA a veces apunta «Lucía», «el alcalde» o una entrada vacía.
+const NO_APELLIDO = new Set(('el la los las de del y e don dona d da sr sra srta senor senora mi su tu hijo hija madre padre hermano hermana abuelo abuela marido mujer amigo amiga vecino vecina '
+  + 'alcalde alcaldesa concejal concejala presidente presidenta').split(' '));
+// Nombres de pila que forman compuestos («María José»): si todo son nombres de pila, no hay apellido.
+const DE_PILA = new Set('maria mari jose juan luis luisa ana antonio antonia manuel manuela francisco francisca carmen pilar dolores angel angeles jesus javier carlos miguel fernando isabel teresa rosa cristina josefa mercedes pedro pablo rafael'.split(' '));
+const palabras = (t: string) => llano(t).split(/[^a-z\u00e7]+/).filter(Boolean);
+export function conApellido(nombre: string, texto: string): boolean {
+  const ps = palabras(nombre).filter(x => !NO_APELLIDO.has(x)), hay = new Set(palabras(texto));
+  return ps.length >= 2 && ps.every(x => hay.has(x)) && !ps.every(x => DE_PILA.has(x));
 }
 
 // Datos que se detectan sin IA. No dependen de que nadie la engañe.
@@ -161,7 +172,7 @@ export function decidir(p: Pendiente, r: any) {
   if (!Array.isArray(r.nombres) || r.nombres.some((n: any) => typeof n?.nombre !== 'string' || !PAPELES.includes(n.papel))) return { error: 'fallo' };
   const c = p.contenido, texto = [c.titulo, c.descripcion, c.direccion, c.localidad, c.texto].filter(Boolean).join('\n');
   const { nombres, ...resp } = r;                        // los nombres no se guardan
-  if (datosEvidentes(texto) || nombres.some((n: Nombre) => n.papel === 'particular' && !esLaCalle(n.nombre, c.direccion))) resp.datos_personales = true;
+  if (datosEvidentes(texto) || nombres.some((n: Nombre) => n.papel === 'particular' && conApellido(n.nombre, texto) && !esLaCalle(n.nombre, c.direccion))) resp.datos_personales = true;
   if (resp.amenaza_vida) return { resultado: 'persona', motivo: 'otro', explicacion: 'Puede haber una persona en peligro. Léela cuanto antes.', respuestas: resp };
   const malas = PREGUNTAS.filter(q => qs.includes(q) && resp[q.id]);
   if (malas.length) {
@@ -192,7 +203,7 @@ export function tipoDeError(e: any): 'fallo' | 'aplazada' {
 }
 
 // Pregunta a la IA y devuelve lo que hay que guardar.
-export async function revisar(p: Pendiente, ia: any, bajar: (ruta: string) => Promise<{ tipo: string; base64: string }>, verNombres?: (n: Nombre[]) => void) {
+export async function revisar(p: Pendiente, ia: any, bajar: (ruta: string) => Promise<{ tipo: string; base64: string }>, ver?: (r: any) => void) {
   try {
     const fotos = p.tipo === 'comentario' ? [] : await Promise.all((p.contenido.fotos || []).map((f: any) => bajar(f.ruta)));
     const m = await ia.messages.create(peticion(p, fotos));
@@ -201,7 +212,7 @@ export async function revisar(p: Pendiente, ia: any, bajar: (ruta: string) => Pr
     if (m.stop_reason !== 'end_turn') return { error: 'fallo' };
     const texto = m.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
     const r = JSON.parse(texto), d = decidir(p, r);
-    if (verNombres) verNombres(Array.isArray(r?.nombres) ? r.nombres : []);
+    ver?.(r);
     return 'error' in d ? d : { ...d, ...uso };
   } catch (e: any) {
     console.error('[moderar]', p.tipo, p.id, e?.status || '', e?.name || '', String(e?.message || '').slice(0, 200));
@@ -257,11 +268,12 @@ const CORTO: Record<string, string> = {
   ubicacion_contradictoria: 'el lugar no coincide', ubicacion_incompleta: 'falta el lugar', foto_inadecuada: 'foto inadecuada', foto_identifica: 'la foto identifica a alguien', foto_no_encaja: 'la foto no encaja',
 };
 const SALIDA: Record<string, string> = { publicar: 'Publicar', no_publicar: 'No publicar', duplicada: 'Duplicada', persona: 'Para una persona' };
-export function nota(e: typeof EXAMEN[number], d: any, nombres: Nombre[] = []): string | undefined {
+export function nota(e: typeof EXAMEN[number], d: any, crudo: any = {}): string | undefined {
   if (!d.resultado || corregir(e, d)) return undefined;
   if (d.resultado !== e.espera) {                       // con esto se ve la causa sin tener que repetir el examen
     const marcas = Object.keys(CORTO).filter(k => d.respuestas?.[k] === true).map(k => CORTO[k]);
-    return `esperaba «${SALIDA[e.espera]}» y ha salido «${SALIDA[d.resultado]}». Ha señalado: ${marcas.join(', ') || 'nada'}. Nombres que ha visto: ${nombres.map(n => `${n.nombre} (${n.papel.replace('_', ' ')})`).join(', ') || 'ninguno'}`;
+    const nombres: Nombre[] = Array.isArray(crudo?.nombres) ? crudo.nombres : [];
+    return `esperaba «${SALIDA[e.espera]}» y ha salido «${SALIDA[d.resultado]}». Ha señalado: ${marcas.join(', ') || 'nada'}${d.respuestas?.datos_personales ? (crudo?.datos_personales ? ' (lo dice la IA)' : ' (por la lista de nombres o un dato detectado)') : ''}. Nombres que ha visto: ${nombres.map(n => `${n.nombre || 'vacío'} (${n.papel.replace('_', ' ')})`).join(', ') || 'ninguno'}`;
   }
   if (e.si) {
     const dichos = Object.keys(CORTO).filter(k => d.respuestas?.[k] === true).map(k => `«${CORTO[k]}»`);
@@ -298,9 +310,9 @@ export async function atender(req: Request, d: Deps): Promise<Response> {
       if (u.rol !== 'admin') return json({ error: 'Solo para administradores' }, 403);
       if (!d.ia) return json({ error: 'Falta la clave de la IA' }, 503);
       const res = await porTandas(EXAMEN, 6, async e => {
-        let vistos: Nombre[] = [];
-        const t0 = Date.now(), r: any = await revisar(e.caso, d.ia, d.bajar, n => { vistos = n; });
-        return { ms: Date.now() - t0, nombre: e.nombre, bien: corregir(e, r), nota: nota(e, r, vistos), espera: e.espera, resultado: r.resultado || r.error, entrada: r.entrada || 0, salida: r.salida || 0, detalle: r.detalle };
+        let crudo: any;
+        const t0 = Date.now(), r: any = await revisar(e.caso, d.ia, d.bajar, x => { crudo = x; });
+        return { ms: Date.now() - t0, nombre: e.nombre, bien: corregir(e, r), nota: nota(e, r, crudo), espera: e.espera, resultado: r.resultado || r.error, entrada: r.entrada || 0, salida: r.salida || 0, detalle: r.detalle };
       });
       return json({ casos: res });
     }
