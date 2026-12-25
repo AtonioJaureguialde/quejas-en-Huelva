@@ -6,6 +6,7 @@ const DenunciaAuto = (() => {
   const sb = () => Backend.cliente;
   const RADIO = [10, 50];                 // metros que se puede mover el pin en el repaso, según la precisión del GPS
   let info = { disponible: false };
+  const ABIERTA = false;                  // a true el día que se encienda para todos los vecinos: la web anuncia la IA también sin sesión
 
   async function cargar(me) {
     info = { disponible: false };
@@ -221,5 +222,5 @@ const DenunciaAuto = (() => {
     }; });
   }
 
-  return { cargar, inicio, repaso, panel, montarPanel, get disponible() { return !!info.disponible; } };
+  return { cargar, inicio, repaso, panel, montarPanel, get disponible() { return !!info.disponible; }, get anunciada() { return ABIERTA || !!info.disponible; } };
 })();

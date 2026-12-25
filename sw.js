@@ -1,10 +1,11 @@
 /* sw.js — red primero para los archivos de la app (así cada despliegue se ve al instante)
  * y caché como respaldo sin conexión. Las teselas del mapa no se guardan. */
-const CACHE_NAME = 'dtc-v53';
+const CACHE_NAME = 'dtc-v54';
 const ASSETS = [
   './',
   './index.html',
   './css/app.css',
+  './css/diseno.css',
   './js/theme-init.js',
   './js/config.js',
   './js/backend.js',
@@ -12,10 +13,13 @@ const ASSETS = [
   './js/data.js',
   './js/icons.js',
   './js/ilustraciones.js',
+  './js/dibujos.js',
+  './js/mapa-espana.js',
   './js/map.js',
   './js/fotos.js',
   './js/legal.js',
   './js/views.js',
+  './js/inicio.js',
   './js/moderacion-ia.js',
   './js/denuncia-auto.js',
   './js/remoto.js',
