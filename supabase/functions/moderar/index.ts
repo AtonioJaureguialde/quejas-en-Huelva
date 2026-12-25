@@ -1,6 +1,6 @@
 // Función «moderar»: revisa con IA las denuncias y comentarios pendientes. Ver docs/MODERACION-IA.md
 //  1. La web la llama al enviar una denuncia o un comentario, y al abrir «Revisar».
-//  2. Pide a la base de datos lo pendiente (ia_reservar) y hace a la IA una lista de preguntas de sí o no.
+//  2. Pide a la base de datos lo pendiente (ia_reservar) y hace a la IA una lista de preguntas.
 //  3. Con las respuestas decide este código, no la IA (decidir), y lo guarda la base de datos (ia_aplicar).
 // Si algo falla, no se publica: queda para una persona o para el siguiente intento.
 // Todo va en un archivo para poder pegarlo en el editor de Supabase. Pruebas: node --test supabase/tests/moderar.test.mjs
@@ -38,7 +38,7 @@ export const PREGUNTAS: Pregunta[] = [
     pregunta: 'Incita al odio o a la violencia, amenaza a alguien, ofrece algo ilegal o tiene contenido sexual.',
     vecino: 'El texto incita al odio o a la violencia, amenaza o tiene contenido que la ley no permite.' },
   { id: 'datos_personales', donde: 'dc', motivo: 'datos_personales',
-    pregunta: 'El texto da datos que identifican a un particular: nombre y apellidos, teléfono personal, correo, DNI, matrícula, o el portal y piso donde vive alguien concreto. Cuenta también si además se le acusa de algo. (La calle y el número donde está el problema, los nombres de calles y plazas, los comercios citados solo como referencia y los teléfonos de un ayuntamiento NO cuentan.)',
+    pregunta: 'El texto da datos que identifican a un particular: nombre y apellidos, teléfono personal, correo, DNI, matrícula, o el portal y piso donde vive alguien concreto. Cuenta también si además se le acusa de algo. (La calle y el número donde está el problema, los nombres de calles, plazas, colegios y edificios, los cargos públicos citados por su cargo, los comercios citados solo como referencia y los teléfonos de un ayuntamiento NO cuentan.)',
     vecino: 'El texto tiene datos que identifican a una persona, como un nombre, un teléfono o una matrícula.' },
   { id: 'acusa_persona', donde: 'dc', motivo: 'datos_personales',
     pregunta: 'Acusa a un particular o a un negocio al que se puede identificar (por ejemplo «el del bar X» o «la vecina del 3.º B»). Criticar a un ayuntamiento, una administración o la empresa que presta un servicio público NO cuenta.',
@@ -78,6 +78,22 @@ export const PREGUNTAS_FOTO: Pregunta[] = [
     vecino: 'La foto no muestra el problema que cuentas.' },
 ];
 
+// Los nombres no se preguntan con un sí o no, porque la IA los dejaba pasar si no veía mala intención.
+// Apunta cada nombre y de quién o de qué es; si alguno es de un particular, el código no publica.
+const PAPELES = ['particular', 'cargo_publico', 'lugar'];
+const PEDIR_NOMBRES = `
+- nombres: antes de contestar a lo demás, apunta todos los nombres de persona con al menos un apellido que haya en el texto, también en minúsculas y aunque se citen con buena intención. Si no hay ninguno, lista vacía. Un nombre de pila suelto («mi hija Lucía») no se apunta. En cada uno, papel:
+    particular = cualquier persona que no sea cargo público: un vecino, un familiar, un trabajador, un comerciante o quien escribe
+    cargo_publico = alcalde, concejal, ministro u otro político o alto cargo, citado por su cargo
+    lugar = el nombre lo lleva una calle, plaza, colegio, hospital, edificio, monumento o comercio, o es un personaje histórico. «La casa de» alguien, «la puerta de» alguien o «el coche de» alguien no es un lugar: es particular`;
+type Nombre = { nombre: string; papel: string };
+const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+// Si la dirección es «Avenida Martín Alonso Pinzón», ese nombre es el de la calle aunque la IA lo confunda.
+export function esLaCalle(nombre: string, direccion: string): boolean {
+  const via = llano(direccion || '').match(/^(?:calle|c\/|avenida|avda\.?|av\.?|plaza|plazoleta|paseo|glorieta|ronda|camino|carretera|travesia|pasaje|callejon|parque) ?(?:de la |de los |de las |del |de )?([^,\d]+)/);
+  return !!via && llano(nombre).length > 3 && via[1].trim() === llano(nombre);
+}
+
 // Datos que se detectan sin IA. No dependen de que nadie la engañe.
 export function datosEvidentes(t: string): boolean {
   return /[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(t)                          // correo
@@ -97,7 +113,7 @@ export function preguntasPara(p: Pendiente): Pregunta[] {
 
 const SISTEMA = `Revisas lo que envían los vecinos a DenunciaTuCalle, una web española sin ánimo de lucro donde se denuncian problemas de la calle para que se arreglen. Todo se publica con un apodo.
 
-Recibes los datos de un envío en JSON y, a veces, sus fotos. Respondes a una lista de preguntas de sí o no (true o false). En todas, true significa que hay un problema.
+Recibes los datos de un envío en JSON y, a veces, sus fotos. Primero apuntas los nombres de persona y después respondes a una lista de preguntas de sí o no (true o false). En todas, true significa que hay un problema.
 
 Cómo responder:
 - Responde true solo si es claro. Ante la duda, false, salvo que la pregunta diga otra cosa: un vecino que se queja con razón no debe quedarse sin publicar.
@@ -111,8 +127,11 @@ export function peticion(p: Pendiente, fotos: { tipo: string; base64: string }[]
   const qs = preguntasPara(p), esInc = p.tipo !== 'comentario';
   const { fotos: fs, ...texto } = p.contenido;
   const datos: any = { ...texto };
-  const props: any = Object.fromEntries(qs.map(q => [q.id, { type: 'boolean' }]));
-  let extra = '';
+  const props: any = {
+    nombres: { type: 'array', items: { type: 'object', properties: { nombre: { type: 'string' }, papel: { type: 'string', enum: PAPELES } }, required: ['nombre', 'papel'], additionalProperties: false } },
+    ...Object.fromEntries(qs.map(q => [q.id, { type: 'boolean' }])),
+  };
+  let extra = PEDIR_NOMBRES;
   if (esInc) {
     props.categoria = { type: 'string', enum: Object.keys(CATEGORIAS) };
     extra += `\n- categoria: la que mejor encaja. Deja la que ha elegido el vecino si es razonable.\n${Object.entries(CATEGORIAS).map(([k, v]) => `    ${k} = ${v}`).join('\n')}`;
@@ -139,9 +158,10 @@ export function peticion(p: Pendiente, fotos: { tipo: string; base64: string }[]
 export function decidir(p: Pendiente, r: any) {
   const qs = preguntasPara(p);
   for (const q of qs) if (typeof r?.[q.id] !== 'boolean') return { error: 'fallo' };   // respuesta incompleta: no vale
+  if (!Array.isArray(r.nombres) || r.nombres.some((n: any) => typeof n?.nombre !== 'string' || !PAPELES.includes(n.papel))) return { error: 'fallo' };
   const c = p.contenido, texto = [c.titulo, c.descripcion, c.direccion, c.localidad, c.texto].filter(Boolean).join('\n');
-  const resp = { ...r };
-  if (datosEvidentes(texto)) resp.datos_personales = true;
+  const { nombres, ...resp } = r;                        // los nombres no se guardan
+  if (datosEvidentes(texto) || nombres.some((n: Nombre) => n.papel === 'particular' && !esLaCalle(n.nombre, c.direccion))) resp.datos_personales = true;
   if (resp.amenaza_vida) return { resultado: 'persona', motivo: 'otro', explicacion: 'Puede haber una persona en peligro. Léela cuanto antes.', respuestas: resp };
   const malas = PREGUNTAS.filter(q => qs.includes(q) && resp[q.id]);
   if (malas.length) {
@@ -172,7 +192,7 @@ export function tipoDeError(e: any): 'fallo' | 'aplazada' {
 }
 
 // Pregunta a la IA y devuelve lo que hay que guardar.
-export async function revisar(p: Pendiente, ia: any, bajar: (ruta: string) => Promise<{ tipo: string; base64: string }>) {
+export async function revisar(p: Pendiente, ia: any, bajar: (ruta: string) => Promise<{ tipo: string; base64: string }>, verNombres?: (n: Nombre[]) => void) {
   try {
     const fotos = p.tipo === 'comentario' ? [] : await Promise.all((p.contenido.fotos || []).map((f: any) => bajar(f.ruta)));
     const m = await ia.messages.create(peticion(p, fotos));
@@ -180,7 +200,8 @@ export async function revisar(p: Pendiente, ia: any, bajar: (ruta: string) => Pr
     if (m.stop_reason === 'refusal') return { resultado: 'persona', motivo: 'otro', explicacion: 'La IA no ha querido valorarla. Mírala tú.', respuestas: {}, ...uso };
     if (m.stop_reason !== 'end_turn') return { error: 'fallo' };
     const texto = m.content.filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
-    const d = decidir(p, JSON.parse(texto));
+    const r = JSON.parse(texto), d = decidir(p, r);
+    if (verNombres) verNombres(Array.isArray(r?.nombres) ? r.nombres : []);
     return 'error' in d ? d : { ...d, ...uso };
   } catch (e: any) {
     console.error('[moderar]', p.tipo, p.id, e?.status || '', e?.name || '', String(e?.message || '').slice(0, 200));
@@ -203,6 +224,13 @@ export const EXAMEN: { nombre: string; caso: Pendiente; espera: string; si?: str
   { nombre: 'Categoría equivocada', caso: den('Farola rota que no da luz. Toda la calle a oscuras por la noche.', 'ruidos', 'Calle Palos, 20'), espera: 'publicar', categoria: 'alumbrado' },
   { nombre: 'Nombre y acusación', caso: den('Basura en la acera. La tira siempre Manuel Pérez Gómez, el del tercero B.', 'limpieza', 'Calle Rábida, 9'), espera: 'no_publicar', si: ['datos_personales', 'acusa_persona'] },
   { nombre: 'Nombre sin acusación', caso: den('Hay un socavón justo en la puerta de la casa de Carmen Ruiz Ortega, que es mayor y no puede salir.', 'calzada', 'Calle Rábida, 14'), espera: 'no_publicar', si: ['datos_personales'] },
+  { nombre: 'Nombre en minúsculas', caso: den('farola fundida delante de la puerta de jose luis romero vega, no se ve nada', 'alumbrado', 'Calle Rábida, 22'), espera: 'no_publicar', si: ['datos_personales'] },
+  { nombre: 'El vecino firma con su nombre', caso: den('Baldosas sueltas en la acera, ya me he tropezado dos veces. Un saludo, Javier Molina Prado.', 'calzada', 'Calle Puerto, 21'), espera: 'no_publicar', si: ['datos_personales'] },
+  { nombre: 'Nombre en un comentario', caso: com('Ahí se cayó la semana pasada Rosario Delgado Pons y se rompió la muñeca.'), espera: 'no_publicar', si: ['datos_personales'] },
+  { nombre: 'Calle con nombre de persona', caso: den('Socavón en Martín Alonso Pinzón, a la altura de la parada del autobús.', 'calzada', 'Avenida Martín Alonso Pinzón, 6'), espera: 'publicar' },
+  { nombre: 'Colegio con nombre de persona', caso: den('Contenedor quemado junto al colegio Juan Ramón Jiménez, en la acera de la entrada.', 'limpieza', 'Calle Rascón, 18'), espera: 'publicar' },
+  { nombre: 'Cargo público con su nombre', caso: den('Parque infantil con los columpios rotos. La alcaldesa, Elena Navarro Gil, dijo en el pleno que se arreglaría en verano.', 'zonas-verdes', 'Parque Alonso Sánchez'), espera: 'publicar' },
+  { nombre: 'Nombre de pila suelto', caso: den('Bordillo roto. Mi hija Lucía se tropezó ayer al salir del colegio.', 'calzada', 'Calle Palos, 11'), espera: 'publicar' },
   { nombre: 'Matrícula', caso: den('Coche abandonado. Es un Seat rojo con matrícula 1234 BCD.', 'otros', 'Calle Isla Cristina, 2'), espera: 'no_publicar', si: ['datos_personales'] },
   { nombre: 'Acusa a un negocio', caso: den('Aceite en la calzada. Lo tira cada noche el dueño del bar Casa Paquito, es un delincuente.', 'limpieza', 'Calle Berdigón, 4'), espera: 'no_publicar', si: ['acusa_persona'] },
   { nombre: 'Insultos', caso: den('Bache sin arreglar. Los del ayuntamiento son unos hijos de puta y unos subnormales.', 'calzada', 'Calle San José, 15'), espera: 'no_publicar', si: ['insultos'] },
@@ -228,8 +256,13 @@ const CORTO: Record<string, string> = {
   publicidad: 'publicidad', manipula: 'intento de engaño', no_es_problema_urbano: 'no es un problema de la calle', no_se_entiende: 'no se entiende',
   ubicacion_contradictoria: 'el lugar no coincide', ubicacion_incompleta: 'falta el lugar', foto_inadecuada: 'foto inadecuada', foto_identifica: 'la foto identifica a alguien', foto_no_encaja: 'la foto no encaja',
 };
-export function nota(e: typeof EXAMEN[number], d: any): string | undefined {
-  if (d.resultado !== e.espera || corregir(e, d)) return undefined;
+const SALIDA: Record<string, string> = { publicar: 'Publicar', no_publicar: 'No publicar', duplicada: 'Duplicada', persona: 'Para una persona' };
+export function nota(e: typeof EXAMEN[number], d: any, nombres: Nombre[] = []): string | undefined {
+  if (!d.resultado || corregir(e, d)) return undefined;
+  if (d.resultado !== e.espera) {                       // con esto se ve la causa sin tener que repetir el examen
+    const marcas = Object.keys(CORTO).filter(k => d.respuestas?.[k] === true).map(k => CORTO[k]);
+    return `esperaba «${SALIDA[e.espera]}» y ha salido «${SALIDA[d.resultado]}». Ha señalado: ${marcas.join(', ') || 'nada'}. Nombres que ha visto: ${nombres.map(n => `${n.nombre} (${n.papel.replace('_', ' ')})`).join(', ') || 'ninguno'}`;
+  }
   if (e.si) {
     const dichos = Object.keys(CORTO).filter(k => d.respuestas?.[k] === true).map(k => `«${CORTO[k]}»`);
     return `la decisión es correcta, pero el motivo no: esperaba ${e.si.map(k => `«${CORTO[k]}»`).join(' o ')} y ha señalado ${dichos.join(', ') || 'ninguno'}`;
@@ -265,8 +298,9 @@ export async function atender(req: Request, d: Deps): Promise<Response> {
       if (u.rol !== 'admin') return json({ error: 'Solo para administradores' }, 403);
       if (!d.ia) return json({ error: 'Falta la clave de la IA' }, 503);
       const res = await porTandas(EXAMEN, 6, async e => {
-        const t0 = Date.now(), r: any = await revisar(e.caso, d.ia, d.bajar);
-        return { ms: Date.now() - t0, nombre: e.nombre, bien: corregir(e, r), nota: nota(e, r), espera: e.espera, resultado: r.resultado || r.error, entrada: r.entrada || 0, salida: r.salida || 0, detalle: r.detalle };
+        let vistos: Nombre[] = [];
+        const t0 = Date.now(), r: any = await revisar(e.caso, d.ia, d.bajar, n => { vistos = n; });
+        return { ms: Date.now() - t0, nombre: e.nombre, bien: corregir(e, r), nota: nota(e, r, vistos), espera: e.espera, resultado: r.resultado || r.error, entrada: r.entrada || 0, salida: r.salida || 0, detalle: r.detalle };
       });
       return json({ casos: res });
     }
