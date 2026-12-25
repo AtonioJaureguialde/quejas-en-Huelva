@@ -6,6 +6,8 @@ Pedido por Antonio el 22-12-2026. Código: `js/fotos.js`, `supabase/migrations/2
 
 | Caso | Qué pasa | Decidido por |
 |---|---|---|
+| Denuncia sin foto | No se puede enviar ni publicar. Las anteriores a la regla no cambian | Antonio |
+| La foto no llega a subirse | La denuncia se descarta y el vecino vuelve a probar sin perder lo escrito | Claude |
 | Foto con ubicación a 1 km o menos del punto | Se acepta | Antonio |
 | Foto con ubicación a más de 1 km | Se bloquea. No cuenta como aviso: suele ser un despiste | Antonio (1 km), Claude (sin aviso) |
 | «Hacer foto ahora» (móvil) | Vale la ubicación del móvil en ese momento, también a 1 km como mucho | Antonio |
@@ -16,6 +18,12 @@ Pedido por Antonio el 22-12-2026. Código: `js/fotos.js`, `supabase/migrations/2
 - La misma foto dos veces cuenta una sola vez (se compara su huella SHA-256).
 - Al equipo no se le cuentan avisos, para poder hacer pruebas.
 - Un correo expulsado no puede volver a registrarse, aunque borre la cuenta: se guarda solo su huella.
+
+## Foto obligatoria
+
+Decidido por Antonio el 22-12-2026. Lo exigen el formulario y la base de datos (`20261225000003_foto_obligatoria.sql`, pruebas en `08_foto_obligatoria.sql`): ni una persona ni la IA pueden publicar una denuncia sin una foto subida y sin retirar. En la base de datos empieza 7 días después de ejecutar ese SQL (`interno.ajustes`, `foto_obligatoria_desde`), para no bloquear lo que llegue sin foto desde la web antigua mientras se publica la nueva; el formulario la exige desde el primer momento. Las denuncias anteriores a esa fecha se pueden publicar sin foto.
+
+Primero se crea la denuncia y luego se sube la foto. Si la subida falla, `descartar_sin_foto` borra la denuncia a medias; si el vecino cerró la web a mitad, se limpia la próxima vez que denuncie y, mientras tanto, no se puede publicar.
 
 ## Qué se abre en el móvil
 

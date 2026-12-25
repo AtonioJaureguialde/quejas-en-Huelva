@@ -12,6 +12,8 @@ for f in supabase/migrations/*.sql; do $P -f "$f"; done
 $P -f supabase/seed.sql 2>&1 | grep -v NOTICE || true
 # Las pruebas generales registran usuarios sin invitación: beta abierta para ellas.
 $P -c "update interno.ajustes set valor = 'false' where clave = 'beta_cerrada'"
+# Las anteriores a la foto obligatoria crean denuncias sin foto: la regla empieza en 08.
+$P -c "update interno.ajustes set valor = 'infinity' where clave = 'foto_obligatoria_desde'"
 $P -f supabase/tests/01_pruebas.sql
 $P -f supabase/tests/02_beta.sql
 $P -f supabase/tests/03_datos_web.sql
@@ -22,3 +24,4 @@ $P -f supabase/tests/06_correos.sql
 $P -f supabase/migrations/20261225000001_correos_temporales.sql > /dev/null
 $P -f supabase/tests/06_correos.sql
 $P -f supabase/tests/07_avisos.sql
+$P -f supabase/tests/08_foto_obligatoria.sql

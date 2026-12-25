@@ -44,7 +44,7 @@ const Cuentas = (() => {
     if (/apodo ya está en uso/.test(m)) return 'Ese apodo ya lo usa otra persona. Prueba con otro.';
     if (/16 años|nombre y apellidos|perfil ya está completo/.test(m)) return m.replace(/^.*?: /, '');
     // Mensajes de nuestras propias reglas en la base de datos: ya están escritos para el vecino.
-    if (/más de 1 km|no tiene ubicación|foto está bloqueada|Quita la foto|expulsión ya está|Solo un administrador|Han pasado más de 6 meses|reclamación (ya está|la tiene)|Falta la respuesta/.test(m)) return m.replace(/^.*?: /, '') + '.';
+    if (/más de 1 km|sin una foto|no tiene ubicación|foto está bloqueada|Quita la foto|expulsión ya está|Solo un administrador|Han pasado más de 6 meses|reclamación (ya está|la tiene)|Falta la respuesta/.test(m)) return m.replace(/^.*?: /, '') + '.';
     if (/suspendida|límite de 10 denuncias|Demasiados comentarios|no está en ese municipio|Solo se pueden apoyar|Solo se puede comentar|no se puede editar|ya no se puede editar/.test(m)) return m.replace(/^.*?: /, '') + '.';
     if (/duplicate key|already exists|23505/i.test(m)) return 'Eso ya estaba hecho. Recarga la página.';
     if (/code verifier|invalid flow state|expired|otp/i.test(m)) return 'El enlace ha caducado o se abrió en otro navegador. Entra con tu correo y contraseña o pide uno nuevo.';
