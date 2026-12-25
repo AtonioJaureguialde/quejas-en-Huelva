@@ -14,7 +14,7 @@ create schema extensions;
 create extension postgis with schema extensions;
 alter default privileges revoke execute on functions from public; create schema auth; create schema storage;
 grant usage on schema public, extensions, auth, storage to anon, authenticated;
-create table auth.users (id uuid primary key default gen_random_uuid(), email text, raw_user_meta_data jsonb,
+create table auth.users (id uuid primary key default gen_random_uuid(), email text, email_confirmed_at timestamptz, raw_user_meta_data jsonb,
   raw_app_meta_data jsonb default '{"provider":"email"}');
 create function auth.uid() returns uuid language sql stable as
   $$ select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid $$;
