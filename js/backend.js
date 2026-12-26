@@ -24,7 +24,14 @@
     else if (!window.supabase || !window.supabase.createClient) motivo = 'no se ha cargado supabase-js';
     else {
       cliente = window.supabase.createClient(url, key, {
-        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' }
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
+        // Al registrarse, sin la cabecera de versión: con ella el servidor cambia el motivo del rechazo
+        // (correo temporal, beta llena…) por un «Database error» que no dice nada al vecino.
+        global: { fetch: (u, o = {}) => {
+          if (!/\/auth\/v1\/signup(\?|$)/.test(String(u && u.url || u))) return fetch(u, o);
+          const h = new Headers(o.headers); h.delete('X-Supabase-Api-Version');
+          return fetch(u, { ...o, headers: h });
+        } }
       });
       motivo = '';
     }

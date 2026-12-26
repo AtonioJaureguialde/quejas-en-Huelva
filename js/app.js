@@ -17,6 +17,7 @@ const App = (() => {
     incidencia: Views.incidencia,
     denunciar: Views.denunciar,
     estadisticas: Views.estadisticas,
+    colaborar: Views.colaborar,
     'como-funciona': Views.comoFunciona,
     'sobre-nosotros': Views.sobre,
     'preguntas-frecuentes': Views.faq,
@@ -59,6 +60,8 @@ const App = (() => {
     setMeta(view.title, view.desc);
     renderChrome(r.name);
     if (view.mount) view.mount();
+    const pest = main.querySelector('.tbs [aria-current]');       // en el móvil, la pestaña actual siempre a la vista
+    if (pest) pest.parentElement.scrollLeft = pest.offsetLeft - 20;
     const changedPage = r.path !== lastPath;
     lastPath = r.path;
     if (changedPage) { window.scrollTo(0, 0); main.focus({ preventScroll: true }); }
@@ -83,7 +86,7 @@ const App = (() => {
   function navLinks() {
     return user
       ? [['mapa', 'Mapa'], ['incidencias', 'Incidencias'], ['mi-cuenta', 'Mis denuncias'], ['estadisticas', 'Estadísticas']]
-      : [['mapa', 'Mapa'], ['incidencias', 'Incidencias'], ['como-funciona', 'Cómo funciona'], ['sobre-nosotros', 'Sobre nosotros'], ['preguntas-frecuentes', 'FAQ']];
+      : [['mapa', 'Mapa'], ['incidencias', 'Incidencias'], ['como-funciona', 'Cómo funciona'], ['colaborar', 'Colaborar']];
   }
 
   function renderChrome(current) {
@@ -92,7 +95,7 @@ const App = (() => {
     const unread = sinLeer();
     document.getElementById('header-actions').innerHTML = user
       ? `<a class="icon-btn" href="#/mi-cuenta/avisos" aria-label="Avisos${unread ? `, ${unread} sin leer` : ''}">${icon('bell')}${unread ? '<span class="notif-dot"></span>' : ''}</a>
-         <a href="#/mi-cuenta/perfil" aria-label="Mi cuenta: ${esc(user.name)}" style="text-decoration:none">${UI.avatar(user)}</a>
+         <a href="#/mi-cuenta/perfil" style="text-decoration:none">${UI.avatar(user)}<span class="sr-only">Mi cuenta: ${esc(user.name)}</span></a>
          <a class="btn btn-primary" href="#/denunciar">${icon('plus')}Denunciar</a>`
       : `<a class="btn btn-ghost" href="#/entrar">Entrar</a><a class="btn btn-primary" href="#/denunciar">${icon('plus')}Denunciar</a>`;
 
@@ -101,8 +104,8 @@ const App = (() => {
       ? dn('mi-cuenta/denuncias', 'Mis denuncias', 'list') + dn('mi-cuenta/avisos', `Avisos${unread ? ` (${unread})` : ''}`, 'bell') + dn('mi-cuenta/perfil', 'Mi perfil', 'user')
         + (Backend.activo && Remoto.moderador ? dn('moderacion', `Revisar${porRevisar() ? ` (${porRevisar()})` : ''}`, 'check') : '')
       : dn('entrar', 'Entrar o crear cuenta', 'user'))
-      + dn('estadisticas', 'Estadísticas', 'chart') + dn('como-funciona', 'Cómo funciona', 'info') + dn('sobre-nosotros', 'Sobre nosotros', 'heart')
-      + dn('preguntas-frecuentes', 'Preguntas frecuentes', 'help')
+      + dn('estadisticas', 'Estadísticas', 'chart') + dn('como-funciona', 'Cómo funciona', 'info') + dn('sobre-nosotros', 'Sobre nosotros', 'home')
+      + dn('preguntas-frecuentes', 'Preguntas frecuentes', 'help') + dn('colaborar', 'Colaborar', 'heart')
       + `<button type="button" id="dr-theme">${icon(isDark() ? 'moon' : 'sun')}Tema: ${{ '': 'automático (el del móvil)', light: 'claro', dark: 'oscuro' }[theme()]}</button>`
       + (user ? `<button type="button" id="dr-logout">${icon('logout')}Cerrar sesión</button>` : '')
       + dn('aviso-legal', 'Aviso legal', 'doc') + dn('condiciones', 'Condiciones de uso', 'doc') + dn('privacidad', 'Privacidad', 'doc') + dn('cookies', 'Cookies', 'doc');
@@ -117,16 +120,21 @@ const App = (() => {
       <a href="#/incidencias"${current === 'incidencias' || current === 'incidencia' ? ' aria-current="page"' : ''}>${icon('list')}Incidencias</a>
       <a href="${user ? '#/mi-cuenta' : '#/entrar'}"${acc ? ' aria-current="page"' : ''}>${icon('user')}Cuenta</a>`;
 
-    document.getElementById('site-footer').innerHTML = `<div class="wrap">
+    const ls = xs => `<ul>${xs.map(([h, l]) => `<li><a href="#/${h}">${l}</a></li>`).join('')}</ul>`;
+    // La llamada a denunciar sobra en las pantallas donde ya se está denunciando, entrando o revisando.
+    const conCta = !['denunciar', 'entrar', 'recuperar', 'nueva-contrasena', 'completar-perfil', 'moderacion'].includes(current);
+    document.getElementById('site-footer').innerHTML = `${conCta ? `<div class="wrap foot-cta"><h2>¿Qué falla en tu calle?</h2><a class="btn btn-primary btn-lg" href="#/denunciar">${icon('camera')}Denunciar con una foto</a></div>${ILUSTRA.calle}` : ''}
+    <div class="foot-in"><div class="wrap">
       <div class="footer-grid">
-        <div><div class="footer-brand">Denuncia<span>TuCalle</span></div><p style="margin-top:10px;font-size:14px">Proyecto ciudadano sin ánimo de lucro.</p>
+        <div class="footer-about"><div class="footer-brand"><span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 34 42"><path d="M17 2a15 15 0 0 1 15 15c0 11-15 23-15 23S2 28 2 17A15 15 0 0 1 17 2z"/><circle cx="17" cy="17" r="6"/></svg></span>DenunciaTuCalle</div><p class="footer-lead">Problemas de la calle, a la vista de todos. Proyecto vecinal sin ánimo de lucro.</p>
           ${SOCIAL.length ? `<div class="footer-social">${SOCIAL.map(s => `<a href="${esc(s.url)}" aria-label="${esc(s.label)}" rel="noopener" target="_blank">${icon(s.icon)}</a>`).join('')}</div>` : ''}</div>
-        <nav aria-label="Explorar"><h2>Explorar</h2><ul><li><a href="#/mapa">Mapa</a></li><li><a href="#/incidencias">Incidencias</a></li><li><a href="#/estadisticas">Estadísticas</a></li></ul></nav>
-        <nav aria-label="Información"><h2>Información</h2><ul><li><a href="#/como-funciona">Cómo funciona</a></li><li><a href="#/sobre-nosotros">Sobre nosotros</a></li><li><a href="#/preguntas-frecuentes">Preguntas frecuentes</a></li></ul></nav>
-        <nav aria-label="Legal"><h2>Legal</h2><ul><li><a href="#/aviso-legal">Aviso legal</a></li><li><a href="#/condiciones">Condiciones de uso</a></li><li><a href="#/privacidad">Privacidad</a></li><li><a href="#/cookies">Cookies</a></li></ul></nav>
+        <nav aria-label="Participa"><h2>Participa</h2>${ls([['denunciar', 'Denunciar'], ['mi-cuenta', 'Mis denuncias'], ['colaborar', 'Colaborar']])}</nav>
+        <nav aria-label="Explora"><h2>Explora</h2>${ls([['mapa', 'Mapa'], ['incidencias', 'Incidencias'], ['estadisticas', 'Estadísticas']])}</nav>
+        <nav aria-label="Conócenos"><h2>Conócenos</h2>${ls([['como-funciona', 'Cómo funciona'], ['sobre-nosotros', 'Sobre nosotros'], ['preguntas-frecuentes', 'Preguntas frecuentes']])}</nav>
       </div>
-      <div class="footer-bottom">© ${new Date().getFullYear()} DenunciaTuCalle · No sustituye a una denuncia formal ante el ayuntamiento o la policía · Versión de prueba con datos de ejemplo</div>
-    </div>`;
+      <div class="footer-bottom"><p>No sustituye a una denuncia formal ante el ayuntamiento o la policía. Versión de prueba con datos de ejemplo.</p>
+        <nav aria-label="Legal">${ls([['aviso-legal', 'Aviso legal'], ['condiciones', 'Condiciones de uso'], ['privacidad', 'Privacidad'], ['cookies', 'Cookies']])}</nav></div>
+    </div></div>`;
   }
 
   /* Menú lateral (móvil) */
@@ -173,7 +181,8 @@ const App = (() => {
     if (Backend.activo) { Remoto.leerTodos().then(() => renderChrome(parse().name)); return; }
     try { localStorage.setItem('dtc3_seen_' + user.id, String(Date.now())); } catch (_) {} renderChrome(parse().name);
   }
-  const sinLeer = () => (user ? notifications().filter(n => (n.unread !== undefined ? n.unread : n.at > seenAt())).length : 0);
+  const esNuevo = n => (n.unread !== undefined ? n.unread : n.at > seenAt());
+  const sinLeer = () => (user ? notifications().filter(esNuevo).length : 0);
 
   /* Con Supabase, los avisos son los de la base de datos (también los de causas que apoyas). */
   function avisosReales() {
@@ -267,13 +276,20 @@ const App = (() => {
   const busy = new Set();
   function pintarApoyo(res) {
     if (!res) return;
-    const btn = document.getElementById('btn-support');
-    if (btn) {
+    document.querySelectorAll('#btn-support, [data-apoyo]').forEach(btn => {
       btn.setAttribute('aria-pressed', String(res.supported));
-      btn.innerHTML = `${icon(res.supported ? 'check' : 'support')}<span>${res.supported ? 'Apoyas esta causa' : 'Apoyo esta causa'}</span>`;
-      document.getElementById('sup-n').textContent = res.count;
-    }
+      btn.classList.toggle('ya', res.supported);
+      btn.innerHTML = UI.apoyo(res.supported, btn.hasAttribute('data-con-n') ? res.count : null);
+    });
+    document.querySelectorAll('.sup-n').forEach(x => { x.textContent = res.count; });
+    document.querySelectorAll('.fsu').forEach(x => x.classList.toggle('ya', res.supported));
+    const txt = document.getElementById('sup-txt'); if (txt) txt.textContent = UI.cuantos(res.count, res.supported);
     toast(res.supported ? 'Gracias por apoyar esta causa.' : 'Has retirado tu apoyo.');
+  }
+  /* El autor cambia el estado de su denuncia («Ya está arreglado» en su cuenta). Devuelve si ha ido bien. */
+  async function cambiarEstado(id, estado) {
+    try { if (Backend.activo) await Remoto.cambiarEstado(id, estado); else setStatus(id, estado); return true; }
+    catch (e) { toast(Cuentas.traducir(e), 'alert'); return false; }
   }
   function bookmark(id) {
     if (!requireUser('#/incidencia/' + id)) return;
@@ -443,7 +459,7 @@ const App = (() => {
     render, go, setMeta, replaceHash, track: m => mounted.push(m), toast,
     login, logout, deleteAccount: deleteAccountNow, support, bookmark, share, comment, withdraw,
     startReport, submitReport, addPhoto, locateAndGo,
-    notifications, markNotificationsSeen, theme, setTheme, init
+    notifications, sinLeer, esNuevo, cambiarEstado, markNotificationsSeen, theme, setTheme, init
   });
   return app;
 })();

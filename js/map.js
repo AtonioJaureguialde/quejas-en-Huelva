@@ -1,10 +1,9 @@
 /* map.js — mapas Leaflet reutilizables.
  *
  *   MapView.explore(el, opts)  Mapa completo: España > comunidad > provincia > municipio.
- *                              Polígonos del nivel actual, pines agrupados (o individuales en municipio
- *                              o a zoom de calle) y pulsación larga para denunciar en un punto.
+ *                              Zonas del nivel actual, un pin por incidencia en las calles
+ *                              y pulsación larga para denunciar en un punto.
  *                              Con todo alejado se ve solo España, con Canarias en un recuadro.
- *   MapView.mini(el, opts)     Vista previa de la portada: comunidades + pines, sin arrastre.
  *   MapView.picker(el, opts)   Elegir el punto al denunciar: un toque pone el pin; detecta el municipio.
  *   MapView.confirm(el, opts)  Confirmar la posición del GPS: el pin se mueve dentro de un radio (10 m).
  *                              En los dos: toque = pin; dedo pulsado = lupa para afinar; teclado incluido.
@@ -15,7 +14,7 @@ const MapView = (() => {
   // Zonas por las que se puede mover el mapa. Canarias va aparte, en un recuadro junto a la península.
   const SPAIN = [[35.1, -9.6], [43.9, 4.4]];   // península, Baleares, Ceuta y Melilla
   const CANARIAS = [[27.5, -18.3], [29.5, -13.3]];
-  const margen = b => { const x = L.latLngBounds(b), s = x.getSouthWest(), n = x.getNorthEast(); return L.latLngBounds([s.lat - 0.6, s.lng - 0.6], [n.lat + 0.6, n.lng + 0.6]); };
+  const margen = (b, m = 0.6) => { const x = L.latLngBounds(b), s = x.getSouthWest(), n = x.getNorthEast(); return L.latLngBounds([s.lat - m, s.lng - m], [n.lat + m, n.lng + m]); };
   const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
   const ATTR = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>';
   const esc = s => escapeHTML(String(s ?? ''));
@@ -28,7 +27,7 @@ const MapView = (() => {
    * cortarían al recortarla. Se dibuja el mapa propio, con sus nombres. Desde CERCA entra OpenStreetMap entero.
    * Se llama antes de colocar el mapa. contar() → incidencias de Canarias (opcional). */
   const CERCA = 9;
-  function soloEspana(map, contar, irACanarias = () => map.fitBounds(CANARIAS)) {
+  function soloEspana(map, contar, irACanarias = () => map.fitBounds(CANARIAS), { cerca = CERCA, nombresDe = null, enZona = () => false } = {}) {
     const enCanarias = ll => ll.lat < 31;
     let vista = L.latLngBounds(SPAIN);   // España entera más una franja debajo para el recuadro de Canarias
     const verEspana = o => map.fitBounds(vista, o);
@@ -36,7 +35,7 @@ const MapView = (() => {
 
     // Los límites dependen de la zona a la que se va (península o Canarias).
     const setView = map.setView;
-    const limites = (c, z) => (enCanarias(c) ? margen(CANARIAS) : z <= map.getMinZoom() + 0.5 ? vista : margen(SPAIN));
+    const limites = (c, z) => (enCanarias(c) ? margen(CANARIAS, z < cerca ? 2 : 0.6) : z <= map.getMinZoom() + 0.05 ? vista : margen(SPAIN, z < cerca ? 3 : 0.6));
     map.setView = function (c, z = map._zoom, ...resto) {
       map.options.maxBounds = limites(L.latLng(c), z);
       return setView.call(this, c, z, ...resto);
@@ -60,12 +59,12 @@ const MapView = (() => {
       vista = L.latLngBounds([Math.min(sur, SPAIN[0][0]), -9.6], [43.9, 4.4]);
       if (!map._loaded || !enCanarias(map.getCenter())) map.options.maxBounds = vista;
       map.setMinZoom(z);
-      if (enMinimo) map.fitBounds(vista, { animate: false });
+      if (enMinimo && !enZona()) map.fitBounds(vista, { animate: false });
     }
     fijarMinimo();
     map.on('resize', fijarMinimo);
 
-    tiles(map, CERCA);
+    tiles(map, cerca);
     const base = map.createPane('base'), rotulos = map.createPane('nombres');
     base.style.zIndex = 250;      // debajo de las zonas con incidencias (400)
     rotulos.style.zIndex = 450;   // encima de las zonas, debajo de los contadores (600)
@@ -93,13 +92,13 @@ const MapView = (() => {
       if (nuevos) pins = nuevos;
       nombres.clearLayers();
       const z = map.getZoom();
-      if (z >= CERCA) return;
+      if (z >= cerca) return;
       const cajas = [...pins.values()].map(ll => { const p = map.latLngToLayerPoint(ll); return [p.x - 17, p.y - 16, p.x + 17, p.y + 16]; });
       const a = map.containerPointToLayerPoint([4, 4]), b = map.containerPointToLayerPoint(map.getSize().subtract([4, 4]));
       cajas.push(...botones());
       const choca = c => c[0] < a.x || c[1] < a.y || c[2] > b.x || c[3] > b.y || cajas.some(o => c[0] < o[2] && c[2] > o[0] && c[1] < o[3] && c[3] > o[1]);
       const porCcaa = !enCanarias(map.getCenter()) && (z < 7 || z <= map.getMinZoom() + 0.01);
-      (porCcaa ? NOMBRES_CCAA : nombresProv()).forEach(([id, texto, ll]) => {
+      (nombresDe ? nombresDe() : porCcaa ? NOMBRES_CCAA : nombresProv()).forEach(([id, texto, ll]) => {
         const p = map.latLngToLayerPoint(ll || centroid('ccaa', id)), lineas = texto.split('\n');
         const w = Math.max(...lineas.map(anchoTexto)) + 6, h = lineas.length * 14 + 2;
         const dy = 17 + h / 2;
@@ -115,7 +114,8 @@ const MapView = (() => {
 
     function alMover() {
       const z = map.getZoom(), lejos = enCanarias(map.getCenter());
-      base.hidden = z >= CERCA;
+      base.hidden = z >= cerca;
+      map.getContainer().classList.toggle('calles', z >= cerca);
       map.options.maxBounds = limites(map.getCenter(), z);
       recuadro.getContainer().hidden = lejos || (z >= 7 && z > map.getMinZoom() + 0.5);
       // Alejarse desde Canarias lleva a la vista de toda España.
@@ -126,7 +126,7 @@ const MapView = (() => {
     const avisos = new MutationObserver(() => map._loaded && rotular());   // se cierra la ayuda o cambia un aviso
     avisos.observe(map.getContainer().parentElement, { childList: true });
     map.on('unload', () => avisos.disconnect());
-    return { pintar: () => recuadro.pintar(), aLaVista: () => !recuadro.getContainer().hidden, verEspana, rotular };
+    return { limitar: (c, z) => { map.options.maxBounds = limites(c, z); }, pintar: () => recuadro.pintar(), aLaVista: () => !recuadro.getContainer().hidden, verEspana, rotular };
   }
 
   /* Nombres del mapa propio, por orden de preferencia cuando no caben todos: [id, texto, posición]. */
@@ -144,7 +144,7 @@ const MapView = (() => {
       ...ISLAS.map(([n, lat, lng]) => ['isla-' + n, n, L.latLng(lat, lng)])]);
   }
   const lienzo = document.createElement('canvas').getContext('2d');
-  function anchoTexto(t) { lienzo.font = '700 12px Manrope, system-ui, sans-serif'; return lienzo.measureText(t).width; }
+  function anchoTexto(t) { lienzo.font = '700 12px Figtree, system-ui, sans-serif'; return lienzo.measureText(t).width; }
 
   /* Alto que ocupa el recuadro de Canarias, márgenes incluidos (aunque ahora esté oculto). */
   const FRANJA = 35.85;   // por debajo de esta latitud solo queda Melilla, a la derecha del recuadro
@@ -211,13 +211,6 @@ const MapView = (() => {
     return r.munId ? centroid('mun', r.munId) : null;
   }
 
-  /* Colores por estado: `pt` para puntos y capas, `strong` para contadores con texto blanco (contraste AA). */
-  const COLORS = {
-    abierta:  { pt: '#ef5350', strong: '#c62828' },
-    proceso:  { pt: '#4aa8ff', strong: '#1769c2' },
-    resuelta: { pt: '#34b36b', strong: '#1d7a46' },
-    revision: { pt: '#8a968f', strong: '#4b5a52' }
-  };
   /* Estado mayoritario; en empate gana el más urgente (abierta > en proceso > resuelta). */
   function majority(list) {
     const c = { abierta: 0, proceso: 0, resuelta: 0 };
@@ -225,32 +218,19 @@ const MapView = (() => {
     const best = ['abierta', 'proceso', 'resuelta'].reduce((a, b) => (c[b] > c[a] ? b : a), 'abierta');
     return c[best] ? best : 'revision';
   }
-  function pointIcon(status) {
-    return L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: `<div class="pt ${esc(status)}" style="width:16px;height:16px"></div>` });
+  /* Pin del mapa: gota con el color y el dibujo del estado. */
+  const DIBUJO = { abierta: '<path d="M8 3v6M8 12.5v.01"/>', proceso: '<circle cx="8" cy="8" r="6.5"/><path d="M8 4.5V8l2.5 1.5"/>', resuelta: '<path d="M3 8.5l3.5 3.5L13 4.5"/>', revision: '<path d="M3 8h10"/>' };
+  function gota(status) {
+    return `<svg viewBox="0 0 60 76" aria-hidden="true"><path class="gota ${esc(status)}" d="M30 74C22 55 3 47 3 29a27 27 0 0 1 54 0c0 18-19 26-27 45z" stroke="#fff" stroke-width="4"/><g transform="translate(17.5 16.5) scale(1.56)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${DIBUJO[status] || DIBUJO.revision}</g></svg>`;
   }
-  function countIcon(n, status) {
-    const w = n > 99 ? 40 : n > 9 ? 34 : 28;
-    return L.divIcon({ className: '', iconSize: [w, 28], iconAnchor: [w / 2, 14], html: `<div class="count-pin ${esc(status)}" style="width:${w}px;height:28px">${n}</div>` });
-  }
+  const pinIcon = status => L.divIcon({ className: 'pm', iconSize: [46, 58], iconAnchor: [23, 57], html: gota(status) });
+  const bolaIcon = n => { const w = n > 99 ? 46 : 36; return L.divIcon({ className: 'bola-n', iconSize: [w, 36], iconAnchor: [w / 2, 18], html: String(n) }); };
   const plural = n => `${n} incidencia${n !== 1 ? 's' : ''}`;
 
-  function popupHTML(r) {
-    const cat = getCat(r.cat);
-    return `<div class="popup">
-      <span class="badge ${esc(r.status)}">${icon('s-' + r.status)}${esc(ESTADOS[r.status]?.label || '')}</span>
-      <strong>${esc(r.titulo)}</strong>${UI.extracto(r)}
-      <span class="muted">${esc(cat.label)} · ${esc(r.municipio)} · ${r.apoyos || 0} apoyos</span>
-      <a class="btn btn-primary" href="#/incidencia/${esc(r.id)}">Ver incidencia</a>
-    </div>`;
-  }
   function popupList(items) {
     return `<div class="popup"><strong>${plural(items.length)} en este punto</strong>${items.map(r =>
       `<a href="#/incidencia/${esc(r.id)}" style="display:flex;gap:8px;align-items:center"><span class="dot ${esc(r.status)}"></span>${esc(r.titulo)}</a>`).join('')}</div>`;
   }
-
-  const zoneColor = () => getComputedStyle(document.documentElement).getPropertyValue('--zone').trim() || '#1a3a2a';
-  const zoneStyle = has => ({ fillColor: zoneColor(), fillOpacity: has ? 0.16 : 0.05, color: '#ffffff', weight: 1.2, opacity: 1, className: 'zone-shape' });
-  const majorityStyle = st => ({ fillColor: COLORS[st].pt, fillOpacity: 0.3, color: COLORS[st].strong, weight: 1.5, opacity: 0.8, className: 'zone-st ' + st });
 
   /* Nivel de agregación según el zoom, sea cual sea la zona elegida antes. */
   const levelFor = z => (z < 7 ? 'ccaa' : z < 10 ? 'prov' : z < 12 ? 'mun' : 'points');
@@ -266,48 +246,73 @@ const MapView = (() => {
     return boundsCache[k];
   }
 
-  /* ════════ Explorar ════════ */
-  function explore(el, { reports, onChange, onReportAt }) {
+  /* ════════ Explorar ════════
+   * De lejos se dibuja el mapa propio: España por comunidades, una comunidad por provincias y una provincia por
+   * municipios; en las calles entra OpenStreetMap con un pin por incidencia. onSelect(r | null): pin elegido. */
+  const NIVELES = ['ccaa', 'prov', 'mun', 'points'], CALLES = 12;
+  function explore(el, { reports, onChange, onReportAt, onSelect }) {
     const map = L.map(el, { zoomControl: false, minZoom: 4, maxZoom: 19 });
-    const espana = soloEspana(map, deCanarias(reports), () => goTo('ccaa', CAN));
+    const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let last = { level: 'ccaa', ccaa: null, prov: null, mun: null };
+    let focus = null, elegida = null, volando = false, pintado = '', pines = new Map(), grupos = new Map();
+    let pressTimer = null, pressStart = null;
+    const espana = soloEspana(map, deCanarias(reports), () => goTo('ccaa', CAN), { cerca: CALLES, nombresDe, enZona: () => !!focus });
     const zones = L.layerGroup().addTo(map);
     const marks = L.layerGroup().addTo(map);
-    let last = { level: 'ccaa', ccaa: null, prov: null, mun: null };
-    let focus = null;
-    let pressTimer = null, pressStart = null;
 
     function fit(b, max = 17) { if (b) map.fitBounds(b, { padding: [24, 24], maxZoom: max }); }
 
-    // En pantallas muy grandes, España entera cabe con más zoom: con todo alejado siempre se ven comunidades.
-    const nivel = () => (map.getZoom() <= map.getMinZoom() + 0.01 ? 'ccaa' : levelFor(map.getZoom()));
+    // Manda el que más se acerque: la zona elegida (dentro de una provincia se ven sus municipios) o el zoom.
+    function nivel() {
+      const z = map.getZoom();
+      const porZoom = z <= map.getMinZoom() + 0.01 ? 0 : NIVELES.indexOf(levelFor(z));
+      const porZona = !focus ? 0 : focus.type === 'ccaa' ? 1 : focus.type === 'prov' ? 2 : z >= CALLES ? 3 : 2;
+      return NIVELES[Math.max(porZoom, porZona)];
+    }
+    /* Comunidad y provincia que se están viendo, aunque en pantalla quepa algo más. */
+    function donde() {
+      const s = state(); if (s.prov) return s;
+      const c = map.getCenter(), hit = GEO.locate(c.lng, c.lat), ch = hit && GEO.chainOf(hit.id);
+      if (!ch || (s.ccaa && s.ccaa.id !== ch.ccaa.id)) return s.ccaa ? { ...s, prov: GEO.provsOfCcaa(s.ccaa.id)[0] } : s;
+      return { ...s, ccaa: ch.ccaa, prov: ch.prov };
+    }
+    /* ¿Cabe el nombre dentro de su zona? */
+    const cabe = (t, id, texto) => { const b = boundsOf(t, id); return b && map.latLngToLayerPoint(b.getNorthEast()).x - map.latLngToLayerPoint(b.getSouthWest()).x > anchoTexto(texto) + 14; };
+    function nombresDe() {
+      const lvl = nivel(); if (lvl === 'ccaa' || lvl === 'points') return [];
+      const s = donde(); if (!s.ccaa) return [];
+      if (lvl === 'prov') return s.ccaa.id === '04' ? ISLAS.slice(0, 3).map(([n, a, b]) => ['i' + n, n, L.latLng(a, b)]) : s.ccaa.id === CAN ? ISLAS.slice(3).map(([n, a, b]) => ['i' + n, n, L.latLng(a, b)])
+        : GEO.provsOfCcaa(s.ccaa.id).map(p => [p.id, p.name.split('/').pop(), centroid('prov', p.id)]);
+      const con = new Set(reports().map(r => r.munId));
+      return GEO.munsOfProv(s.prov.id).map(m => [m.id, m.name, centroid('mun', m.id)]).filter(x => x[2] && (con.has(x[0]) || cabe('mun', x[0], x[1]))).sort((x, y) => con.has(y[0]) - con.has(x[0]) || x[1].length - y[1].length);
+    }
 
     function draw() {
-      zones.clearLayers(); marks.clearLayers();
+      const lvl = nivel(), s = donde();
+      zones.clearLayers(); marks.clearLayers(); pines = new Map(); grupos = new Map();
+      pintado = [lvl, s.ccaa && s.ccaa.id, s.prov && s.prov.id, lvl === 'points' ? map.getZoom() : ''].join();
       espana.pintar();
-      const lvl = nivel();
-      const zl = lvl === 'points' ? 'mun' : lvl;
-      const list = reports();
-      const groups = {}, pins = new Map();
-      list.forEach(r => { const id = zoneOf(r, zl); if (id) (groups[id] = groups[id] || []).push(r); });
-
-      Object.entries(groups).forEach(([id, items]) => {
-        const f = GEO.featureOf(zl, id); if (!f) return;
-        const st = majority(items), name = f.properties?.name || '';
-        const poly = L.geoJSON(f, { style: majorityStyle(st) });
-        poly.bindTooltip(`${name} · ${plural(items.length)}`, { sticky: true, className: 'geo-tip' });
-        poly.on('click', e => { L.DomEvent.stopPropagation(e); if (lvl !== 'points') goTo(zl, id); });
-        poly.addTo(zones);
-        if (lvl !== 'points') {
-          const c = centroid(zl, id);
-          pins.set(id, c);
-          L.marker(c, { icon: countIcon(items.length, st), title: `${name}: ${plural(items.length)}`, keyboard: true, riseOnHover: true })
-            .on('click', () => goTo(zl, id))
-            .addTo(marks);
+      const list = reports(), pins = new Map();
+      if (lvl === 'points') { espana.rotular(pins); drawPoints(list); return; }
+      const zona = (t, id, clase) => {
+        const f = GEO.featureOf(t, id); if (!f) return;
+        const n = list.filter(r => zoneOf(r, t) === id).length, name = (GEO[t + 'ById'](id) || {}).name || '';
+        L.geoJSON(f, { style: { className: `zona ${clase} z-${id}` } })
+          .bindTooltip(`${esc(name)}${n ? ' · ' + plural(n) : ''}`, { sticky: true, className: 'geo-tip', direction: 'top', offset: [0, -8] })
+          .on('click', e => { L.DomEvent.stopPropagation(e); entrar(t, id); }).addTo(zones);
+        if (t === 'mun' && n) {
+          const c = centroid('mun', id); pins.set(id, c);
+          L.marker(c, { icon: bolaIcon(n), title: `${name}: ${plural(n)}`, keyboard: true, riseOnHover: true }).on('click', () => entrar('mun', id)).addTo(marks);
         }
-      });
-
+      };
+      if (lvl === 'ccaa' || !s.ccaa) GEO.ccaa.forEach(c => zona('ccaa', c.id, ''));
+      else {
+        GEO.ccaa.filter(c => c.id !== s.ccaa.id).forEach(c => zona('ccaa', c.id, 'no'));
+        const ps = GEO.provsOfCcaa(s.ccaa.id);
+        if (lvl === 'prov') ps.forEach(p => zona('prov', p.id, 'si'));
+        else { ps.filter(p => p.id !== s.prov.id).forEach(p => zona('prov', p.id, 'no')); GEO.munsOfProv(s.prov.id).forEach(m => zona('mun', m.id, 'si')); }
+      }
       espana.rotular(pins);
-      if (lvl === 'points') drawPoints(list);
     }
 
     /* Agrupa los puntos que se solapan en pantalla (radio 22 px) y muestra el total. */
@@ -322,21 +327,40 @@ const MapView = (() => {
       });
       clusters.forEach(c => {
         if (c.length === 1) {
-          L.marker(c[0].ll, { icon: pointIcon(c[0].r.status), title: c[0].r.titulo, keyboard: true }).bindPopup(popupHTML(c[0].r)).addTo(marks);
+          const x = c[0].r, m = L.marker(c[0].ll, { icon: pinIcon(x.status), title: `${ESTADOS[x.status]?.label || ''}: ${x.titulo}`, keyboard: true, riseOnHover: true })
+            .on('click', () => select(x.id, true)).addTo(marks);
+          pines.set(x.id, m);
           return;
         }
         const items = c.map(x => x.r), b = L.latLngBounds(c.map(x => x.ll));
-        const m = L.marker(b.getCenter(), { icon: countIcon(items.length, majority(items)), title: plural(items.length), keyboard: true });
+        items.forEach(x => pines.set(x.id, null));
+        const m = L.marker(b.getCenter(), { icon: bolaIcon(items.length), title: plural(items.length), keyboard: true });
         if (map.getZoom() >= 18 || b.getNorthEast().equals(b.getSouthWest())) m.bindPopup(popupList(items));
         else m.on('click', () => fit(b.pad(0.4), 19));
         m.addTo(marks);
+        items.forEach(x => grupos.set(x.id, m));
       });
+      marcar();
+    }
+
+    function marcar() {
+      el.classList.toggle('con-sel', !!elegida);
+      pines.forEach((m, id) => { if (m && m.getElement()) { m.getElement().classList.toggle('sel', id === elegida); m.setZIndexOffset(id === elegida ? 1000 : 0); } });
+    }
+    /* Elige una incidencia (o ninguna). Desde la lista, el mapa va hasta ella. */
+    function select(id, desdeMapa) {
+      elegida = id || null;
+      const r = elegida && reports().find(x => x.id === elegida), p = r && posOf(r);
+      if (p && !desdeMapa) map.setView(p, Math.max(map.getZoom(), pines.get(id) ? 0 : 17), { animate: !quieto });
+      marcar();
+      onSelect && onSelect(r || null);
     }
 
     /* Zona que ocupa la pantalla: la más pequeña (municipio > provincia > comunidad) del centro del mapa
        cuya extensión es al menos un tercio de lo que se ve. */
     function state() {
-      const lvl = nivel(), c = map.getCenter(), vb = map.getBounds();
+      const c = map.getCenter(), vb = map.getBounds();
+      let lvl = nivel();
       const area = b => Math.max(1e-9, (b.getNorth() - b.getSouth()) * (b.getEast() - b.getWest()));
       const fits = (t, id) => { const zb = boundsOf(t, id); return zb && area(vb) <= 3 * area(zb); };
       // Zona elegida a propósito (enlace, búsqueda, migas, clic): se mantiene mientras siga en pantalla.
@@ -348,7 +372,7 @@ const MapView = (() => {
           else last = { level: lvl, ccaa: GEO.ccaaById(focus.id), prov: null, mun: null };
           return last;
         }
-        focus = null;
+        focus = null; lvl = nivel();
       }
       const hit = GEO.locate(c.lng, c.lat), ch = hit && GEO.chainOf(hit.id);
       if (!ch) return { ...last, level: lvl };
@@ -364,17 +388,36 @@ const MapView = (() => {
       return reports().filter(r => { const p = posOf(r); return (p && b.contains(p)) || (conCanarias && zoneOf(r, 'ccaa') === CAN); });
     }
 
-    function goTo(type, id) {
+    function goTo(type, id, ya = false) {
       if (type === 'es') { focus = null; return espana.verEspana(); }
       const b = boundsOf(type, id); if (!b) return;
-      const max = type === 'mun' ? 15 : 17;
+      const max = type === 'mun' ? 15 : 17, min = type === 'mun' ? CALLES : 0;
       // El foco se fija antes de mover: sin animación, 'moveend' llega dentro de fitBounds.
-      focus = { type, id, zoom: Math.min(max, map.getBoundsZoom(b, false, L.point(48, 48))) };
-      fit(b, max);
+      const z = Math.max(min, Math.min(max, map.getBoundsZoom(b, false, L.point(48, 48))));
+      focus = { type, id, zoom: z - 0.01 };
+      let c = type === 'mun' && z === min ? insidePoint(id, b) || b.getCenter() : map.unproject(map.project(b.getSouthWest(), z).add(map.project(b.getNorthEast(), z)).divideBy(2), z);
+      if (type === 'mun') {   // si no cabe entero (Madrid, un móvil bajo), se abre donde haya alguna incidencia
+        const pc = map.project(c, z), t = map.getSize(), ps = reports().filter(r => r.munId === id).map(posOf).filter(Boolean).map(p => ({ p, d: map.project(p, z).subtract(pc) }));
+        if (ps.length && !ps.some(({ d }) => Math.abs(d.x) < t.x * .4 && Math.abs(d.y) < Math.min(t.y * .3, 95))) c = L.latLng(ps.sort((x, y) => Math.hypot(x.d.x, x.d.y) - Math.hypot(y.d.x, y.d.y))[0].p);
+      }
+      espana.limitar(c, z);
+      // El vuelo lleva de una zona a otra a la vista; entre la península y Canarias se salta.
+      if (ya || quieto || !map._loaded || (c.lat < 31) !== (map.getCenter().lat < 31)) map.setView(c, z, { animate: false });
+      else { volando = true; map.flyTo(c, z, { duration: 1 }); }
+    }
+    /* Tocar una zona. Si solo tiene una parte (Madrid, Ceuta…), entra directamente en ella. */
+    function entrar(type, id) {
+      if (type === 'ccaa') { const ps = GEO.provsOfCcaa(id); if (ps.length === 1) return entrar('prov', ps[0].id); }
+      if (type === 'prov') { const ms = GEO.munsOfProv(id); if (ms.length === 1) return goTo('mun', ms[0].id); }
+      goTo(type, id);
     }
 
-    map.on('zoomend', draw);
-    map.on('moveend', () => onChange && onChange(state()));
+    map.on('moveend', () => {
+      volando = false;
+      const s = state(), d = donde();
+      if (pintado !== [s.level, d.ccaa && d.ccaa.id, d.prov && d.prov.id, s.level === 'points' ? map.getZoom() : ''].join()) draw();
+      onChange && onChange(s);
+    });
     // Pulsación larga (0,8 s) a zoom de calle: denunciar en ese punto.
     map.on('mousedown touchstart', e => {
       if (map.getZoom() < 14 || !e.latlng) return;
@@ -401,10 +444,15 @@ const MapView = (() => {
       if (t && Math.hypot(t.clientX - pressStart[0], t.clientY - pressStart[1]) > 8) cancel();
     });
 
+    // El panel cambia de alto según la zona: el mapa se ajusta solo.
+    const ajustar = () => map._loaded && map.invalidateSize({ animate: false });
+    const tam = new ResizeObserver(() => { if (volando) map.once('moveend', () => setTimeout(ajustar, 0)); else requestAnimationFrame(ajustar); });
+    tam.observe(el);
     espana.verEspana({ animate: false });
     draw();
     return {
-      map, goTo, state, visibleList,
+      map, goTo, entrar, state, donde, visibleList, select,
+      zona: id => el.querySelector('.z-' + id), suelto: id => !!pines.get(id), pin: id => { const m = pines.get(id) || grupos.get(id); return m && m.getElement(); },
       refresh() { draw(); onChange && onChange(state()); },
       zoomIn: () => map.zoomIn(), zoomOut: () => map.zoomOut(),
       locate(onFail) {
@@ -412,38 +460,13 @@ const MapView = (() => {
         navigator.geolocation.getCurrentPosition(p => map.setView([p.coords.latitude, p.coords.longitude], 15),
           () => onFail && onFail(), { enableHighAccuracy: true, timeout: 10000 });
       },
-      destroy: () => map.remove()
+      destroy: () => { tam.disconnect(); map.remove(); }
     };
-  }
-
-  /* ════════ Portada: solo comunidades con capa de color y contador ════════ */
-  function mini(el, { reports, onZone }) {
-    const map = L.map(el, { zoomControl: false, attributionControl: false, dragging: false, scrollWheelZoom: false,
-      doubleClickZoom: false, boxZoom: false, keyboard: false, touchZoom: false, zoomSnap: 0.25 });
-    const groups = {};
-    reports().forEach(r => { const id = zoneOf(r, 'ccaa'); if (id) (groups[id] = groups[id] || []).push(r); });
-    L.geoJSON(GEO.ccaaFeatures(), {
-      style: f => { const g = groups[String(f.id)]; return g ? majorityStyle(majority(g)) : { ...zoneStyle(false), fillOpacity: 0.08 }; },
-      onEachFeature: (f, l) => {
-        const g = groups[String(f.id)];
-        l.bindTooltip(`${f.properties?.name || ''}${g ? ' · ' + plural(g.length) : ''}`, { sticky: true, className: 'geo-tip' });
-        l.on('click', () => onZone && onZone('ccaa', String(f.id)));
-      }
-    }).addTo(map);
-    Object.entries(groups).forEach(([id, g]) => {
-      const c = centroid('ccaa', id); if (!c) return;
-      L.marker(c, { icon: countIcon(g.length, majority(g)), keyboard: false, title: plural(g.length) })
-        .on('click', () => onZone && onZone('ccaa', id)).addTo(map);
-    });
-    const recuadro = canarias(deCanarias(reports), () => onZone && onZone('ccaa', CAN)).addTo(map);
-    const fitIt = () => { map.invalidateSize(); map.fitBounds([[FRANJA, -9.6], SPAIN[1]], { paddingTopLeft: [6, 6], paddingBottomRight: [6, altoRecuadro(recuadro.getContainer())] }); };
-    fitIt(); setTimeout(fitIt, 60);
-    return { map, groups, destroy: () => map.remove() };
   }
 
   /* ════════ Colocar el pin (común a picker y confirm) ════════ */
   const PIN_ICON = () => L.divIcon({ className: 'loc-pin', iconSize: [44, 56], iconAnchor: [22, 54],
-    html: '<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1C6 1 2 5.3 2 11c0 7.5 10 18 10 18s10-10.5 10-18C22 5.3 18 1 12 1z" fill="#c2410c" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="11" r="3.6" fill="#fff"/></svg>' });
+    html: '<svg viewBox="0 0 24 30" aria-hidden="true"><path d="M12 1C6 1 2 5.3 2 11c0 7.5 10 18 10 18s10-10.5 10-18C22 5.3 18 1 12 1z" fill="#3563f0" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="11" r="3.6" fill="#fff"/></svg>' });
   const newPin = ll => L.marker(ll, { icon: PIN_ICON(), interactive: false, keyboard: false });
 
   /* Lupa: copia ampliada de lo que ya se ve en el mapa (no descarga teselas), por encima del dedo. */
@@ -600,7 +623,8 @@ const MapView = (() => {
     const map = L.map(el, { zoomControl: true, minZoom: 15, maxZoom: 19, doubleClickZoom: false, tapHold: false });
     tiles(map);
     map.setView(origin, 19);
-    L.circle(origin, { radius, color: '#c2410c', weight: 2, dashArray: '4 4', fillOpacity: 0.08, interactive: false }).addTo(map);
+    el.classList.add('calles');
+    L.circle(origin, { radius, color: '#3563f0', weight: 2, dashArray: '4 4', fillOpacity: 0.08, interactive: false }).addTo(map);
     const pin = newPin(origin).addTo(map);
     let pos = origin;
     const clamp = ll => {
@@ -637,11 +661,12 @@ const MapView = (() => {
     const p = posOf(r);
     const map = L.map(el, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false });
     tiles(map);
-    if (p) { map.setView(p, r.coords ? 16 : 13); L.marker(p, { icon: pointIcon(r.status), interactive: false, keyboard: false }).addTo(map); }
+    el.classList.add('calles');
+    if (p) { map.setView(p, r.coords ? 16 : 13); L.marker(p, { icon: pinIcon(r.status), interactive: false, keyboard: false }).addTo(map); }
     else map.fitBounds(SPAIN);
     setTimeout(() => map.invalidateSize(), 60);
     return { map, destroy: () => map.remove() };
   }
 
-  return { explore, mini, picker, confirm, single };
+  return { explore, gota, picker, confirm, single };
 })();

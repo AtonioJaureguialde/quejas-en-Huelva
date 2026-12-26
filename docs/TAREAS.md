@@ -22,6 +22,8 @@ Una tarea = una rama = un PR. Se marca `[x]` al fusionar. Orden: limpiar → red
 - [ ] **14. Astro + backend (Supabase recomendado).** Login real, moderación, fotos sin EXIF, notificaciones, SEO por zona, bot de X, monetización. Geocodificación inversa (calle y barrio a partir del GPS): hoy usa el Nominatim público de OpenStreetMap desde el navegador (máx. 1 petición/s); en producción, instancia propia o proveedor de pago. Ver `SECURITY.md`.
 
 ## Tareas del propietario
+- [ ] Colaborar: sistema de pago y en qué se gasta el dinero (`js/vista-textos.js`). Hasta entonces el botón avisa de que aún no se puede donar.
+- [ ] Rediseño: falta el panel «Revisar» y los colores del correo de avisos (hay que volver a subir `avisos-correo`).
 - [ ] Redes sociales: pasar las URL reales (se muestran en el pie al añadirlas en `SOCIAL`, `js/views.js`).
 - [ ] "Sobre nosotros": explicar la financiación.
 - [ ] Revocar el token de GitHub pegado en el chat.
