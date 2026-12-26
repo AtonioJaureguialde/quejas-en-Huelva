@@ -16,31 +16,11 @@ const UI = {
   /* Con título automático, las listas enseñan también el principio de la descripción: es lo que distingue una de otra. */
   extracto(r) { return r.desc && esTituloAuto(r.titulo) ? `<span class="extracto">${esc(r.desc)}</span>` : ''; },
   place(r) { return esc(r.localidad ? `${r.localidad}, ${r.municipio}` : r.municipio); },
-  card(r) {
-    const cat = getCat(r.cat);
-    return `<a class="card" href="#/incidencia/${esc(r.id)}">
-      ${r.foto ? UI.media(r) : `<div class="card-media" data-cat="${esc(cat.id)}" aria-hidden="true">${icon(cat.icon)}</div>`}
-      <div class="card-body">
-        <div class="card-top">${UI.badge(r.status)}<span class="card-cat">${esc(cat.label)}</span></div>
-        <h3 class="card-title">${esc(r.titulo)}</h3>${UI.extracto(r)}
-        <div class="card-meta">${UI.place(r)} · ${esc(relativeTime(r.createdAt))} · <strong>${r.apoyos || 0} apoyos</strong></div>
-      </div></a>`;
-  },
   rowCard(r, extra = '') {
     return `<a class="row-card" href="#/incidencia/${esc(r.id)}">
       <div class="thumb">${r.foto ? `<img src="${esc(r.foto)}" alt="">` : icon(getCat(r.cat).icon)}</div>
       <div class="col">${UI.badge(r.status)}<h3>${esc(r.titulo)}</h3>${UI.extracto(r)}
       <div class="meta">${UI.place(r)} · ${r.apoyos || 0} apoyos${extra}</div></div></a>`;
-  },
-  listItem(r) {
-    const cat = getCat(r.cat);
-    return `<li><a class="list-item" href="#/incidencia/${esc(r.id)}">
-      <span class="dot ${esc(r.status)}" aria-hidden="true"></span>
-      <span><strong>${esc(r.titulo)}</strong>${UI.extracto(r)}
-      <span class="meta">${esc(ESTADOS[r.status]?.label)} · ${esc(cat.label)} · ${UI.place(r)} · ${r.apoyos || 0} apoyos</span></span></a></li>`;
-  },
-  legend() {
-    return ['abierta', 'proceso', 'resuelta'].map(s => `<span>${legendDot(s)}${ESTADOS[s].label}</span>`).join('');
   },
   avatar(u, cls = '') {
     return `<span class="avatar ${cls}" style="background:${esc(u.bg)};color:${esc(u.fg)}" aria-hidden="true">${esc(u.initials)}</span>`;
@@ -53,11 +33,6 @@ const UI = {
       <label class="sr-only" for="${id}">${esc(label)}</label>
       <input id="${id}" type="search" role="combobox" aria-autocomplete="list" autocomplete="off" placeholder="${esc(placeholder)}" aria-controls="${id}-list" aria-expanded="false">
       <div class="suggest" id="${id}-list" role="listbox" aria-label="Sugerencias"></div></div>`;
-  },
-  crumbsHTML(items) {
-    return items.map((it, i) => i === items.length - 1
-      ? `<span aria-current="page">${esc(it.label)}</span>`
-      : `${it.href ? `<a href="${it.href}">${esc(it.label)}</a>` : `<button type="button" data-up="${it.up}">${esc(it.label)}</button>`}<span class="sep" aria-hidden="true">›</span>`).join('');
   }
 };
 

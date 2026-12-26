@@ -19,7 +19,7 @@
       const hay = f.estado || f.cat || f.zona, n = list.length;
       $('inc-count').textContent = `${n} incidencia${n !== 1 ? 's' : ''}${Backend.activo ? '' : ' de ejemplo'}${f.zona ? ' en ' + zoneName(f.zona) : ''}`;
       $('inc-limpia').hidden = !hay;
-      $('inc-results').innerHTML = n ? UI.rejilla(list, { grande: !hay && f.orden === 'apoyos' && n > 2 })
+      $('inc-results').innerHTML = n ? UI.rejilla(list, { grande: !hay && f.orden === 'apoyos' && n > 2, tag: 'h2' })
         : UI.nada('Aquí no hay nada, de momento', hay ? 'Prueba con otro filtro o denuncia tú lo que has visto.' : 'Sé la primera persona en denunciar algo.', '<a class="btn btn-primary btn-lg" href="#/denunciar">Denunciar</a>');
       document.querySelectorAll('[data-cat-f]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.catF === f.cat)));
       document.querySelectorAll('[data-estado]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.estado === f.estado)));
@@ -96,7 +96,7 @@
         ${publica ? `<section class="seg5" aria-labelledby="sg"><h2 id="sg">Cómo va</h2><ol role="list">${PANELES.map(([s, l], j) => {
           const hecho = j <= va;
           return `<li class="ep ep${j} ${hecho ? 'hec' : 'fal'}">${DIB.paneles[j]}<div><h3>${l}</h3><p>${hecho ? esc(hist[s] || !j ? fmtDate(hist[s] || r.createdAt) : 'Hecho') : 'Pendiente'}</p></div></li>`; }).join('')}</ol></section>` : ''}
-        <section class="dos"><div class="don"><h2>Dónde está</h2><div class="dma" id="detail-map" role="img" aria-label="Mapa: ${esc([r.dir, r.municipio].filter(Boolean).join(', '))}"></div>
+        <section class="dos"><div class="don"><h2>Dónde está</h2><div class="dma" id="detail-map" role="region" aria-label="Mapa: ${esc([r.dir, r.municipio].filter(Boolean).join(', '))}"></div>
             ${ch ? `<a class="lnk" href="#/mapa/${zoneSlugPath('mun', r.munId)}">Ver en el mapa</a>` : ''}</div>
           ${publica ? `<div class="coms"><h2>Qué dicen los vecinos</h2>
             ${comments.length ? `<ul class="cl" role="list">${comments.map(c => { const cu = publicUser(c.uid); return `<li><span class="av" style="background:${esc(cu.bg)};color:${esc(cu.fg)}" aria-hidden="true">${esc(cu.initials)}</span><div><b>${esc(cu.apodo)}</b> <small>${esc(relativeTime(c.createdAt))}</small>${c.pendiente ? '<span class="enr">En revisión, solo lo ves tú</span>' : ''}<p>${esc(c.text)}</p></div></li>`; }).join('')}</ul>` : '<p>Todavía no hay comentarios. Cuenta cómo te afecta.</p>'}

@@ -9,7 +9,7 @@ Pedida por Antonio el 25-12-2026: el vecino hace la foto y la IA elige la catego
 4. **Repaso**: foto, texto, categoría y mapa, todo ya relleno y corregible. Un toque y se envía.
 5. **Moderación**: pasa por la función «moderar» como cualquier denuncia. Con la moderación en «Activa» se publica sola en segundos; si no, espera en «Revisar».
 
-El formulario clásico sigue en «Prefiero rellenarla yo».
+El formulario a mano sigue disponible desde la primera pantalla.
 
 | Si… | Qué pasa |
 |---|---|
@@ -26,6 +26,8 @@ A la IA **solo va la foto**: ni quién es, ni calle, ni coordenadas. Se pide a O
 
 ## Encendido y límites
 «Revisar» › IA › «Denuncia con una foto»: apagada, solo equipo o activa. Límites en `interno.ajustes`, en 24 horas: 300 en total (`denuncia_auto_dia`) y 15 por vecino (`denuncia_auto_vecino`). Los fallos también cuentan.
+
+**Textos de la web.** La portada, el tutorial y las páginas de texto solo hablan de la IA a quien puede usarla. Al abrirla a todos, cambiar `ABIERTA` a `true` en `js/denuncia-auto.js` para que lo vean también las visitas sin cuenta.
 
 ## Ponerla en marcha
 1. Supabase › SQL Editor: ejecutar `supabase/migrations/20261226000001_denuncia_auto.sql` (se puede repetir).

@@ -244,7 +244,7 @@ const Cuentas = (() => {
             paso = n; f.hidden = n === 3;
             document.querySelectorAll('[data-p]').forEach(x => { x.hidden = +x.dataset.p !== n; });
             arte.className = 'art' + (n === 2 ? ' cnt' : '');
-            arte.style.setProperty('--ab', ['#FFC83D', '#3563F0', '#FF8E78'][n - 1]);
+            arte.style.setProperty('--ab', ['#FFC83D', '#3563F0', '#BFD0FF'][n - 1]);
             arte.innerHTML = [DIB.puertaAlta, UI.carnet(), DIB.sobre][n - 1];
             if (n === 2) document.getElementById('r-apodo').dispatchEvent(new Event('input'));
             window.scrollTo(0, 0);
@@ -306,7 +306,7 @@ const Cuentas = (() => {
     return {
       title: 'Recuperar la contraseña · DenunciaTuCalle',
       bodyClass: 'no-footer',
-      html: UI.acceso({ arte: DIB.sobre, ab: '#FF8E78', cuerpo: `<form id="f-rec" novalidate data-p="1"><h1 class="dh">¿No recuerdas la contraseña?</h1><p class="dp">Te mandamos un enlace para poner otra.</p>${avisoError('c-err')}
+      html: UI.acceso({ arte: DIB.sobre, ab: '#BFD0FF', cuerpo: `<form id="f-rec" novalidate data-p="1"><h1 class="dh">¿No recuerdas la contraseña?</h1><p class="dp">Te mandamos un enlace para poner otra.</p>${avisoError('c-err')}
           ${UI.campo('c-mail', 'Correo', 'type="email" maxlength="254" autocomplete="email" inputmode="email"')}
           <div class="bts"><button class="btn btn-primary btn-lg" type="submit">Enviar enlace</button></div><a class="lnk" href="#/entrar">Volver</a></form>
         <div data-p="2" id="c-hecho" hidden tabindex="-1"><h1 class="dh">Mira tu correo</h1><p class="dp">Si hay una cuenta con ese correo, te llegará un enlace en unos minutos. Ábrelo en este mismo navegador.</p>
