@@ -111,7 +111,7 @@
       </div></section>
 
       <section class="psos" aria-labelledby="pas-t"><h2 class="t2" id="pas-t">De la foto al arreglo</h2>
-        <ol class="pans" role="list">${pasos.map(([t, d, bg, c], i) => `<li class="pan${i ? '' : ' on'}" style="background:${bg};color:${c};--fa:${c}">${DIB.pasos[i]}<span class="num d-num" aria-hidden="true">${i + 1}</span><span class="d-pt" aria-hidden="true">${t}</span>
+        <ol class="pans pila" role="list">${pasos.map(([t, d, bg, c], i) => `<li class="pan${i ? '' : ' on'}" style="background:${bg};color:${c};--fa:${c}">${DIB.pasos[i]}<span class="num d-num" aria-hidden="true">${i + 1}</span><span class="d-pt" aria-hidden="true">${t}</span>
           <div class="ptx"><h3>${t}</h3><p>${d}</p></div><button type="button" class="pbt" aria-expanded="${!i}" aria-label="Paso ${i + 1}: ${t}" style="--fo:${c}"></button></li>`).join('')}</ol></section>
 
       <section class="map azul" aria-labelledby="map-t"><div>
@@ -143,9 +143,14 @@
           $('ini-movil').innerHTML = movil(b.dataset.ej);
         }; });
 
-        const pans = qa('.pan');
+        const pans = qa('.pan'), enPila = matchMedia('(max-width: 760px) and (orientation: portrait)');
         const abrir = p => pans.forEach(x => { x.classList.toggle('on', x === p); x.querySelector('.pbt').setAttribute('aria-expanded', String(x === p)); });
-        pans.forEach(p => { p.onmouseenter = p.querySelector('.pbt').onclick = () => { if (!p.classList.contains('on')) abrir(p); }; });
+        pans.forEach(p => { p.onmouseenter = p.querySelector('.pbt').onclick = () => { if (!enPila.matches && !p.classList.contains('on')) abrir(p); }; });
+        // En el móvil los cuatro pasos van abiertos, uno por pantalla; en pantallas anchas se abre uno cada vez.
+        const colocar = () => { if (enPila.matches) pans.forEach(p => p.classList.add('on')); else abrir(pans[0]); };
+        colocar(); enPila.addEventListener('change', colocar);
+        App.track({ destroy: () => enPila.removeEventListener('change', colocar) });
+        UI.solapar(root.querySelector('.pans'), '.pan');
 
         montarMapa(root, all);
         bindPlaceSearch('ini-q', r => App.go('#/mapa/' + zoneSlugPath(r.type, r.id)));

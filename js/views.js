@@ -134,6 +134,17 @@ UI.formModerar = (tipo, id, titulo) => `<form class="stack mod-form" style="gap:
 UI.fotoCheck = r => (!r.fotoCheck ? '' : r.fotoCheck.metros == null
   ? `<div class="notice warn">${icon('alert')}<span>Foto sin ubicación comprobada: no llevaba datos de dónde se hizo. Mira si encaja con el lugar.</span></div>`
   : `<p class="photo-ok">${icon('check')}<span>Foto ${r.fotoCheck.origen === 'camara' ? 'hecha en el momento' : 'de la galería'}, a ${Fotos.texto(r.fotoCheck.metros)} del punto.</span></p>`);
+/* En el móvil cada bloque se queda fijo y el siguiente le pasa por encima (css: «.pila»). Si alguno no cabe entero (letra grande), se desplazan como siempre. */
+UI.solapar = (pila, bloques) => {
+  const medir = () => {
+    pila.classList.add('solapa');
+    const alto = Math.max(...[...pila.querySelectorAll(bloques)].map(b => b.offsetHeight)), hueco = innerHeight - document.querySelector('.site-header').offsetHeight;
+    pila.classList.toggle('solapa', alto <= hueco + 1);
+  };
+  medir(); addEventListener('resize', medir);
+  App.track({ destroy: () => removeEventListener('resize', medir) });
+};
+
 UI.moderacion = (r, coms) => `<section class="side-card" aria-labelledby="mod-t"><h2 id="mod-t">Moderación</h2>
     ${r.status === 'revision' ? `<p class="muted">Denuncia en revisión. Comprueba que no haya caras, matrículas ni datos personales.</p>${UI.fotoCheck(r)}${UI.formModerar('inc', r.id, r.titulo)}` : ''}
     ${coms.map(c => `<div class="stack" style="gap:8px;border-top:1px solid var(--line);padding-top:12px"><p><strong>${esc(c.autor)}</strong> <span class="muted">· comentario en revisión</span><br>${esc(c.texto)}</p>${UI.formModerar('com', c.id, 'comentario de ' + c.autor)}</div>`).join('')}

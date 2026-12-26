@@ -1133,6 +1133,7 @@
 .dz .ptx h3 { margin: 0; color: inherit; font-size: clamp(30px, 3vw, 42px); line-height: 1.05; }
 .dz .ptx p { margin: 10px 0 0; font-size: 19px; line-height: 1.4; }
 .dz .map > div { display: flex; flex-direction: column; gap: 20px; position: relative; z-index: 2; min-width: 0; }
+.dz .map .esp { animation-delay: .1s; }
 .dz .map h2 { color: #fff; }
 .dz .map p { margin: 0; font-size: 20px; }
 .dz .map .searchbox { max-width: 440px; min-height: 56px; background: #fff; border-color: #fff; color: #0b1440; }
@@ -1207,7 +1208,7 @@
   .dz .hte > .muda { margin: 30px 0 50px; }
 }
 
-/* Cómo funciona en el móvil: cada bloque ocupa la pantalla y el siguiente le pasa por encima. */
+/* Cómo funciona y los pasos de la portada en el móvil: cada bloque ocupa la pantalla y el siguiente le pasa por encima. */
 @media (max-width: 760px) and (orientation: portrait) {
   .dz .pila { --alto: calc(100vh - var(--header-h)); --alto: calc(100svh - var(--header-h)); --pie: calc(var(--bnav-h) + env(safe-area-inset-bottom)); }
   .dz .pila .hte { min-height: calc(var(--alto) - 58px); padding-bottom: var(--pie); box-sizing: border-box; grid-template-rows: auto 1fr; }
@@ -1220,8 +1221,15 @@
   .dz .pila .pfd svg { left: auto; right: auto; bottom: auto; width: 100%; margin: 0; height: auto; max-height: 40svh; transform: none; }
   .dz .pila .pfd { overflow: visible; }
   .dz .pila .pfi { overflow: hidden; }
-  .dz .pila.solapa :is(.hte, .pfi) { position: sticky; top: var(--header-h); }
-  .dz .pila.solapa .pfi { border-radius: 28px 28px 0 0; }
+  .dz .pans.pila { display: block; height: auto; overflow: visible; }
+  .dz .pans .pan { min-height: var(--alto); box-sizing: border-box; padding: 20px 20px calc(var(--pie) + 24px); display: grid; grid-template: 1fr auto / auto 1fr; gap: 18px 16px; align-items: center; }
+  .dz .pans .pan .esc { position: static; grid-column: 1 / -1; width: 100%; margin: 0; max-height: 44svh; transform: none; }
+  .dz .pans .pan .d-num { position: static; width: auto; transform: none; font-size: 64px; line-height: .9; align-self: start; }
+  .dz .pans .pan .ptx { position: static; width: auto; }
+  .dz .pans .ptx h3 { font-size: 34px; }
+  .dz .pans .pbt { display: none; }
+  .dz .pila.solapa :is(.hte, .pfi, .pan) { position: sticky; top: var(--header-h); }
+  .dz .pila.solapa :is(.pfi, .pan) { border-radius: 28px 28px 0 0; }
 }
 
 /* ── Mapa ── */

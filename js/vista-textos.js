@@ -80,15 +80,7 @@
         const pintar = () => { const p = muda.classList.contains('pau'); boton.setAttribute('aria-label', p ? 'Seguir animación' : 'Parar animación'); boton.innerHTML = icon(p ? 'play' : 'pausa'); };
         boton.onclick = () => { muda.classList.toggle('pau'); pintar(); };
         pintar();
-        // En el móvil cada bloque se queda fijo y el siguiente le pasa por encima. Si alguno no cabe entero (letra grande), se desplazan como siempre.
-        const pila = document.getElementById('cf-pila'), bloques = [...pila.querySelectorAll('.hte, .pfi')];
-        const medir = () => {
-          pila.classList.add('solapa');
-          const alto = Math.max(...bloques.map(b => b.offsetHeight)), hueco = innerHeight - document.querySelector('.site-header').offsetHeight;
-          pila.classList.toggle('solapa', alto <= hueco + 1);
-        };
-        medir(); addEventListener('resize', medir);
-        App.track({ destroy: () => removeEventListener('resize', medir) });
+        UI.solapar(document.getElementById('cf-pila'), '.hte, .pfi');
       }
     };
   };
