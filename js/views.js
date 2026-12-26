@@ -121,8 +121,8 @@ const MOTIVOS = {
   spam: 'es publicidad o spam', duplicada: 'ya estaba denunciada', fuera_de_ambito: 'no es un problema del espacio público',
   ilegal: 'tiene contenido ilegal', otro: 'otro motivo'
 };
-UI.formModerar = (tipo, id, titulo) => `<form class="stack mod-form" style="gap:10px" data-tipo="${tipo}" data-id="${esc(id)}" aria-label="Revisar ${esc(titulo)}">
-    <div class="mod-btns"><button type="button" class="btn btn-primary" data-pub="1">Publicar</button>
+UI.formModerar = (tipo, id, titulo) => `<form class="stack mod-form" style="gap:10px" data-tipo="${tipo}" data-id="${esc(id)}">
+    <div class="mod-btns" role="group" aria-label="Revisar ${esc(titulo)}"><button type="button" class="btn btn-primary" data-pub="1">Publicar</button>
       <button type="button" class="btn btn-secondary" data-pub="0" aria-expanded="false">No publicar</button></div>
     <div class="stack mod-no" style="gap:10px" hidden>
       <div class="field"><label for="mm-${tipo}-${esc(id)}">Motivo</label>
@@ -207,7 +207,7 @@ UI.modPublicada = r => {
   const id = esc(r.id);
   return `<li class="mod-pub">${UI.rowCard(r, ` · ${esc(publicName(r.uid))}`)}
     <details><summary aria-label="Retirar: ${esc(r.titulo)}">Retirar</summary>
-      <form class="stack ret-form" data-id="${id}" style="gap:10px" aria-label="Retirar ${esc(r.titulo)}">
+      <form class="stack ret-form" data-id="${id}" style="gap:10px">
         <div class="field"><label class="label" for="rm-${id}">Motivo</label>
           <select class="input" id="rm-${id}">${Object.entries(MOTIVOS).filter(([k]) => k !== 'duplicada').map(([k, v]) => `<option value="${k}">${esc(v.charAt(0).toUpperCase() + v.slice(1))}</option>`).join('')}</select></div>
         <div class="field"><label class="label" for="rx-${id}">Explicación para el vecino</label>

@@ -254,7 +254,7 @@ const MapView = (() => {
     const map = L.map(el, { zoomControl: false, minZoom: 4, maxZoom: 19 });
     const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let last = { level: 'ccaa', ccaa: null, prov: null, mun: null };
-    let focus = null, elegida = null, volando = false, pintado = '', pines = new Map();
+    let focus = null, elegida = null, volando = false, pintado = '', pines = new Map(), grupos = new Map();
     let pressTimer = null, pressStart = null;
     const espana = soloEspana(map, deCanarias(reports), () => goTo('ccaa', CAN), { cerca: CALLES, nombresDe, enZona: () => !!focus });
     const zones = L.layerGroup().addTo(map);
@@ -289,7 +289,7 @@ const MapView = (() => {
 
     function draw() {
       const lvl = nivel(), s = donde();
-      zones.clearLayers(); marks.clearLayers(); pines = new Map();
+      zones.clearLayers(); marks.clearLayers(); pines = new Map(); grupos = new Map();
       pintado = [lvl, s.ccaa && s.ccaa.id, s.prov && s.prov.id, lvl === 'points' ? map.getZoom() : ''].join();
       espana.pintar();
       const list = reports(), pins = new Map();
@@ -338,6 +338,7 @@ const MapView = (() => {
         if (map.getZoom() >= 18 || b.getNorthEast().equals(b.getSouthWest())) m.bindPopup(popupList(items));
         else m.on('click', () => fit(b.pad(0.4), 19));
         m.addTo(marks);
+        items.forEach(x => grupos.set(x.id, m));
       });
       marcar();
     }
@@ -394,7 +395,11 @@ const MapView = (() => {
       // El foco se fija antes de mover: sin animación, 'moveend' llega dentro de fitBounds.
       const z = Math.max(min, Math.min(max, map.getBoundsZoom(b, false, L.point(48, 48))));
       focus = { type, id, zoom: z - 0.01 };
-      const c = type === 'mun' && z === min ? insidePoint(id, b) || b.getCenter() : map.unproject(map.project(b.getSouthWest(), z).add(map.project(b.getNorthEast(), z)).divideBy(2), z);
+      let c = type === 'mun' && z === min ? insidePoint(id, b) || b.getCenter() : map.unproject(map.project(b.getSouthWest(), z).add(map.project(b.getNorthEast(), z)).divideBy(2), z);
+      if (type === 'mun') {   // si no cabe entero (Madrid, un móvil bajo), se abre donde haya alguna incidencia
+        const pc = map.project(c, z), t = map.getSize(), ps = reports().filter(r => r.munId === id).map(posOf).filter(Boolean).map(p => ({ p, d: map.project(p, z).subtract(pc) }));
+        if (ps.length && !ps.some(({ d }) => Math.abs(d.x) < t.x * .4 && Math.abs(d.y) < Math.min(t.y * .3, 95))) c = L.latLng(ps.sort((x, y) => Math.hypot(x.d.x, x.d.y) - Math.hypot(y.d.x, y.d.y))[0].p);
+      }
       espana.limitar(c, z);
       // El vuelo lleva de una zona a otra a la vista; entre la península y Canarias se salta.
       if (ya || quieto || !map._loaded || (c.lat < 31) !== (map.getCenter().lat < 31)) map.setView(c, z, { animate: false });
@@ -441,13 +446,13 @@ const MapView = (() => {
 
     // El panel cambia de alto según la zona: el mapa se ajusta solo.
     const ajustar = () => map._loaded && map.invalidateSize({ animate: false });
-    const tam = new ResizeObserver(() => { if (volando) map.once('moveend', () => setTimeout(ajustar, 0)); else ajustar(); });
+    const tam = new ResizeObserver(() => { if (volando) map.once('moveend', () => setTimeout(ajustar, 0)); else requestAnimationFrame(ajustar); });
     tam.observe(el);
     espana.verEspana({ animate: false });
     draw();
     return {
       map, goTo, entrar, state, donde, visibleList, select,
-      zona: id => el.querySelector('.z-' + id), pin: id => { const m = pines.get(id); return m && m.getElement(); },
+      zona: id => el.querySelector('.z-' + id), suelto: id => !!pines.get(id), pin: id => { const m = pines.get(id) || grupos.get(id); return m && m.getElement(); },
       refresh() { draw(); onChange && onChange(state()); },
       zoomIn: () => map.zoomIn(), zoomOut: () => map.zoomOut(),
       locate(onFail) {

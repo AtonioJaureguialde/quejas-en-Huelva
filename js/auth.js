@@ -112,7 +112,7 @@ const Cuentas = (() => {
         if (sig && /^#\//.test(sig) && sig !== '#/') location.replace(sig);
         else if (deCorreo) location.replace('#/mi-cuenta');           // recién confirmada: a su panel
       }
-      if (deCorreo && App.user) setTimeout(() => App.toast(`Hola, ${App.user.apodo}.`), 400);
+      if (deCorreo && App.user) setTimeout(() => App.user && App.toast(`Hola, ${App.user.apodo}.`), 400);
     } else if (deCorreo && !errUrl) {
       // Confirmada, pero el enlace se abrió en otro navegador (sin la clave de este): a entrar.
       location.replace('#/entrar?confirmada=1');

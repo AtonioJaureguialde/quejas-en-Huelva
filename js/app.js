@@ -95,7 +95,7 @@ const App = (() => {
     const unread = sinLeer();
     document.getElementById('header-actions').innerHTML = user
       ? `<a class="icon-btn" href="#/mi-cuenta/avisos" aria-label="Avisos${unread ? `, ${unread} sin leer` : ''}">${icon('bell')}${unread ? '<span class="notif-dot"></span>' : ''}</a>
-         <a href="#/mi-cuenta/perfil" aria-label="Mi cuenta: ${esc(user.name)}" style="text-decoration:none">${UI.avatar(user)}</a>
+         <a href="#/mi-cuenta/perfil" style="text-decoration:none">${UI.avatar(user)}<span class="sr-only">Mi cuenta: ${esc(user.name)}</span></a>
          <a class="btn btn-primary" href="#/denunciar">${icon('plus')}Denunciar</a>`
       : `<a class="btn btn-ghost" href="#/entrar">Entrar</a><a class="btn btn-primary" href="#/denunciar">${icon('plus')}Denunciar</a>`;
 

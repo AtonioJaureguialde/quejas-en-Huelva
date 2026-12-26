@@ -88,7 +88,7 @@
       const ver = () => { mv.goTo('mun', r.munId); };
       const xs = [{ t: 'Toca tu zona', p: 'El mapa se acerca: comunidad, provincia, municipio y calle.', antes: () => mv.goTo('es'), foco: () => mv.zona('01'), redondo: true }];
       if (r) xs.push(
-        { t: 'Cada punto es una incidencia', p: 'El color y el dibujo dicen cómo va.', extra: leyenda, antes: () => { mv.select(null); ver(); setTimeout(() => mv && mv.map._loaded && !mv.pin(r.id) && mv.map.setView([r.coords[1], r.coords[0]], 17, { animate: false }), 1200); }, foco: () => mv.pin(r.id), redondo: true },
+        { t: 'Cada punto es una incidencia', p: 'El color y el dibujo dicen cómo va.', extra: leyenda, antes: () => { mv.select(null); ver(); setTimeout(() => [17, 19].forEach(z => mv && mv.map._loaded && !mv.suelto(r.id) && mv.map.setView([r.coords[1], r.coords[0]], z, { animate: false })), 1200); }, foco: () => mv.pin(r.id), redondo: true },
         { t: 'Dale tu apoyo', p: 'Si a ti también te afecta, súmate con un toque.', antes: () => mv.select(r.id), foco: () => $('btn-support') });
       xs.push({ t: '¿Ves algo? Hazle una foto', p: DenunciaAuto.anunciada ? 'La IA escribe la denuncia y tú la repasas.' : 'Cuenta qué pasa en una frase y envíala.', antes: () => {}, foco: den, alto: true });
       return xs;
@@ -101,7 +101,7 @@
       document.body.appendChild(dl); dl.showModal();
       const foco = dl.querySelector('.foco'), mano = dl.querySelector('.mano'), tw = dl.querySelector('.tw');
       function medir() {
-        const x = xs[k], e = x.foco(); if (!e) { foco.style.opacity = mano.style.opacity = 0; return; }
+        const x = xs[k], e = x.foco(); dl.firstElementChild.classList.toggle('sin-foco', !e); if (!e) { foco.style.opacity = mano.style.opacity = 0; return; }
         foco.style.opacity = mano.style.opacity = 1;
         const h = e.closest('.hoja'); if (h) h.scrollTop = h.scrollHeight;
         const b = e.getBoundingClientRect(), W = innerWidth, H = innerHeight, l = Math.max(b.width, b.height) + (k ? 44 : 26);
