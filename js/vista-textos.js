@@ -52,6 +52,14 @@
   });
 
   /* ── Cómo funciona ── */
+  // Foto → bocadillo → punto del mapa → arreglo (css/diseno.css, «.muda»). Sin movimiento se ve el final.
+  const paso = (c, d) => `<svg class="mu-${c}" viewBox="0 0 200 140">${d}</svg>`;
+  const MUDA = `<div class="muda" id="cf-muda" aria-hidden="true"><span class="mu-o"></span><span class="mu-o o2"></span><div class="mu-f"></div>
+    ${paso('foto', '<rect width="200" height="140" rx="6" fill="#3563F0"/><path d="M70 140V52q0-18 18-18h40v12" fill="none" stroke="#FFFFFF" stroke-width="9"/><path d="M104 48a24 24 0 0 1 48 0z" fill="#FFC83D"/><path d="M0 128h200v12H0z" fill="#0B1440"/>')}
+    ${paso('texto', '<path d="M30 45h140M30 75h110M30 105h70" stroke="#FFFFFF" stroke-width="13" stroke-linecap="round"/>')}
+    ${paso('punto', '<circle cx="100" cy="70" r="34" fill="#FFC83D"/>')}
+    ${paso('ok', '<path d="M58 72l30 30 56-62" fill="none" stroke="#FFFFFF" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"/>')}</div>
+    <button type="button" class="hpa" id="cf-para"></button>`;
   Views.comoFunciona = () => {
     const ia = DenunciaAuto.anunciada;
     const pasos = [[AZUL, '#fff', 'Haz la foto', ia ? 'Una farola, un bache, lo que veas. La IA lo escribe y tú lo repasas. También puedes hacerlo a mano.' : 'Una farola, un bache, lo que veas. Marca dónde está y cuéntalo en una frase.'],
@@ -63,11 +71,15 @@
     return {
       title: 'Cómo funciona · DenunciaTuCalle',
       desc: 'Cómo denunciar un problema en tu calle, cómo se modera y qué significa cada estado.',
-      html: pagina('como-funciona', '<div class="pila" id="cf-pila">' + cabeza('Cómo funciona', 'De la foto al arreglo, en cuatro pasos.', CIELO, NOCHE, DIB.camino)
+      html: pagina('como-funciona', '<div class="pila" id="cf-pila">' + `<section class="hte hcf" style="background:${MELOCOTON};color:${NOCHE}"><div><h1>Así de fácil es mejorar tu ciudad.</h1><p>Haz tu denuncia y sigue su evolución hasta la resolución.</p></div>${MUDA}</section>`
         + `<ol class="pfs" role="list">${pasos.map(([bg, c, t, d], i) => `<li class="pan on pfi" style="background:${bg};color:${c};--fa:${c}"><div class="pfd">${DIB.pasos[i]}</div><div class="pft"><b aria-hidden="true">${i + 1}</b><h2>${t}</h2><p>${d}</p></div></li>`).join('')}</ol></div>
         <section class="blo"><h2>Qué significa cada estado</h2><ul class="est6" role="list">${estados.map(([s, t]) => `<li>${UI.badge(s)}<p>${t}</p></li>`).join('')}</ul></section>
         <section class="blo sua"><h2>Lo que no publicamos</h2><ul class="nop" role="list">${no.map((t, i) => `<li>${DIB.noPublicamos[i]}<b>${t}</b></li>`).join('')}</ul></section>`),
       mount() {
+        const boton = document.getElementById('cf-para'), muda = document.getElementById('cf-muda');
+        const pintar = () => { const p = muda.classList.contains('pau'); boton.setAttribute('aria-label', p ? 'Seguir animación' : 'Parar animación'); boton.innerHTML = icon(p ? 'play' : 'pausa'); };
+        boton.onclick = () => { muda.classList.toggle('pau'); pintar(); };
+        pintar();
         // En el móvil cada bloque se queda fijo y el siguiente le pasa por encima. Si alguno no cabe entero (letra grande), se desplazan como siempre.
         const pila = document.getElementById('cf-pila'), bloques = [...pila.querySelectorAll('.hte, .pfi')];
         const medir = () => {
