@@ -3,8 +3,8 @@
    UI.pantalla (dibujo a un lado, texto al otro), UI.avisoFoto y UI.montarFoto. */
 
 /* Pantalla partida. `arte` es el dibujo, la foto o el mapa; `pie`, los botones que en el móvil se quedan abajo. */
-UI.pantalla = ({ arte, ab = '', clase = '', claseArte = '', cuerpo, pie = '', form = false, oculto = true }) => `<div class="dz proto">
-  <div class="top"><a class="logo" href="#/" aria-label="DenunciaTuCalle, inicio"><span class="logo-mark">${DIB.logo}</span><span class="logo-text">DenunciaTuCalle</span></a><a class="lnk sal" href="#/">Salir</a></div>
+UI.pantalla = ({ arte, ab = '', clase = '', claseArte = '', cuerpo, pie = '', form = false, oculto = true, barra = true }) => `<div class="dz proto${barra ? '' : ' con-barra'}">
+  ${barra ? `<div class="top"><a class="logo" href="#/" aria-label="DenunciaTuCalle, inicio"><span class="logo-mark">${DIB.logo}</span><span class="logo-text">DenunciaTuCalle</span></a><a class="lnk sal" href="#/">Salir</a></div>` : ''}
   <${form ? 'form id="flow" novalidate' : 'div'} class="scr ${clase}"><div class="art ${claseArte}"${ab ? ` style="--ab:${ab}"` : ''}${oculto ? ' aria-hidden="true"' : ''}>${arte}</div>
     <div class="cuerpo"><div class="cw">${cuerpo}</div>${pie ? `<div class="pie">${pie}</div>` : ''}</div></${form ? 'form' : 'div'}></div>`;
 UI.FLUJO = 'no-footer con-flujo';

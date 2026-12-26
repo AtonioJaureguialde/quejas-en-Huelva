@@ -165,6 +165,14 @@ const Remoto = (() => {
     _reports = _reports.filter(r => r.id !== String(id));
   }
 
+  /* Solo entre abierta, en proceso y resuelta: lo comprueba la base de datos, que también avisa a quien la apoya. */
+  async function cambiarEstado(id, estado) {
+    const { data, error } = await sb().from('incidencias').update({ estado }).eq('id', id).select('id');
+    if (error) throw error;
+    if (!data || !data.length) throw new Error('No se ha podido cambiar el estado');
+    const r = r$(id); r.status = estado; r.historial = (r.historial || []).concat({ status: estado, at: Date.now() });
+  }
+
   function aBlob(dataUrl) {
     const [cab, b64] = dataUrl.split(',');
     const bin = atob(b64), u8 = new Uint8Array(bin.length);
@@ -290,7 +298,7 @@ const Remoto = (() => {
   return {
     refrescarAvisos, leerTodos, avisosPorCorreo,
     get avisos() { return avisos; },
-    cargar: cargarSeguro, motivoBloqueo, apoyar, guardar, comentar, retirar, denunciar, moderarIncidencia, moderarComentario, decisionesDe, avisarFoto, resolverExpulsion,
+    cargar: cargarSeguro, motivoBloqueo, apoyar, guardar, comentar, retirar, cambiarEstado, denunciar, moderarIncidencia, moderarComentario, decisionesDe, avisarFoto, resolverExpulsion,
     get moderador() { return moderador; },
     get expulsiones() { return expulsiones; },
     get comentariosPendientes() { return pendientesComentarios; }

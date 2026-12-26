@@ -143,8 +143,7 @@ const Cuentas = (() => {
   }
 
   /* ── Formularios ── */
-  const campo = (id, label, attrs = '', hint = '') => `<div class="field"><label class="label" for="${id}">${label}</label>
-      <input class="input" id="${id}" ${attrs} aria-describedby="${hint ? id + '-h ' : ''}${id}-e">${hint ? `<span class="hint" id="${id}-h">${hint}</span>` : ''}<p class="error" id="${id}-e" hidden></p></div>`;
+  // Las piezas de las pantallas (UI.campo, UI.quienEres, UI.acceso…) están en js/vista-cuenta.js.
   const avisoError = id => `<p class="error" id="${id}" role="alert" hidden></p>`;
 
   function limpiar(form) {
@@ -171,33 +170,20 @@ const Cuentas = (() => {
   }
   const correoValido = c => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(c);
 
-  // Nombre, apellidos, apodo, municipio, color y casilla de edad: registro y «Completa tu perfil».
-  function camposPerfil(px, v = {}) {
-    return `<p class="muted" style="font-size:15px">Aquí todo el mundo da la cara: tu nombre y apellidos son obligatorios, pero <strong>no se publican</strong>. En público solo se ve tu apodo.</p>
-      ${campo(px + '-name', 'Nombre', `maxlength="60" autocomplete="given-name" placeholder="Ej.: Lucía" value="${esc(v.nombre || '')}"`)}
-      ${campo(px + '-ape', 'Apellidos', `maxlength="80" autocomplete="family-name" placeholder="Ej.: Fernández Ruiz" value="${esc(v.apellidos || '')}"`)}
-      ${campo(px + '-apodo', 'Apodo <span class="hint">(lo único que se verá en público)</span>', 'maxlength="30" autocomplete="nickname" placeholder="Ej.: LuciaDeTriana"', 'De 3 a 30 letras, números, espacios, puntos o guiones. No uses tu correo.')}
-      <div class="field"><span class="label" id="${px}-geo-l">Tu municipio <span class="hint">(para mostrarte lo que pasa cerca)</span></span><div class="geo-picker" id="${px}-geo" role="group" aria-labelledby="${px}-geo-l"></div></div>
-      <fieldset class="field" style="border:0;padding:0;margin:0"><legend class="label" style="margin-bottom:8px">Color de tu avatar</legend>
-        <div class="swatches">${AVATAR_PALETTES.map((p, i) => `<label class="swatch" style="background:${p.bg};color:${p.fg}"><input type="radio" name="${px}-pal" value="${i}"${i === 0 ? ' checked' : ''}><span class="sr-only">Color ${i + 1}</span>Aa</label>`).join('')}</div>
-      </fieldset>`;
-  }
-  const casillaEdad = px => `<div class="field"><label class="check" for="${px}-ok"><input type="checkbox" id="${px}-ok" aria-describedby="${px}-ok-e"><span>Tengo ${LEGAL.EDAD} años o más y acepto las <a href="#/condiciones">condiciones de uso</a>.</span></label><p class="error" id="${px}-ok-e" hidden></p></div>`;
-  const textoLegal = `<p class="legal-basic"><strong>Protección de datos.</strong> Responsable: ${LEGAL.TITULAR}. Finalidad: gestionar tu cuenta y tus denuncias. Base legal: las condiciones de uso. No cedemos tus datos salvo obligación legal. Puedes acceder, corregir y borrar tus datos, entre otros derechos. Más información en la <a href="#/privacidad">política de privacidad</a>.</p>`;
-
   // Comprueba los campos del perfil (y el apodo en el servidor). Devuelve los datos o null.
   async function leerPerfil(px, excepto) {
     const val = id => document.getElementById(px + id).value.trim();
     const nombre = val('-name'), apellidos = val('-ape'), apodo = val('-apodo');
-    if (nombre.length < 2) return fallo(px + '-name', 'Escribe tu nombre (al menos 2 letras).');
+    const mal = Views.apodoError(apodo, null, true);
+    if (mal) return fallo(px + '-apodo', mal);
+    if (nombre.length < 2) return fallo(px + '-name', 'Escribe tu nombre.');
     if (apellidos.length < 2) return fallo(px + '-ape', 'Escribe tus apellidos. No se publican.');
-    if (!APODO_RE.test(apodo)) return fallo(px + '-apodo', 'El apodo debe tener de 3 a 30 letras, números, espacios, puntos o guiones (sin @).');
+    const g = UI.leerMunicipio(px);
+    if (g === undefined) return null;
     const { data: libre, error } = await sb().rpc('apodo_disponible', { p_apodo: apodo, p_excepto: excepto || null });
     if (error) throw error;
     if (!libre) return fallo(px + '-apodo', 'Ese apodo ya lo usa otra persona. Prueba con otro.');
-    const g = GeoPicker.get(px) || {};
-    const color = +((document.querySelector(`input[name=${px}-pal]:checked`) || {}).value || 0);
-    return { nombre, apellidos, apodo, municipio_id: g.munId || null, color };
+    return { nombre, apellidos, apodo, municipio_id: g ? g.munId : null, color: UI.colorDe(apodo) };
   }
   function leerEdad(px) {
     const ok = document.getElementById(px + '-ok');
@@ -217,74 +203,82 @@ const Cuentas = (() => {
     if (App.user) { App.go(query.next || '#/mi-cuenta'); return null; }
     if (pendiente) { App.go('#/completar-perfil'); return null; }
     const sig = query.next || '#/mi-cuenta';
-    const crear = !!query.crear;
-    const sigQ = encodeURIComponent(sig);
+    const crear = !!query.crear, sigQ = encodeURIComponent(sig);
+    const google = `<div id="con-google" class="bts" style="display:none"><button type="button" class="btn btn-lg d-seg" id="btn-google">Continuar con Google</button><p class="dp peq">O con tu correo:</p></div>`;
+    const correo = 'type="email" maxlength="254" autocomplete="email" inputmode="email"';
     return {
-      title: (crear ? 'Crear cuenta' : 'Entrar') + ' · DenunciaTuCalle',
-      html: `<div class="wrap"><div class="auth">
-        <header class="stack" style="gap:8px"><h1 style="font-size:34px">${crear ? 'Crear cuenta' : 'Entrar'}</h1>
-          <p class="muted">Necesitas una cuenta para denunciar, apoyar y comentar.</p></header>
-        ${query.confirmada ? `<div class="notice" role="status">${icon('check')}<span><strong>Tu cuenta está confirmada.</strong> Entra con tu correo y tu contraseña.</span></div>`
-          : `<div class="notice">${icon('info')}<span><strong>Beta privada.</strong> De momento solo pueden crear cuenta las personas invitadas.</span></div>`}
-        <nav class="tabs" aria-label="Entrar o crear cuenta">
-          <a href="#/entrar?next=${sigQ}"${crear ? '' : ' aria-current="page"'}>Entrar</a>
-          <a href="#/entrar?crear=1&next=${sigQ}"${crear ? ' aria-current="page"' : ''}>Crear cuenta</a></nav>
-        ${avisoError('a-err')}
-        <div class="stack" id="con-google" style="gap:20px;display:none">
-          <button type="button" class="btn btn-secondary btn-lg" id="btn-google">Continuar con Google</button>
-          <div class="divider">o con tu correo</div></div>
-        ${crear ? `<form class="stack" id="f-crear" novalidate>
-            ${camposPerfil('r')}
-            ${campo('r-mail', 'Correo electrónico <span class="hint">(no se publica)</span>', 'type="email" maxlength="254" autocomplete="email" inputmode="email" placeholder="tu@correo.es"')}
-            ${campo('r-pass', 'Contraseña', 'type="password" minlength="8" maxlength="72" autocomplete="new-password"', 'Al menos 8 caracteres, con letras y números.')}
-            ${casillaEdad('r')}
-            <button class="btn btn-primary btn-lg" type="submit">Crear cuenta</button>
-            ${textoLegal}
-          </form>
-          <div class="notice" id="r-hecho" hidden tabindex="-1">${icon('check')}<span id="r-hecho-t"></span></div>`
-        : `<form class="stack" id="f-entrar" novalidate>
-            ${campo('e-mail', 'Correo electrónico', 'type="email" maxlength="254" autocomplete="email" inputmode="email" placeholder="tu@correo.es"')}
-            ${campo('e-pass', 'Contraseña', 'type="password" maxlength="72" autocomplete="current-password"')}
-            <button class="btn btn-primary btn-lg" type="submit">Entrar</button>
-            <p><a href="#/recuperar">¿Has olvidado tu contraseña?</a></p>
-          </form>`}
-      </div></div>`,
+      title: (crear ? 'Crear cuenta' : 'Entrar') + ' · DenunciaTuCalle', bodyClass: 'no-footer',
+      html: UI.acceso(crear ? { arte: DIB.puertaAlta, ab: '#FFC83D', cuerpo: `${avisoError('a-err')}
+          <form id="f-crear" novalidate>
+            <div data-p="1"><p class="paso">Paso 1 de 2</p><h1 class="dh">Crea tu cuenta</h1>
+              <p class="dp">Beta privada: de momento solo pueden crear cuenta las personas invitadas.</p>${google}
+              ${UI.campo('r-mail', 'Correo', correo, 'No lo ve nadie. No valen correos temporales.')}
+              ${UI.campo('r-pass', 'Contraseña', 'type="password" minlength="8" maxlength="72" autocomplete="new-password"', 'Al menos 8 caracteres, con letras y números.')}
+              <div class="bts"><button class="btn btn-primary btn-lg" type="submit">Seguir</button></div>
+              <a class="lnk" href="#/entrar?next=${sigQ}">Ya tengo cuenta</a></div>
+            <div data-p="2" hidden><p class="paso">Paso 2 de 2</p><h1 class="dh" id="r-t2" tabindex="-1">¿Quién eres?</h1>
+              ${UI.quienEres('r')}${UI.casillaEdad('r')}
+              <div class="bts"><button class="btn btn-primary btn-lg" type="submit" id="r-crear">Crear cuenta</button></div>
+              <button type="button" class="lnk" id="r-atras">Volver</button>${UI.textoLegal()}</div></form>
+          <div data-p="3" id="r-hecho" hidden><h1 class="dh" id="r-t3" tabindex="-1">Mira tu correo</h1><p class="dp" id="r-hecho-t"></p>
+            <div class="bts"><a class="btn btn-primary btn-lg" href="#/entrar">Entendido</a></div></div>` }
+        : { arte: DIB.puerta, ab: '#BFD0FF', cuerpo: `<h1 class="dh">${query.confirmada ? 'Tu cuenta ya funciona' : 'Hola otra vez'}</h1>
+          ${query.confirmada ? '<p class="dp" role="status">Entra con tu correo y tu contraseña.</p>' : ''}${avisoError('a-err')}${google}
+          <form id="f-entrar" novalidate data-p="1">
+            ${UI.campo('e-mail', 'Correo', correo)}
+            ${UI.campo('e-pass', 'Contraseña', 'type="password" maxlength="72" autocomplete="current-password"')}
+            <div class="bts"><button class="btn btn-primary btn-lg" type="submit">Entrar</button><a class="btn btn-lg d-seg" href="#/entrar?crear=1&next=${sigQ}">Crear una cuenta</a></div></form>
+          <a class="lnk" href="#/recuperar">He olvidado la contraseña</a>
+          <p class="dp peq">Para mirar el mapa y las incidencias no hace falta cuenta. Beta privada: de momento solo pueden crearla las personas invitadas.</p>` }),
       mount() {
         cargarProveedores().then(p => { const g = document.getElementById('con-google'); if (g) g.style.display = p.google ? '' : 'none'; });
         if (errorEnlace) { errorGeneral('a-err', errorEnlace); setTimeout(() => { errorEnlace = ''; }, 2000); }  // al arrancar se pinta dos veces
         const google = document.getElementById('btn-google');
         google.onclick = () => ocupado(google, () => conGoogle(sig).catch(e => errorGeneral('a-err', e)));
         if (crear) {
-          GeoPicker.mount('r-geo', 'r', { withLocalidad: false });
-          const f = document.getElementById('f-crear');
+          UI.montarMunicipio('r'); UI.montarCarnet('r');
+          const f = document.getElementById('f-crear'), arte = document.querySelector('.scr .art');
+          let paso = 1;
+          // 1: correo y contraseña. 2: quién eres. 3: mira tu correo.
+          const ir = n => {
+            paso = n; f.hidden = n === 3;
+            document.querySelectorAll('[data-p]').forEach(x => { x.hidden = +x.dataset.p !== n; });
+            arte.className = 'art' + (n === 2 ? ' cnt' : '');
+            arte.style.setProperty('--ab', ['#FFC83D', '#3563F0', '#FF8E78'][n - 1]);
+            arte.innerHTML = [DIB.puertaAlta, UI.carnet(), DIB.sobre][n - 1];
+            if (n === 2) document.getElementById('r-apodo').dispatchEvent(new Event('input'));
+            window.scrollTo(0, 0);
+            const t = document.getElementById(['r-mail', 'r-t2', 'r-t3'][n - 1]); if (t) t.focus({ preventScroll: true });
+          };
+          document.getElementById('r-atras').onclick = () => ir(1);
           f.onsubmit = e => {
             e.preventDefault();
-            ocupado(f.querySelector('[type=submit]'), async () => {
+            const email = document.getElementById('r-mail').value.trim().toLowerCase(), pass = document.getElementById('r-pass').value;
+            if (paso === 1) {
+              limpiar(f); document.getElementById('a-err').hidden = true;
+              if (!correoValido(email)) return fallo('r-mail', 'Escribe un correo válido, por ejemplo nombre@correo.es.');
+              if (pass.length < 8 || !/[a-zA-Z]/.test(pass) || !/\d/.test(pass)) return fallo('r-pass', 'Usa al menos 8 caracteres, con letras y números.');
+              ir(2); return;
+            }
+            ocupado(document.getElementById('r-crear'), async () => {
               limpiar(f); document.getElementById('a-err').hidden = true;
               try {
                 const p = await leerPerfil('r');
                 if (!p) return;
-                const email = document.getElementById('r-mail').value.trim().toLowerCase();
-                const pass = document.getElementById('r-pass').value;
-                if (!correoValido(email)) return fallo('r-mail', 'Escribe un correo válido, por ejemplo nombre@correo.es.');
-                if (pass.length < 8 || !/[a-zA-Z]/.test(pass) || !/\d/.test(pass)) return fallo('r-pass', 'Usa al menos 8 caracteres, con letras y números.');
                 if (!leerEdad('r')) return;
                 localStorage.setItem(SIGUIENTE, sig);
                 const { data, error } = await sb().auth.signUp({ email, password: pass, options: {
                   emailRedirectTo: vuelta('?confirmada=1'),
                   data: { ...p, edad_confirmada: true, condiciones_version: String(LEGAL.UPDATED) }
                 } });
-                if (error && /CORREO_NO_ADMITIDO/.test(error.message)) return fallo('r-mail', traducir(error));
+                if (error && /CORREO_NO_ADMITIDO/.test(error.message)) { ir(1); return fallo('r-mail', traducir(error)); }
                 if (error) throw error;
                 if (data.session) return;              // sin confirmación por correo: onAuthStateChange entra
-                f.hidden = true;
-                const ok = document.getElementById('r-hecho');
-                document.getElementById('r-hecho-t').innerHTML = `Te hemos enviado un correo a <strong>${esc(email)}</strong>. Ábrelo y pulsa el enlace para activar tu cuenta. Si no llega en unos minutos, mira en «Spam». Si ya tenías cuenta con este correo, no te llegará nada: <a href="#/entrar">entra</a> o <a href="#/recuperar">recupera la contraseña</a>.`;
-                ok.hidden = false; ok.focus();
+                document.getElementById('r-hecho-t').innerHTML = `Te hemos mandado un enlace a <strong>${esc(email)}</strong>. Ábrelo para terminar de crear tu cuenta. Si no llega en unos minutos, mira en «Spam». Si ya tenías cuenta con ese correo, no te llegará nada: <a href="#/entrar">entra</a> o <a href="#/recuperar">recupera la contraseña</a>.`;
+                ir(3);
               } catch (err) { errorGeneral('a-err', err); }
             });
           };
-          setTimeout(() => document.getElementById('r-name').focus(), 50);
         } else {
           const f = document.getElementById('f-entrar');
           f.onsubmit = e => {
@@ -311,17 +305,12 @@ const Cuentas = (() => {
   function recuperar() {
     return {
       title: 'Recuperar la contraseña · DenunciaTuCalle',
-      html: `<div class="wrap"><div class="auth">
-        <header class="stack" style="gap:8px"><h1 style="font-size:34px">Recuperar la contraseña</h1>
-          <p class="muted">Escribe el correo de tu cuenta y te enviaremos un enlace para elegir una contraseña nueva.</p></header>
-        ${avisoError('c-err')}
-        <form class="stack" id="f-rec" novalidate>
-          ${campo('c-mail', 'Correo electrónico', 'type="email" maxlength="254" autocomplete="email" inputmode="email" placeholder="tu@correo.es"')}
-          <button class="btn btn-primary btn-lg" type="submit">Enviar enlace</button>
-          <p><a href="#/entrar">Volver a entrar</a></p>
-        </form>
-        <div class="notice" id="c-hecho" hidden tabindex="-1">${icon('check')}<span>Si hay una cuenta con ese correo, te llegará un enlace en unos minutos. Ábrelo en este mismo navegador.</span></div>
-      </div></div>`,
+      bodyClass: 'no-footer',
+      html: UI.acceso({ arte: DIB.sobre, ab: '#FF8E78', cuerpo: `<form id="f-rec" novalidate data-p="1"><h1 class="dh">¿No recuerdas la contraseña?</h1><p class="dp">Te mandamos un enlace para poner otra.</p>${avisoError('c-err')}
+          ${UI.campo('c-mail', 'Correo', 'type="email" maxlength="254" autocomplete="email" inputmode="email"')}
+          <div class="bts"><button class="btn btn-primary btn-lg" type="submit">Enviar enlace</button></div><a class="lnk" href="#/entrar">Volver</a></form>
+        <div data-p="2" id="c-hecho" hidden tabindex="-1"><h1 class="dh">Mira tu correo</h1><p class="dp">Si hay una cuenta con ese correo, te llegará un enlace en unos minutos. Ábrelo en este mismo navegador.</p>
+          <div class="bts"><a class="btn btn-primary btn-lg" href="#/entrar">Entendido</a></div></div>` }),
       mount() {
         const f = document.getElementById('f-rec');
         f.onsubmit = e => {
@@ -342,15 +331,12 @@ const Cuentas = (() => {
   function nuevaContrasena() {
     return {
       title: 'Nueva contraseña · DenunciaTuCalle',
-      html: `<div class="wrap"><div class="auth">
-        <header class="stack" style="gap:8px"><h1 style="font-size:34px">Nueva contraseña</h1></header>
-        ${avisoError('n-err')}
-        <form class="stack" id="f-nueva" novalidate>
-          ${campo('n-pass', 'Contraseña nueva', 'type="password" minlength="8" maxlength="72" autocomplete="new-password"', 'Al menos 8 caracteres, con letras y números.')}
-          ${campo('n-pass2', 'Repite la contraseña', 'type="password" maxlength="72" autocomplete="new-password"')}
-          <button class="btn btn-primary btn-lg" type="submit">Guardar contraseña</button>
-        </form>
-      </div></div>`,
+      bodyClass: 'no-footer',
+      html: UI.acceso({ arte: DIB.puerta, ab: '#BFD0FF', cuerpo: `<h1 class="dh">Pon una contraseña nueva</h1>${avisoError('n-err')}
+        <form id="f-nueva" novalidate data-p="1">
+          ${UI.campo('n-pass', 'Contraseña nueva', 'type="password" minlength="8" maxlength="72" autocomplete="new-password"', 'Al menos 8 caracteres, con letras y números.')}
+          ${UI.campo('n-pass2', 'Repítela', 'type="password" maxlength="72" autocomplete="new-password"')}
+          <div class="bts"><button class="btn btn-primary btn-lg" type="submit">Guardar contraseña</button></div></form>` }),
       mount() {
         const f = document.getElementById('f-nueva');
         f.onsubmit = e => {
@@ -358,7 +344,7 @@ const Cuentas = (() => {
           ocupado(f.querySelector('[type=submit]'), async () => {
             limpiar(f);
             const { data: { session } } = await sb().auth.getSession();
-            if (!session) return errorGeneral('n-err', 'El enlace ha caducado o se abrió en otro navegador. Pide uno nuevo desde «¿Has olvidado tu contraseña?».');
+            if (!session) return errorGeneral('n-err', 'El enlace ha caducado o se abrió en otro navegador. Pide uno nuevo desde «He olvidado la contraseña».');
             const p1 = document.getElementById('n-pass').value, p2 = document.getElementById('n-pass2').value;
             if (p1.length < 8 || !/[a-zA-Z]/.test(p1) || !/\d/.test(p1)) return fallo('n-pass', 'Usa al menos 8 caracteres, con letras y números.');
             if (p1 !== p2) return fallo('n-pass2', 'Las dos contraseñas no coinciden.');
@@ -377,20 +363,14 @@ const Cuentas = (() => {
     const partes = (pendiente.nombre || '').trim().split(/\s+/);
     return {
       title: 'Completa tu perfil · DenunciaTuCalle',
-      html: `<div class="wrap"><div class="auth">
-        <header class="stack" style="gap:8px"><h1 style="font-size:34px">Completa tu perfil</h1>
-          <p class="muted">Has entrado como <strong>${esc(pendiente.email || '')}</strong>. Antes de participar, necesitamos estos datos.</p></header>
-        ${avisoError('p-err')}
-        <form class="stack" id="f-perfil" novalidate>
-          ${camposPerfil('cp', { nombre: partes[0] || '', apellidos: partes.slice(1).join(' ') })}
-          ${casillaEdad('cp')}
-          <div class="row"><button class="btn btn-primary btn-lg" type="submit">Guardar y entrar</button>
-            <button class="btn btn-ghost" type="button" id="cp-salir">${icon('logout')}Cancelar y salir</button></div>
-          ${textoLegal}
-        </form>
-      </div></div>`,
+      bodyClass: 'no-footer',
+      html: UI.acceso({ arte: UI.carnet(), claseArte: 'cnt', ab: '#3563F0', cuerpo: `<h1 class="dh">¿Quién eres?</h1><p class="dp">Has entrado como <strong>${esc(pendiente.email || '')}</strong>. Solo falta esto.</p>${avisoError('p-err')}
+        <form id="f-perfil" novalidate data-p="1">
+          ${UI.quienEres('cp', { nombre: partes[0] || '', apellidos: partes.slice(1).join(' ') })}${UI.casillaEdad('cp')}
+          <div class="bts"><button class="btn btn-primary btn-lg" type="submit">Crear cuenta</button></div>
+          <button class="lnk" type="button" id="cp-salir">Cancelar y salir</button>${UI.textoLegal()}</form>` }),
       mount() {
-        GeoPicker.mount('cp-geo', 'cp', { withLocalidad: false });
+        UI.montarMunicipio('cp'); UI.montarCarnet('cp');
         document.getElementById('cp-salir').onclick = () => App.logout();
         const f = document.getElementById('f-perfil');
         f.onsubmit = e => {
