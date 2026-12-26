@@ -11,8 +11,8 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never', outputFolder: '.local/informe' }]],
   use: { baseURL: 'http://localhost:3000', locale: 'es-ES', timezoneId: 'Europe/Madrid', serviceWorkers: 'block', ignoreHTTPSErrors: true, screenshot: 'only-on-failure' },
   testIgnore: 'ia.spec.mjs',
-  projects: [
-    { name: 'ia', testIgnore: [], testMatch: 'ia.spec.mjs', use: { ...devices['Pixel 7'], ...chromium } },
+  // «ia» enciende la IA para toda la base de pruebas: nunca a la vez que los demás (npm run ia).
+  projects: process.env.IA ? [{ name: 'ia', testIgnore: [], testMatch: 'ia.spec.mjs', use: { ...devices['Pixel 7'], ...chromium } }] : [
     { name: 'chrome', use: { ...devices['Desktop Chrome'], ...chromium } },
     { name: 'android', use: { ...devices['Pixel 7'], ...chromium } },
     { name: 'safari', use: { ...devices['Desktop Safari'], ...webkit } },

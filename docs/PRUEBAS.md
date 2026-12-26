@@ -9,6 +9,7 @@ bash pruebas/arrancar.sh origin/mi-rama    # o prueba otra rama, sin cambiar de 
 cd pruebas && npm test                     # todo
 npx playwright test --trace off --project=iphone mapa       # solo una parte
 npx playwright test --trace off --project=android -g "tutorial"
+npm run ia                                 # solo la IA: va aparte porque la enciende para toda la copia
 bash parar.sh                              # borra la copia local
 ```
 Hace falta Linux con Docker, Node y Chromium: los entornos de Claude en la nube ya lo traen. La primera vez descarga las imágenes; después arranca en segundos. El servidor es siempre nuevo y vacío: si cambias la web o el SQL, vuelve a ejecutar `arrancar.sh`.
