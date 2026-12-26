@@ -21,6 +21,7 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - Avisos: `public.notificaciones` (los crea la base de datos), en la web desde `js/remoto.js`; por correo con `supabase/functions/avisos-correo/` (Resend). Ver `docs/AVISOS.md`.
 - `js/data.js`: datos, estados (`ESTADOS`), categorías y persistencia. `js/geo.js`: territorio (INE). `js/icons.js`: iconos SVG.
 - `supabase/`: esquema de la base de datos para la migración (tablas, RLS, moderación, mapa) y sus pruebas. Ver `docs/MODELO-DATOS.md`.
+- `pruebas/`: pruebas automáticas de la web con un Supabase de mentira en Docker (Chrome, Android, Safari e iPhone simulados). Antes de entregar un cambio: `bash pruebas/arrancar.sh` y `cd pruebas && npm test`. Ver `docs/PRUEBAS.md`.
 - `css/app.css`: tokens (claro/oscuro) y componentes. `css/diseno.css`: el diseño nuevo de cada pantalla, siempre dentro de `.dz`. Amarillo `--accent` solo como relleno con texto azul noche (nunca texto ni borde sobre claro); líneas e iconos `--marca`, foco `--focus`.
 - `js/al-ver.js`: las animaciones de `.dz` esperan en pausa (clase `fuera`) hasta que su bloque (`section`, `li`…) entra en pantalla.
 - `js/ilustraciones.js`: dibujos SVG de la web (decorativos).
