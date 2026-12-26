@@ -3,17 +3,19 @@
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
-  <meta name="theme-color" content="#1a3a2a"/>
+  <meta name="theme-color" content="#3563f0"/>
   <meta name="apple-mobile-web-app-capable" content="yes"/>
   <meta name="description" content="Denuncia baches, farolas apagadas o basura acumulada en cualquier municipio de España. Tus vecinos lo apoyan y el ayuntamiento lo ve."/>
   <title>DenunciaTuCalle · Denuncias ciudadanas en toda España</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='12' fill='%23f4650c'/><path d='M24 10C18.48 10 14 14.48 14 20c0 8 10 18 10 18s10-10 10-18c0-5.52-4.48-10-10-10z' fill='%23ffffff'/><circle cx='24' cy='20' r='3.5' fill='%23f4650c'/></svg>"/>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'><rect width='48' height='48' rx='10' fill='%233563f0'/><path d='M24 10C18.48 10 14 14.48 14 20c0 8 10 18 10 18s10-10 10-18c0-5.52-4.48-10-10-10z' fill='%23ffc83d'/><circle cx='24' cy='20' r='3.5' fill='%230b1440'/></svg>"/>
   <link rel="apple-touch-icon" href="assets/icon-192.png"/>
   <link rel="manifest" href="manifest.json"/>
-  <link rel="preload" href="vendor/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin/>
+  <link rel="preload" href="vendor/fonts/figtree-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin/>
+  <link rel="preload" href="vendor/fonts/outfit-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin/>
   <link rel="stylesheet" href="vendor/fonts/fonts.css"/>
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css"/>
   <link rel="stylesheet" href="css/app.css"/>
+  <link rel="stylesheet" href="css/diseno.css"/>
   <script src="js/theme-init.js"></script>
 </head>
 <body>
@@ -22,8 +24,8 @@
   <header class="site-header">
     <div class="wrap">
       <a class="logo" href="#/" aria-label="DenunciaTuCalle, inicio">
-        <span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2.5c-4 0-7 3-7 7 0 5.5 7 12 7 12s7-6.5 7-12c0-4-3-7-7-7z" fill="#fff"/><circle cx="12" cy="9.5" r="2.5" fill="#f4650c"/></svg></span>
-        <span class="logo-text">Denuncia<span>TuCalle</span></span>
+        <span class="logo-mark" aria-hidden="true"><svg viewBox="0 0 34 42"><path d="M17 2a15 15 0 0 1 15 15c0 11-15 23-15 23S2 28 2 17A15 15 0 0 1 17 2z"/><circle cx="17" cy="17" r="6"/></svg></span>
+        <span class="logo-text">DenunciaTuCalle</span>
       </a>
       <nav class="nav-main only-desktop" id="nav-main" aria-label="Principal"></nav>
       <div class="header-actions only-desktop" id="header-actions"></div>
@@ -35,7 +37,7 @@
   <div class="drawer-backdrop" id="drawer-backdrop"></div>
   <aside class="drawer" id="drawer" aria-label="Menú" aria-hidden="true">
     <div class="drawer-head">
-      <span class="logo-text">Denuncia<span>TuCalle</span></span>
+      <span class="logo-text">DenunciaTuCalle</span>
       <button class="icon-btn" type="button" id="btn-menu-close" aria-label="Cerrar menú"></button>
     </div>
     <nav id="drawer-nav" aria-label="Menú"></nav>
@@ -57,14 +59,24 @@
   <script src="js/geo.js"></script>
   <script src="js/data.js"></script>
   <script src="js/icons.js"></script>
+  <script src="js/ilustraciones.js"></script>
+  <script src="js/dibujos.js"></script>
+  <script src="js/mapa-espana.js"></script>
   <script src="js/map.js"></script>
   <script src="js/fotos.js"></script>
   <script src="js/legal.js"></script>
   <script src="js/views.js"></script>
+  <script src="js/inicio.js"></script>
+  <script src="js/vista-mapa.js"></script>
+  <script src="js/vista-denunciar.js"></script>
+  <script src="js/vista-incidencias.js"></script>
+  <script src="js/vista-cuenta.js"></script>
+  <script src="js/vista-textos.js"></script>
   <script src="js/moderacion-ia.js"></script>
   <script src="js/denuncia-auto.js"></script>
   <script src="js/remoto.js"></script>
   <script src="js/auth.js"></script>
+  <script src="js/al-ver.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
