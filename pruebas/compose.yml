@@ -1,0 +1,96 @@
+# Supabase de verdad, en local y solo para pruebas (mismas piezas que supabase.com). Lo arranca arrancar.sh.
+# Los correos no salen: los recoge «correo» (Mailpit). Las claves se crean al arrancar (.local/entorno).
+name: dtc-pruebas
+services:
+  db:
+    image: supabase/postgres:17.6.1.136
+    ports: ['127.0.0.1:54322:5432']
+    volumes: ['./sql/99-roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro']
+    environment: { POSTGRES_PASSWORD: '${CLAVE_DB}', PGPASSWORD: '${CLAVE_DB}', POSTGRES_HOST: /var/run/postgresql, POSTGRES_DB: postgres, PGDATABASE: postgres }
+    command: [postgres, -c, config_file=/etc/postgresql/postgresql.conf, -c, log_min_messages=fatal]
+    healthcheck: { test: [CMD, pg_isready, -U, postgres, -h, localhost], interval: 1s, timeout: 5s, retries: 60 }
+  auth:
+    image: supabase/gotrue:v2.200.0
+    depends_on: { db: { condition: service_healthy } }
+    ports: ['127.0.0.1:54331:9999']
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: 9999
+      API_EXTERNAL_URL: https://dtc-pruebas-local.supabase.co/auth/v1
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${CLAVE_DB}@db:5432/postgres
+      GOTRUE_SITE_URL: http://localhost:3000
+      GOTRUE_URI_ALLOW_LIST: http://localhost:3000/**
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_SECRET: ${CLAVE_JWT}
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: 'true'
+      GOTRUE_MAILER_AUTOCONFIRM: 'false'
+      GOTRUE_PASSWORD_MIN_LENGTH: 8
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
+      GOTRUE_SMTP_ADMIN_EMAIL: pruebas@correo-de-pruebas.es
+      GOTRUE_SMTP_HOST: correo
+      GOTRUE_SMTP_PORT: 1025
+      GOTRUE_SMTP_SENDER_NAME: DenunciaTuCalle (pruebas)
+      GOTRUE_SMTP_MAX_FREQUENCY: 1s
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: 100000
+  datos:
+    image: postgrest/postgrest:v14.18
+    depends_on: { db: { condition: service_healthy } }
+    ports: ['127.0.0.1:54332:3000']
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${CLAVE_DB}@db:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      PGRST_DB_MAX_ROWS: 1000
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${CLAVE_JWT}
+  fotos:
+    image: supabase/storage-api:v1.112.8
+    depends_on: { db: { condition: service_healthy } }
+    ports: ['127.0.0.1:54333:5000']
+    environment:
+      ANON_KEY: ${ANON}
+      SERVICE_KEY: ${SERVICIO}
+      AUTH_JWT_SECRET: ${CLAVE_JWT}
+      DATABASE_URL: postgres://supabase_storage_admin:${CLAVE_DB}@db:5432/postgres
+      FILE_SIZE_LIMIT: 52428800
+      STORAGE_BACKEND: file
+      GLOBAL_S3_BUCKET: pruebas
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      TENANT_ID: pruebas
+      REGION: local
+      ENABLE_IMAGE_TRANSFORMATION: 'false'
+  # Las funciones de la web, con una IA de mentira (servidor.mjs): no gasta dinero ni manda nada fuera.
+  funciones:
+    image: supabase/edge-runtime:v1.82.0
+    network_mode: host
+    command: [start, --main-service, /principal, --port, '54337', --ip, 127.0.0.1]
+    environment:
+      SUPABASE_URL: http://127.0.0.1:54321
+      SUPABASE_ANON_KEY: ${ANON}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICIO}
+      OPENROUTER_API_KEY: de-mentira
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      NO_PROXY: 127.0.0.1,localhost
+      DENO_CERT: ${CA:-}
+      SSL_CERT_FILE: ${CA:-/etc/ssl/certs/ca-certificates.crt}
+    volumes: ['./funciones/principal:/principal:ro', './.local/funciones:/funciones:ro', '${CA:-/dev/null}:${CA:-/ca}:ro']
+  correo:
+    image: axllent/mailpit:v1.35.1
+    ports: ['127.0.0.1:54334:8025']
+  # WebKit es el motor de Safari. La versión tiene que ser la misma que la de @playwright/test.
+  # Sin proxy: solo habla con la web y el servidor de pruebas (las calles se las da ayuda.mjs).
+  navegadores:
+    image: mcr.microsoft.com/playwright:v${PLAYWRIGHT}-noble
+    network_mode: host
+    extra_hosts: ['dtc-pruebas-local.supabase.co:127.0.0.1']
+    init: true
+    ipc: host
+    command: [sh, -c, 'npm install -g --silent playwright@${PLAYWRIGHT} && exec env -u HTTPS_PROXY playwright run-server --port 54335 --host 127.0.0.1']
+    environment: { HTTPS_PROXY: '${HTTPS_PROXY:-}', NODE_EXTRA_CA_CERTS: '${CA:-}' }
+    volumes: ['${CA:-/dev/null}:${CA:-/ca}:ro']

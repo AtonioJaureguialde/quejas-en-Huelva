@@ -1,0 +1,8 @@
+{
+  "name": "denunciatucalle-pruebas",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "playwright test --trace off --project=chrome --project=android --project=safari --project=iphone && npm run ia",
+    "ia": "playwright test --trace off --project=ia" },
+  "devDependencies": { "@playwright/test": "1.63.0", "axe-core": "4.14.1" }
+}

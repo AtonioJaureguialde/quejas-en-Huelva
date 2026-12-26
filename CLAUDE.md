@@ -20,6 +20,7 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - Avisos: `public.notificaciones` (los crea la base de datos), en la web desde `js/remoto.js`; por correo con `supabase/functions/avisos-correo/` (Resend). Ver `docs/AVISOS.md`.
 - `js/data.js`: datos, estados (`ESTADOS`), categorías y persistencia. `js/geo.js`: territorio (INE). `js/icons.js`: iconos SVG.
 - `supabase/`: esquema de la base de datos para la migración (tablas, RLS, moderación, mapa) y sus pruebas. Ver `docs/MODELO-DATOS.md`.
+- `pruebas/`: pruebas automáticas de la web con un Supabase de mentira en Docker (Chrome, Android, Safari e iPhone simulados). Antes de entregar un cambio: `bash pruebas/arrancar.sh` y `cd pruebas && npm test`. Ver `docs/PRUEBAS.md`.
 - `css/app.css`: tokens (claro/oscuro) → componentes → páginas. Naranja de texto y botones `#c2410c`; `#f4650c` solo decorativo.
 - Diseño de referencia: lienzo "DenunciaTuCalle · Rediseño" en Claude.
 
