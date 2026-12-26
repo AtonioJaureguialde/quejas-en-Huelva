@@ -21,6 +21,46 @@
     ['Sin ánimo de lucro', 'Hecho por vecinos, sin ánimo de lucro', 'Si te sirve, ayúdanos a mantenerlo en marcha.', '#FFC83D', '#0B1440']
   ];
 
+  /* Arranque: el ojo se abre, parpadea dos veces y al volver a abrirse se ven tres incidencias, la última se fotografía, sale en el mapa y se apoya.
+     Las escenas son las de la cabecera de Incidencias (DIB.hero); en cada vuelta cambian. */
+  const ESCENAS = [[2, 0, 6], [1, 3, 4], [5, 9, 7], [8, 0, 6]], POR_ESCENA = 4800, RITMO = 1.5;   // cada escena dura 4,8 s en la cabecera
+  const FASES = [['ojo', 1400], ['g1', 180], ['ojo2', 520], ['g2', 180], ['e0', 2700], ['e1', 2700], ['e2', 2800], ['visor', 750], ['foto', 2100], ['mapa', 2500], ['apoyo', 3000]];
+  const PROCESO = () => { const p = DIB.proceso; return `<div class="pro" id="ini-pro" role="img" aria-label="Ves un problema en la calle, le haces una foto, sale en el mapa y tus vecinos lo apoyan.">
+    ${p.ojo}<div class="p-fon p-f1" style="background:#FFC83D"></div><div class="p-fon p-f2" style="background:#FF8E78">${p.calles}</div><div class="p-fon p-f3" style="background:#0B1440"></div>
+    ${p.pin}${p.flor}<div class="p-car"></div><div class="p-aro"></div>${DIB.hero}${p.visor}<div class="p-fla"></div>
+    ${['Lo ves', 'Haces la foto', 'Sale en el mapa', 'Se apoya'].map((t, i) => `<span class="p-cap p-c${i}">${t}</span>`).join('')}</div>`; };
+  function montarProceso(el, boton) {
+    const hs = [...el.querySelectorAll('.hs')];
+    let vuelta = 0, fase = -1, queda = 0, visto = true, parado = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    function poner(i) {
+      fase = i; const [f, ms] = FASES[i], n = /^e\d$/.test(f) ? +f[1] : -1; queda = ms;
+      el.dataset.f = f;
+      if (f === 'g1' || !n) hs.forEach(x => x.classList.remove('ve', 'fija'));
+      if (n >= 0) {
+        const k = ESCENAS[vuelta % ESCENAS.length][n], s = hs[k];
+        s.style.setProperty('--z', 2 + n); s.classList.add('ve');
+        s.getAnimations({ subtree: true }).forEach(a => { if (a.animationName && a.effect.target !== s) { a.currentTime = k * POR_ESCENA; a.playbackRate = RITMO; } });   // desde el principio de su escena
+        el.style.setProperty('--ct', s.style.color);
+      } else if (f === 'visor') {
+        const ult = hs[ESCENAS[vuelta % ESCENAS.length][2]]; ult.classList.add('fija');
+        hs.forEach(x => { if (x !== ult) x.classList.remove('ve'); });
+      } else el.style.setProperty('--ct', f === 'foto' || f === 'mapa' ? '#0B1440' : '#F5F7FF');
+    }
+    function pintar() {
+      el.classList.toggle('pau', parado);
+      boton.setAttribute('aria-label', parado ? 'Seguir animación' : 'Parar animación'); boton.innerHTML = icon(parado ? 'play' : 'pausa');
+    }
+    boton.onclick = () => { parado = !parado; pintar(); };
+    const ojo = new IntersectionObserver(e => { visto = e[e.length - 1].isIntersecting; }); ojo.observe(el);
+    const reloj = setInterval(() => {
+      if (parado || !visto || document.hidden || (queda -= 50) > 0) return;
+      if (fase === FASES.length - 1) vuelta++;
+      poner((fase + 1) % FASES.length);
+    }, 50);
+    App.track({ destroy: () => { clearInterval(reloj); ojo.disconnect(); } });
+    poner(parado ? FASES.findIndex(x => x[0] === 'e0') : 0); pintar();   // con «reducir movimiento» empieza parada en una escena
+  }
+
   /* Texto que se escribe letra a letra. Devuelve [html, segundo en que acaba]. */
   function escribir(t, t0, dt = .013) {
     return [[...t].map((c, i) => (c === ' ' ? ' ' : `<i style="animation-delay:${(t0 + i * dt).toFixed(2)}s">${esc(c)}</i>`)).join(''), t0 + t.length * dt];
@@ -61,7 +101,7 @@
           <p>${ia ? 'La IA escribe la denuncia por ti. Tú la repasas y la publicas.' : 'Cuenta qué pasa en una frase. Tus vecinos la apoyan y sale en el mapa.'}</p>
           <div class="botonera"><a class="btn btn-primary btn-lg" href="#/denunciar">${icon('camera')}Denunciar con una foto</a>
             ${ia ? '<a class="lnk2" href="#/denunciar" data-mano>Prefiero escribirla yo</a>' : '<a class="lnk2" href="#/como-funciona">Cómo funciona</a>'}</div></div>
-        <div class="hro-a">${DIB.portada}<button type="button" class="parar" data-parar>Parar animación</button></div>
+        <div class="hro-a">${PROCESO()}<button type="button" class="hpa" id="ini-para"></button></div>
       </section>
 
       <section class="que" aria-labelledby="que-t"><div class="que-in">
@@ -94,6 +134,7 @@
           parado = !parado; root.classList.toggle('paused', parado);
           qa('[data-parar]').forEach(x => { x.textContent = parado ? 'Seguir animación' : 'Parar animación'; });
         }; });
+        montarProceso($('ini-pro'), $('ini-para'));
         const mano = root.querySelector('[data-mano]');
         if (mano) mano.onclick = () => { App.draft = { step: 1 }; };
 
