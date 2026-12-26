@@ -340,7 +340,7 @@ body.drawer-open .drawer-backdrop { opacity: 1; pointer-events: auto; }
 .site-footer :focus-visible { outline-color: var(--amarillo); }
 .foot-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px; padding-top: clamp(40px, 6vw, 80px); padding-bottom: clamp(32px, 4vw, 56px); }
 .foot-cta h2 { color: #fff; font-weight: 400; font-size: clamp(38px, 5.6vw, 76px); line-height: 1.02; }
-.foot-sky { display: block; width: 100%; height: 180px; margin-bottom: -1px; }
+.foot-sky { display: block; width: 100%; height: max(180px, 13vw); margin-bottom: -1px; }
 .foot-sky .nc { fill: var(--noche); }
 [data-theme="dark"] .foot-sky .nc { fill: var(--azul); }
 .foot-sky .ed { transform-box: fill-box; transform-origin: 50% 100%; animation: foot-ed 5s ease-in-out infinite; }
