@@ -277,7 +277,7 @@ textarea.input { padding: 12px 14px; min-height: 110px; resize: vertical; line-h
   border: 1.5px dashed var(--line-strong); border-radius: var(--r-lg); padding: 32px; text-align: center;
   display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--muted);
 }
-.empty h3 { color: var(--ink); }
+.empty :is(h2, h3) { color: var(--ink); }
 
 /* Pestañas */
 .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none; }

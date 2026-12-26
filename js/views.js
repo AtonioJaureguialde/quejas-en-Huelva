@@ -26,7 +26,7 @@ const UI = {
     return `<span class="avatar ${cls}" style="background:${esc(u.bg)};color:${esc(u.fg)}" aria-hidden="true">${esc(u.initials)}</span>`;
   },
   empty(title, text, action = '') {
-    return `<div class="empty">${icon('info', ' style="width:32px;height:32px"')}<h3>${esc(title)}</h3><p>${text}</p>${action}</div>`;
+    return `<div class="empty">${icon('info', ' style="width:32px;height:32px"')}<h2>${esc(title)}</h2><p>${text}</p>${action}</div>`;
   },
   searchbox(id, placeholder, label) {
     return `<div class="searchbox">${icon('search')}
