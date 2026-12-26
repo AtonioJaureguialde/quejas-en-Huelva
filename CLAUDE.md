@@ -22,6 +22,7 @@ Destino previsto: Astro (front) + backend por decidir; recomendación actual Sup
 - `js/data.js`: datos, estados (`ESTADOS`), categorías y persistencia. `js/geo.js`: territorio (INE). `js/icons.js`: iconos SVG.
 - `supabase/`: esquema de la base de datos para la migración (tablas, RLS, moderación, mapa) y sus pruebas. Ver `docs/MODELO-DATOS.md`.
 - `css/app.css`: tokens (claro/oscuro) y componentes. `css/diseno.css`: el diseño nuevo de cada pantalla, siempre dentro de `.dz`. Amarillo `--accent` solo como relleno con texto azul noche (nunca texto ni borde sobre claro); líneas e iconos `--marca`, foco `--focus`.
+- `js/al-ver.js`: las animaciones de `.dz` esperan en pausa (clase `fuera`) hasta que su bloque (`section`, `li`…) entra en pantalla.
 - `js/ilustraciones.js`: dibujos SVG de la web (decorativos).
 - Diseño de referencia: lienzo «DenunciaTuCalle: diseño nuevo» en Claude, una página por paso.
 

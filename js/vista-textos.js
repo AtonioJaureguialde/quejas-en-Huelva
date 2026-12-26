@@ -63,10 +63,21 @@
     return {
       title: 'Cómo funciona · DenunciaTuCalle',
       desc: 'Cómo denunciar un problema en tu calle, cómo se modera y qué significa cada estado.',
-      html: pagina('como-funciona', cabeza('Cómo funciona', 'De la foto al arreglo, en cuatro pasos.', CIELO, NOCHE, DIB.camino)
-        + `<ol class="pfs" role="list">${pasos.map(([bg, c, t, d], i) => `<li class="pan on pfi" style="background:${bg};color:${c};--fa:${c}"><div class="pfd">${DIB.pasos[i]}</div><div class="pft"><b aria-hidden="true">${i + 1}</b><h2>${t}</h2><p>${d}</p></div></li>`).join('')}</ol>
+      html: pagina('como-funciona', '<div class="pila" id="cf-pila">' + cabeza('Cómo funciona', 'De la foto al arreglo, en cuatro pasos.', CIELO, NOCHE, DIB.camino)
+        + `<ol class="pfs" role="list">${pasos.map(([bg, c, t, d], i) => `<li class="pan on pfi" style="background:${bg};color:${c};--fa:${c}"><div class="pfd">${DIB.pasos[i]}</div><div class="pft"><b aria-hidden="true">${i + 1}</b><h2>${t}</h2><p>${d}</p></div></li>`).join('')}</ol></div>
         <section class="blo"><h2>Qué significa cada estado</h2><ul class="est6" role="list">${estados.map(([s, t]) => `<li>${UI.badge(s)}<p>${t}</p></li>`).join('')}</ul></section>
-        <section class="blo sua"><h2>Lo que no publicamos</h2><ul class="nop" role="list">${no.map((t, i) => `<li>${DIB.noPublicamos[i]}<b>${t}</b></li>`).join('')}</ul></section>`)
+        <section class="blo sua"><h2>Lo que no publicamos</h2><ul class="nop" role="list">${no.map((t, i) => `<li>${DIB.noPublicamos[i]}<b>${t}</b></li>`).join('')}</ul></section>`),
+      mount() {
+        // En el móvil cada bloque se queda fijo y el siguiente le pasa por encima. Si alguno no cabe entero (letra grande), se desplazan como siempre.
+        const pila = document.getElementById('cf-pila'), bloques = [...pila.querySelectorAll('.hte, .pfi')];
+        const medir = () => {
+          pila.classList.add('solapa');
+          const alto = Math.max(...bloques.map(b => b.offsetHeight)), hueco = innerHeight - document.querySelector('.site-header').offsetHeight;
+          pila.classList.toggle('solapa', alto <= hueco + 1);
+        };
+        medir(); addEventListener('resize', medir);
+        App.track({ destroy: () => removeEventListener('resize', medir) });
+      }
     };
   };
 

@@ -1,6 +1,6 @@
 /* sw.js — red primero para los archivos de la app (así cada despliegue se ve al instante)
  * y caché como respaldo sin conexión. Las teselas del mapa no se guardan. */
-const CACHE_NAME = 'dtc-v58';
+const CACHE_NAME = 'dtc-v59';
 const ASSETS = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ const ASSETS = [
   './js/legal.js',
   './js/views.js',
   './js/inicio.js',
+  './js/al-ver.js',
   './js/vista-mapa.js',
   './js/vista-denunciar.js',
   './js/vista-incidencias.js',

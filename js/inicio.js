@@ -107,7 +107,7 @@
       <section class="que" aria-labelledby="que-t"><div class="que-in">
         <div class="col"><div><h2 class="t2" id="que-t">¿Qué quieres denunciar?</h2><p>${ia ? 'Elige un problema y mira cómo lo escribe la IA.' : 'Elige un problema y mira cómo queda la denuncia.'}</p></div>
           <div class="cats">${Object.keys(EJEMPLOS).map((id, i) => `<button type="button" class="cat tile" data-ej="${id}" aria-pressed="${!i}"><span class="disc" data-cat="${id}">${DIB.cat[id]}</span>${esc(getCat(id).label)}</button>`).join('')}</div></div>
-        <div class="movil" id="ini-movil" aria-live="polite">${movil('calzada')}</div>
+        <div class="ejm"><p class="eje">Ejemplo de denuncia</p><div class="movil" id="ini-movil" aria-live="polite">${movil('calzada')}</div></div>
       </div></section>
 
       <section class="psos" aria-labelledby="pas-t"><h2 class="t2" id="pas-t">De la foto al arreglo</h2>
