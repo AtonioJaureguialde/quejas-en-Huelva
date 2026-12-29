@@ -99,8 +99,8 @@
 .dz .map { background:var(--sea);color:#FFFFFF;display:grid;grid-template-columns:minmax(300px,5fr) 8fr;gap:0 clamp(20px,4vw,64px);align-items:center;padding:clamp(40px,5vw,72px) clamp(20px, 5vw, 72px);overflow:hidden }
 .dz .esp { display:block;width:100%;height:auto;overflow:visible }
 .dz .zoom { transition:transform 1.1s cubic-bezier(.6,0,.15,1);transform-origin:0 0 }
-.dz .reg path,.dz .reg circle { fill:var(--land);stroke:var(--li);stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round;transition:fill .25s ease,opacity .5s ease }
-.dz .reg:hover path,.dz .reg:focus-visible path,.dz .reg:hover circle,.dz .reg:focus-visible circle { fill:#FFC83D }
+.dz .reg path,.dz .reg circle { fill:var(--land);stroke:var(--li);stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round;transition:fill .3s ease,opacity .5s ease }
+.dz .reg.luz path,.dz .reg.luz circle { fill:#FFC83D }
 .dz .reg:focus-visible,.dz .prv:focus-visible { outline:none!important;box-shadow:none!important }
 .dz .reg:focus-visible path { stroke:#0B1440;stroke-width:5 }
 .dz .reg.off path,.dz .reg.off circle { opacity:.16 }
@@ -109,7 +109,7 @@
 .dz .near .cana { opacity:0 }
 .dz .lab { opacity:0;pointer-events:none;transition:opacity .15s }
 .dz .near .lab { display:none }
-.dz .r01:is(:hover,:focus-visible)~.labs .b01,.dz .r04:is(:hover,:focus-visible)~.labs .b04,.dz .r07:is(:hover,:focus-visible)~.labs .b07,.dz .r02:is(:hover,:focus-visible)~.labs .b02,.dz .r06:is(:hover,:focus-visible)~.labs .b06,.dz .r09:is(:hover,:focus-visible)~.labs .b09,.dz .r16:is(:hover,:focus-visible)~.labs .b16,.dz .r15:is(:hover,:focus-visible)~.labs .b15,.dz .r17:is(:hover,:focus-visible)~.labs .b17,.dz .r08:is(:hover,:focus-visible)~.labs .b08,.dz .r10:is(:hover,:focus-visible)~.labs .b10,.dz .r03:is(:hover,:focus-visible)~.labs .b03,.dz .r11:is(:hover,:focus-visible)~.labs .b11,.dz .r12:is(:hover,:focus-visible)~.labs .b12,.dz .r13:is(:hover,:focus-visible)~.labs .b13,.dz .r14:is(:hover,:focus-visible)~.labs .b14,.dz .r18:is(:hover,:focus-visible)~.labs .b18,.dz .r19:is(:hover,:focus-visible)~.labs .b19,.dz .r05:is(:hover,:focus-visible)~.labs .b05 { opacity:1 }
+.dz .lab.luz { opacity:1;transition-duration:.3s }
 .dz .prs { --pl:1 }
 .dz .prs { animation:prs .6s .25s ease-out backwards }
 .dz .prv path { fill:#FFC83D;stroke:#0B1440;stroke-width:2;vector-effect:non-scaling-stroke;stroke-linejoin:round;transition:fill .2s }
@@ -1141,6 +1141,10 @@
 .dz .map .searchbox input::placeholder { color: #4a5480; }
 .dz .map .searchbox svg { color: #0b1440; }
 .dz .reg { cursor: pointer; }
+.dz .map { position: relative; }
+.dz .map > .hpa { position: absolute; right: 16px; bottom: 16px; z-index: 2; }
+.dz .map > .hpa[hidden] { display: none; }
+.dz .cnt { pointer-events: none; }
 .dz .ult { background: var(--soft); padding: clamp(52px, 7vw, 96px) 0; display: flex; flex-direction: column; gap: 36px; }
 .dz .ult-c { padding: 0 var(--px); display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px 32px; }
 .dz .beltbox { overflow: hidden; }
@@ -1245,16 +1249,22 @@
 .canarias path, .canarias[data-st] path { fill: var(--land); stroke: none; }
 .canarias:hover path { fill: #ffc83d; }
 .canarias:focus-visible { outline-color: #ffc83d; }
-.canarias-c { display: none; }
+.canarias-c { opacity: 0; inset: auto; right: 6px; top: 6px; transition: opacity .2s; }
+.canarias:is(:hover, :focus-visible) .canarias-c { opacity: 1; }
+.canarias .bola-n, .canarias .bola-n:hover { background: #0b1440; color: #fff; box-shadow: none; }
 .zona { fill: var(--land); fill-opacity: 1; stroke: var(--li); stroke-width: 2.2; stroke-opacity: 1; stroke-linejoin: round; transition: fill .2s; outline: none; }
 .zona:hover { fill: #ffc83d; }
 .zona.si { fill: #ffc83d; stroke: #0b1440; stroke-width: 1.4; }
 .zona.si:hover { fill: #fff; }
 .zona.no { fill: var(--sea); stroke: var(--li); stroke-width: 1.2; fill: color-mix(in srgb, var(--land) 18%, var(--sea)); }
 .zona.no:hover { fill: color-mix(in srgb, var(--land) 40%, var(--sea)); }
-.geo-tip.leaflet-tooltip { background: #0b1440; color: #fff; border: 0; border-radius: 999px; padding: 7px 16px; font: 600 16px var(--font); box-shadow: none; }
+.geo-tip.leaflet-tooltip { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: 0; padding: 0; font: 600 16px var(--font); box-shadow: none; }
+.geo-tip span, .geo-tip b { background: #0b1440; color: #fff; border-radius: 999px; padding: 7px 16px; font: inherit; }
+.geo-tip b, .canarias .bola-n { min-width: 36px; height: 36px; box-sizing: border-box; padding: 0 8px; display: flex; align-items: center; justify-content: center; }
 .geo-tip.leaflet-tooltip::before { display: none; }
 .bola-n { display: flex; align-items: center; justify-content: center; border-radius: 999px; background: #0b1440; color: #fff; font: 700 16px var(--font); transition: background .2s, color .2s; }
+.bola-n.chica { font-size: 14px; }
+.bola-n.chica::after { content: ''; position: absolute; inset: -5px; }   /* el dedo necesita más sitio que el dibujo */
 .bola-n:hover, .bola-n:focus-visible { background: #fff; color: #0b1440; box-shadow: 0 0 0 3px #0b1440; }
 .pm svg { display: block; width: 100%; height: 100%; overflow: visible; transform-origin: 50% 98%; transition: transform .35s cubic-bezier(.3, 1.6, .5, 1), opacity .3s; }
 .pm:hover svg { transform: scale(1.14); }
