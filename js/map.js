@@ -86,14 +86,15 @@ const MapView = (() => {
       });
     }
     /* Escribe los nombres que caben enteros en pantalla y sin pisarse.
-     * pins: Map id de zona → posición de su contador (el nombre va debajo); sin él, los de la última vez. */
-    let pins = new Map();
-    function rotular(nuevos) {
-      if (nuevos) pins = nuevos;
+     * pins: Map id de zona → posición de su contador (el nombre va debajo, o encima si `sobre`); sin él, los de la última vez.
+     * radio: el del contador, en píxeles. */
+    let pins = new Map(), radio = 17, sobre = false;
+    function rotular(nuevos, rad = 17, encima = false) {
+      if (nuevos) { pins = nuevos; radio = rad; sobre = encima; }
       nombres.clearLayers();
       const z = map.getZoom();
       if (z >= cerca) return;
-      const cajas = [...pins.values()].map(ll => { const p = map.latLngToLayerPoint(ll); return [p.x - 17, p.y - 16, p.x + 17, p.y + 16]; });
+      const cajas = [...pins.values()].map(ll => { const p = map.latLngToLayerPoint(ll); return [p.x - radio, p.y - radio + 1, p.x + radio, p.y + radio - 1]; });
       const a = map.containerPointToLayerPoint([4, 4]), b = map.containerPointToLayerPoint(map.getSize().subtract([4, 4]));
       cajas.push(...botones());
       const choca = c => c[0] < a.x || c[1] < a.y || c[2] > b.x || c[3] > b.y || cajas.some(o => c[0] < o[2] && c[2] > o[0] && c[1] < o[3] && c[3] > o[1]);
@@ -101,8 +102,8 @@ const MapView = (() => {
       (nombresDe ? nombresDe() : porCcaa ? NOMBRES_CCAA : nombresProv()).forEach(([id, texto, ll]) => {
         const p = map.latLngToLayerPoint(ll || centroid('ccaa', id)), lineas = texto.split('\n');
         const w = Math.max(...lineas.map(anchoTexto)) + 6, h = lineas.length * 14 + 2;
-        const dy = 17 + h / 2;
-        const sitio = (pins.has(id) ? [[0, dy], [0, -dy], [20 + w / 2, 0], [-20 - w / 2, 0]] : [[0, 0], [0, 12], [0, -12]])
+        const dy = (radio + h / 2) * (sobre ? -1 : 1), dx = radio + 3 + w / 2;
+        const sitio = (pins.has(id) ? [[0, dy], ...(sobre ? [[-14, dy], [14, dy], [-24, dy], [24, dy]] : []), [0, -dy], [dx, 0], [-dx, 0]] : [[0, 0], [0, 12], [0, -12]])
           .map(([x, y]) => [p.x + x, p.y + y]).find(([x, y]) => !choca([x - w / 2, y - h / 2, x + w / 2, y + h / 2]));
         if (!sitio) return;
         const [x, y] = sitio;
@@ -136,6 +137,8 @@ const MapView = (() => {
   // En los archipiélagos, el nombre de cada isla en lugar del de la provincia.
   const ISLAS = [['Mallorca', 39.6, 2.95], ['Menorca', 39.96, 4.08], ['Ibiza', 38.98, 1.42], ['Tenerife', 28.27, -16.6], ['Gran Canaria', 27.95, -15.6],
     ['Fuerteventura', 28.4, -14.0], ['Lanzarote', 29.03, -13.65], ['La Palma', 28.67, -17.86], ['La Gomera', 28.12, -17.23], ['El Hierro', 27.74, -18.02]];
+  // Canarias por provincias: nombre y contador en el mar, junto a sus islas.
+  const PROVS_CANARIAS = [['38', 'Tenerife', [27.85, -16.75]], ['35', 'Las Palmas', [27.85, -14.85]]];
   const INSULARES = ['07', '35', '38'];
   let _nombresProv = null;
   function nombresProv() {
@@ -175,7 +178,7 @@ const MapView = (() => {
     c.pintar = () => {
       const list = contar ? contar() : [], st = list.length ? majority(list) : '';
       c.boton.dataset.st = st;
-      c.boton.querySelector('.canarias-c').innerHTML = st ? `<span class="count-pin ${st}">${list.length}</span>` : '';
+      c.boton.querySelector('.canarias-c').innerHTML = contar ? `<span class="bola-n">${list.length}</span>` : '';
       c.boton.querySelector('.canarias-t').textContent = `${list.length ? (list.length === 1 ? 'incidencia' : 'incidencias') + '. ' : ''}Ver en el mapa`;
     };
     return c;
@@ -224,7 +227,7 @@ const MapView = (() => {
     return `<svg viewBox="0 0 60 76" aria-hidden="true"><path class="gota ${esc(status)}" d="M30 74C22 55 3 47 3 29a27 27 0 0 1 54 0c0 18-19 26-27 45z" stroke="#fff" stroke-width="4"/><g transform="translate(17.5 16.5) scale(1.56)" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${DIBUJO[status] || DIBUJO.revision}</g></svg>`;
   }
   const pinIcon = status => L.divIcon({ className: 'pm', iconSize: [46, 58], iconAnchor: [23, 57], html: gota(status) });
-  const bolaIcon = n => { const w = n > 99 ? 46 : 36; return L.divIcon({ className: 'bola-n', iconSize: [w, 36], iconAnchor: [w / 2, 18], html: String(n) }); };
+  const bolaIcon = (n, d = 36) => { const w = Math.max(d, String(n).length * 10 + 16); return L.divIcon({ className: d < 36 ? 'bola-n chica' : 'bola-n', iconSize: [w, d], iconAnchor: [w / 2, d / 2], html: String(n) }); };
   const plural = n => `${n} incidencia${n !== 1 ? 's' : ''}`;
 
   function popupList(items) {
@@ -281,7 +284,7 @@ const MapView = (() => {
     function nombresDe() {
       const lvl = nivel(); if (lvl === 'ccaa' || lvl === 'points') return [];
       const s = donde(); if (!s.ccaa) return [];
-      if (lvl === 'prov') return s.ccaa.id === '04' ? ISLAS.slice(0, 3).map(([n, a, b]) => ['i' + n, n, L.latLng(a, b)]) : s.ccaa.id === CAN ? ISLAS.slice(3).map(([n, a, b]) => ['i' + n, n, L.latLng(a, b)])
+      if (lvl === 'prov') return s.ccaa.id === '04' ? ISLAS.slice(0, 3).map(([n, a, b]) => ['i' + n, n, L.latLng(a, b)]) : s.ccaa.id === CAN ? PROVS_CANARIAS
         : GEO.provsOfCcaa(s.ccaa.id).map(p => [p.id, p.name.split('/').pop(), centroid('prov', p.id)]);
       const con = new Set(reports().map(r => r.munId));
       return GEO.munsOfProv(s.prov.id).map(m => [m.id, m.name, centroid('mun', m.id)]).filter(x => x[2] && (con.has(x[0]) || cabe('mun', x[0], x[1]))).sort((x, y) => con.has(y[0]) - con.has(x[0]) || x[1].length - y[1].length);
@@ -294,15 +297,17 @@ const MapView = (() => {
       espana.pintar();
       const list = reports(), pins = new Map();
       if (lvl === 'points') { espana.rotular(pins); drawPoints(list); return; }
+      const lado = lvl === 'prov' ? (map.getSize().x < 600 ? 26 : 32) : 36;   // en el móvil, más pequeño para que quepan los nombres
       const zona = (t, id, clase) => {
         const f = GEO.featureOf(t, id); if (!f) return;
         const n = list.filter(r => zoneOf(r, t) === id).length, name = (GEO[t + 'ById'](id) || {}).name || '';
         L.geoJSON(f, { style: { className: `zona ${clase} z-${id}` } })
-          .bindTooltip(`${esc(name)}${n ? ' · ' + plural(n) : ''}`, { sticky: true, className: 'geo-tip', direction: 'top', offset: [0, -8] })
+          .bindTooltip(`<span>${esc(name)}</span><b>${n}</b>`, { sticky: true, className: 'geo-tip', direction: 'top', offset: [0, -8] })
           .on('click', e => { L.DomEvent.stopPropagation(e); entrar(t, id); }).addTo(zones);
-        if (t === 'mun' && n) {
-          const c = centroid('mun', id); pins.set(id, c);
-          L.marker(c, { icon: bolaIcon(n), title: `${name}: ${plural(n)}`, keyboard: true, riseOnHover: true }).on('click', () => entrar('mun', id)).addTo(marks);
+        // Contador fijo: en todas las provincias y en los municipios que tienen alguna.
+        if (t === 'prov' && clase === 'si' || t === 'mun' && n) {
+          const mar = t === 'prov' && PROVS_CANARIAS.find(x => x[0] === id), c = mar ? L.latLng(mar[2]) : centroid(t, id); pins.set(id, c);
+          L.marker(c, { icon: bolaIcon(n, lado), title: `${name}: ${plural(n)}`, keyboard: true, riseOnHover: true }).on('click', () => entrar(t, id)).addTo(marks);
         }
       };
       if (lvl === 'ccaa' || !s.ccaa) GEO.ccaa.forEach(c => zona('ccaa', c.id, ''));
@@ -312,7 +317,7 @@ const MapView = (() => {
         if (lvl === 'prov') ps.forEach(p => zona('prov', p.id, 'si'));
         else { ps.filter(p => p.id !== s.prov.id).forEach(p => zona('prov', p.id, 'no')); GEO.munsOfProv(s.prov.id).forEach(m => zona('mun', m.id, 'si')); }
       }
-      espana.rotular(pins);
+      if (lvl === 'prov') espana.rotular(pins, lado / 2, true); else espana.rotular(pins);
     }
 
     /* Agrupa los puntos que se solapan en pantalla (radio 22 px) y muestra el total. */

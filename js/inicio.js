@@ -118,7 +118,7 @@
         <h2 class="t2 g" id="map-t">¿Qué pasa en tu zona?</h2><p id="map-p" aria-live="polite"></p>
         ${UI.searchbox('ini-q', 'Escribe tu municipio', 'Tu municipio')}
         <div class="botonera"><a class="btn btn-primary btn-lg" id="map-ver" href="#/mapa">Abrir el mapa</a><button type="button" class="lnk2" id="map-volver" hidden>Volver a España</button></div></div>
-        ${ESPANA.svg}</section>
+        ${ESPANA.svg}<button type="button" class="hpa" id="map-para" hidden></button></section>
 
       <section class="ult" aria-labelledby="ult-t"><div class="ult-c"><div><h2 class="t2" id="ult-t">${cerca.length >= 4 ? `Lo último en ${esc(GEO.provById(prov).name)}` : 'Lo último en las calles'}</h2>${Backend.activo ? '' : '<p>Incidencias de ejemplo.</p>'}</div>
         <div class="botonera">${ultimas.length >= 4 ? '<button type="button" class="bot" id="belt-p">Parar</button>' : ''}<a class="lnk2" href="#/incidencias">Ver todas</a></div></div>
@@ -168,14 +168,68 @@
     };
   };
 
-  /* Mapa de España: tocar una comunidad la acerca y enseña sus provincias; tocar una provincia abre el mapa de verdad. */
+  /* Círculo con el número de incidencias, del mismo color y letra que el nombre. `t` = tamaño de la letra del nombre. */
+  function circulo(x, y, t, n) {
+    const h = t * 1.8, w = Math.max(h, String(n).length * t * .62 + t * .9);
+    return `<g class="cnt"><rect x="${x - w / 2}" y="${y - h / 2}" width="${w}" height="${h}" rx="${h / 2}" fill="#0B1440"/><text x="${x}" y="${y + t * .35}" text-anchor="middle" fill="#FFFFFF" style="font-size:${t}px" font-weight="600">${n}</text></g>`;
+  }
+
+  /* Mapa de España: tocar una comunidad la acerca y enseña sus provincias; tocar una provincia abre el mapa de verdad.
+     Al pasar el ratón (o con el teclado) se enciende la comunidad, con su nombre y su contador. Sin ratón, se encienden solas de una en una. */
   function montarMapa(root, all) {
     const $ = id => document.getElementById(id), zoom = root.querySelector('.zoom'), hueco = root.querySelector('.hueco');
     const regs = [...root.querySelectorAll('.reg')], esp = root.querySelector('.esp');
+    const rotulo = id => esp.querySelector('.lab.b' + id);
     const cuenta = zona => all.filter(r => inZone(r, zona)).length;
     const frase = n => (n ? `${n} ${n === 1 ? 'incidencia publicada' : 'incidencias publicadas'}.` : 'Todavía no hay incidencias.');
     regs.forEach(a => { a.setAttribute('href', '#/mapa/' + zoneSlugPath('ccaa', a.dataset.c)); a.setAttribute('aria-label', `${a.getAttribute('aria-label')}: ${frase(cuenta('ccaa:' + a.dataset.c))}`); });
+    regs.forEach(a => {
+      const c = rotulo(a.dataset.c), p = c.querySelector('rect');
+      c.insertAdjacentHTML('beforeend', circulo(+p.getAttribute('x') + p.getAttribute('width') / 2, +p.getAttribute('y') + 63, 21, cuenta('ccaa:' + a.dataset.c)));
+    });
+    const encender = id => [...regs, ...esp.querySelectorAll('.lab')].forEach(x => x.classList.toggle('luz', !!id && (x.dataset.c === id || x.classList.contains('b' + id))));
+
+    /* En pantallas pequeñas el rótulo crece para poder leerse y, si taparía su comunidad, se pone debajo o encima. */
+    function rotulos() {
+      const ancho = esp.clientWidth; if (!ancho) return;
+      const k = Math.max(1, 14 * 900 / ancho / 21), [X0, X1, Y0, Y1] = [-16, 876, 4, 806];
+      regs.forEach(a => {
+        const g = rotulo(a.dataset.c), p = g.querySelector('rect'), w = p.getAttribute('width') * k, h = 82 * k;
+        const cx = +p.getAttribute('x') + p.getAttribute('width') / 2, y0 = +p.getAttribute('y'), b = a.querySelector('path').getBBox();
+        let x = cx - w / 2, y = y0 + 19 - 19 * k;
+        if (k > 1) {
+          y = b.y + (b.height - h) / 2;
+          if (w * h > b.width * b.height * .6) y = b.y + b.height + 8 + h <= Y1 ? b.y + b.height + 8 : b.y - h - 8;
+        }
+        x = Math.min(Math.max(x, X0), X1 - w); y = Math.min(Math.max(y, Y0 - 10), Y1 - h);
+        g.setAttribute('transform', `translate(${x + w / 2 - cx * k} ${y - y0 * k}) scale(${k})`);
+      });
+    }
+
+    /* Contador de cada provincia: junto a su nombre, donde no pise otro nombre ni otro contador. */
+    function contadores() {
+      hueco.querySelectorAll('.cnt').forEach(x => x.remove());
+      const ps = [...hueco.querySelectorAll('.prv')], ts = [...hueco.querySelectorAll('.prs > text')], g = hueco.querySelector('.prs'); if (!g) return;
+      const caja = b => [b.x, b.y, b.x + b.width, b.y + b.height], cajas = ts.map(t => caja(t.getBBox()));
+      const pisa = c => cajas.reduce((s, o) => s + Math.max(0, Math.min(c[2], o[2]) - Math.max(c[0], o[0])) * Math.max(0, Math.min(c[3], o[3]) - Math.max(c[1], o[1])), 0);
+      const escala = +ESPANA.zoom[regs.find(a => a.classList.contains('sel')).dataset.c].match(/scale\(([\d.]+)/)[1];
+      ps.forEach(p => {
+        const n = cuenta('prov:' + p.dataset.p), t = ts.find(x => x.textContent === p.getAttribute('aria-label').split(':')[0]), forma = p.querySelector('path');
+        const tam = t ? parseFloat(getComputedStyle(t).fontSize) : Math.max(21, 14 * 900 / esp.clientWidth) / escala;
+        const h = tam * 1.8, w = Math.max(h, String(n).length * tam * .62 + tam * .9), b = (t || forma).getBBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2, aire = tam * .1;
+        const abajo = [cx, b.y + b.height + aire + h / 2];
+        const sitios = t && t.getAttribute('fill') === '#FFFFFF' ? [abajo]   // islas: el nombre está en el mar
+          : t ? [abajo, [cx, b.y - aire - h / 2], [b.x + b.width + aire * 2 + w / 2, cy], [b.x - aire * 2 - w / 2, cy]] : b.height > h * 1.6 ? [[cx, cy]] : [abajo];
+        const fuera = ([x, y]) => { let f = 0; for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const q = esp.createSVGPoint(); q.x = x + i * w / 2; q.y = y + j * h / 2; if (!forma.isPointInFill(q)) f++; } return f; };
+        const coste = c => pisa([c[0] - w / 2, c[1] - h / 2, c[0] + w / 2, c[1] + h / 2]) * 100 + fuera(c);
+        const [x, y] = sitios.map((c, i) => [c, coste(c) + (i ? 1.5 : 0)]).reduce((a, c) => (c[1] < a[1] ? c : a))[0];
+        cajas.push([x - w / 2, y - h / 2, x + w / 2, y + h / 2]);
+        g.insertAdjacentHTML('beforeend', circulo(x, y, tam, n));
+      });
+    }
+
     function poner(id) {
+      encender('');
       const n = id ? cuenta('ccaa:' + id) : all.length;
       zoom.classList.toggle('near', !!id);
       zoom.style.transform = id ? ESPANA.zoom[id] : 'none';
@@ -183,6 +237,8 @@
       hueco.innerHTML = id ? ESPANA.provincias[id] : '';
       const ps = [...hueco.querySelectorAll('.prv')];
       ps.forEach(p => { p.setAttribute('href', '#/mapa/' + zoneSlugPath('prov', p.dataset.p)); });
+      contadores();
+      ps.forEach(p => { p.setAttribute('aria-label', `${p.getAttribute('aria-label')}: ${frase(cuenta('prov:' + p.dataset.p))}`); });
       $('map-t').textContent = id ? GEO.ccaaById(id).name : '¿Qué pasa en tu zona?';
       $('map-p').textContent = id ? `${frase(n)} ${ps.length > 1 ? 'Toca una provincia para acercarte más.' : ''}` : 'Toca tu comunidad o escribe tu municipio.';
       $('map-ver').setAttribute('href', '#/mapa' + (id ? '/' + zoneSlugPath('ccaa', id) : ''));
@@ -192,5 +248,39 @@
     regs.forEach(a => { a.onclick = e => { e.preventDefault(); poner(a.dataset.c); $('map-volver').focus({ preventScroll: true }); }; });
     $('map-volver').onclick = () => { const id = regs.find(a => a.classList.contains('sel')).dataset.c; poner(''); regs.find(a => a.dataset.c === id).focus({ preventScroll: true }); };
     poner('');
+
+    regs.forEach(a => {
+      const id = a.dataset.c;
+      a.onpointerenter = e => { if (e.pointerType === 'mouse') encender(id); };
+      a.onpointerleave = e => { if (e.pointerType === 'mouse') encender(''); };
+      a.onfocus = () => { if (a.matches(':focus-visible')) encender(id); };
+      a.onblur = () => encender('');
+    });
+
+    /* Recorrido sin ratón (móvil y tableta): todas las comunidades en orden aleatorio, sin repetir hasta acabar la vuelta. */
+    const sinRaton = matchMedia('(hover: none), (pointer: coarse)'), boton = $('map-para');
+    let parado = matchMedia('(prefers-reduced-motion: reduce)').matches, visto = false, cola = [], ultima = '', queda = 0;
+    const cerca = () => zoom.classList.contains('near');
+    function barajar() {
+      const c = regs.map(a => a.dataset.c);
+      for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; }
+      if (c[0] === ultima) c.push(c.shift());   // que no salga dos veces seguidas al empezar otra vuelta
+      return c;
+    }
+    function pintar() {
+      boton.hidden = !sinRaton.matches || cerca();
+      boton.setAttribute('aria-label', parado ? 'Seguir animación del mapa' : 'Parar animación del mapa'); boton.innerHTML = icon(parado ? 'play' : 'pausa');
+    }
+    boton.onclick = () => { parado = !parado; queda = 0; pintar(); };
+    const ojo = new IntersectionObserver(e => { visto = e[e.length - 1].isIntersecting; }, { threshold: .4 }); ojo.observe(esp);
+    const reloj = setInterval(() => {
+      if (boton.hidden === (sinRaton.matches && !cerca())) pintar();
+      if (boton.hidden || parado || !visto || document.hidden || esp.querySelector('.reg:focus-visible') || (queda -= 100) > 0) return;
+      if (!cola.length) cola = barajar();
+      ultima = cola.shift(); encender(ultima); queda = 2000;
+    }, 100);
+    const medida = new ResizeObserver(() => { rotulos(); contadores(); }); medida.observe(esp);
+    App.track({ destroy: () => { clearInterval(reloj); ojo.disconnect(); medida.disconnect(); } });
+    rotulos(); pintar();
   }
 })();
