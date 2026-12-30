@@ -92,3 +92,22 @@ test('los contadores de las provincias suman el de su comunidad', async ({ page 
   const bolas = page.locator('.leaflet-marker-pane .bola-n'); await expect(bolas).toHaveCount(8); expect(await suma(bolas)).toBe(total);
   await expect(page.locator('.nombre-zona')).toHaveCount(8);
 });
+
+test('los municipios que se pisan comparten contador y se separan al tocarlo', async ({ page }) => {
+  await sinTutorial(page); await page.goto('/#/mapa/castilla-y-leon'); await expect(page.locator('#map-title')).toHaveText('Castilla y León');
+  // Incidencias inventadas, solo en esta página: una en cada dos municipios de Valladolid.
+  const total = await page.evaluate(() => {
+    let n = 0; const base = getPublicReports()[0];
+    GEO.munsOfProv('47').forEach((m, i) => { if (i % 2) return; n++; _reports.push({ ...base, id: 'z' + i, munId: m.id, municipio: m.name, coords: null }); });
+    location.hash = '#/mapa/castilla-y-leon/valladolid'; return n;
+  });
+  await expect(page.locator('#map-title')).toHaveText('Valladolid'); await page.waitForTimeout(1500);
+  const bolas = page.locator('.leaflet-marker-pane .bola-n');
+  const ver = () => bolas.evaluateAll(l => l.map(e => { const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, n: +e.textContent }; }));
+  const antes = await ver();
+  expect(antes.reduce((s, b) => s + b.n, 0), 'no se pierde ninguna').toBe(total); expect(antes.length).toBeLessThan(total);
+  antes.forEach((a, i) => antes.slice(i + 1).forEach(b => expect(Math.hypot(a.x - b.x, a.y - b.y), 'no se pisan').toBeGreaterThan(36)));
+  const zoom = () => page.evaluate(() => Number(document.querySelector('.leaflet-proxy').style.transform.match(/scale\(([\d.]+)/)[1])), z = await zoom();
+  await page.locator('.bola-n[title*="municipios"]').last().focus(); await page.keyboard.press('Enter');
+  await expect.poll(zoom).toBeGreaterThan(z);
+});

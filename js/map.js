@@ -257,7 +257,7 @@ const MapView = (() => {
     const map = L.map(el, { zoomControl: false, minZoom: 4, maxZoom: 19 });
     const quieto = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let last = { level: 'ccaa', ccaa: null, prov: null, mun: null };
-    let focus = null, elegida = null, volando = false, pintado = '', pines = new Map(), grupos = new Map();
+    let focus = null, elegida = null, volando = false, pintado = '', pines = new Map(), grupos = new Map(), juntos = new Set();
     let pressTimer = null, pressStart = null;
     const espana = soloEspana(map, deCanarias(reports), () => goTo('ccaa', CAN), { cerca: CALLES, nombresDe, enZona: () => !!focus });
     const zones = L.layerGroup().addTo(map);
@@ -287,15 +287,16 @@ const MapView = (() => {
       if (lvl === 'prov') return s.ccaa.id === '04' ? ISLAS.slice(0, 3).map(([n, a, b]) => ['i' + n, n, L.latLng(a, b)]) : s.ccaa.id === CAN ? PROVS_CANARIAS
         : GEO.provsOfCcaa(s.ccaa.id).map(p => [p.id, p.name.split('/').pop(), centroid('prov', p.id)]);
       const con = new Set(reports().map(r => r.munId));
-      return GEO.munsOfProv(s.prov.id).map(m => [m.id, m.name, centroid('mun', m.id)]).filter(x => x[2] && (con.has(x[0]) || cabe('mun', x[0], x[1]))).sort((x, y) => con.has(y[0]) - con.has(x[0]) || x[1].length - y[1].length);
+      return GEO.munsOfProv(s.prov.id).map(m => [m.id, m.name, centroid('mun', m.id)]).filter(x => x[2] && !juntos.has(x[0]) && (con.has(x[0]) || cabe('mun', x[0], x[1]))).sort((x, y) => con.has(y[0]) - con.has(x[0]) || x[1].length - y[1].length);
     }
 
+    const conZoom = lvl => (lvl === 'points' || lvl === 'mun' ? map.getZoom() : '');   // niveles que se agrupan según el zoom
     function draw() {
       const lvl = nivel(), s = donde();
-      zones.clearLayers(); marks.clearLayers(); pines = new Map(); grupos = new Map();
-      pintado = [lvl, s.ccaa && s.ccaa.id, s.prov && s.prov.id, lvl === 'points' ? map.getZoom() : ''].join();
+      zones.clearLayers(); marks.clearLayers(); pines = new Map(); grupos = new Map(); juntos = new Set();
+      pintado = [lvl, s.ccaa && s.ccaa.id, s.prov && s.prov.id, conZoom(lvl)].join();
       espana.pintar();
-      const list = reports(), pins = new Map();
+      const list = reports(), pins = new Map(), muns = [];
       if (lvl === 'points') { espana.rotular(pins); drawPoints(list); return; }
       const lado = lvl === 'prov' ? (map.getSize().x < 600 ? 26 : 32) : 36;   // en el móvil, más pequeño para que quepan los nombres
       const zona = (t, id, clase) => {
@@ -304,8 +305,9 @@ const MapView = (() => {
         L.geoJSON(f, { style: { className: `zona ${clase} z-${id}` } })
           .bindTooltip(`<span>${esc(name)}</span><b>${n}</b>`, { sticky: true, className: 'geo-tip', direction: 'top', offset: [0, -8] })
           .on('click', e => { L.DomEvent.stopPropagation(e); entrar(t, id); }).addTo(zones);
-        // Contador fijo: en todas las provincias y en los municipios que tienen alguna.
-        if (t === 'prov' && clase === 'si' || t === 'mun' && n) {
+        // Contador fijo: en todas las provincias y en los municipios que tienen alguna (estos, agrupados si se pisan).
+        if (t === 'mun' && n) muns.push({ id, name, n, ll: centroid('mun', id) });
+        if (t === 'prov' && clase === 'si') {
           const mar = t === 'prov' && PROVS_CANARIAS.find(x => x[0] === id), c = mar ? L.latLng(mar[2]) : centroid(t, id); pins.set(id, c);
           L.marker(c, { icon: bolaIcon(n, lado), title: `${name}: ${plural(n)}`, keyboard: true, riseOnHover: true }).on('click', () => entrar(t, id)).addTo(marks);
         }
@@ -317,7 +319,29 @@ const MapView = (() => {
         if (lvl === 'prov') ps.forEach(p => zona('prov', p.id, 'si'));
         else { ps.filter(p => p.id !== s.prov.id).forEach(p => zona('prov', p.id, 'no')); GEO.munsOfProv(s.prov.id).forEach(m => zona('mun', m.id, 'si')); }
       }
+      drawMuns(muns, pins);
       if (lvl === 'prov') espana.rotular(pins, lado / 2, true); else espana.rotular(pins);
+    }
+
+    /* Contadores de los municipios. Los que se pisarían comparten un círculo con la suma, en el que más tiene;
+       al tocarlo, el mapa se acerca hasta que se separan (o hasta las calles, si están muy juntos). */
+    function drawMuns(muns, pins) {
+      const JUNTOS = 40, gs = [];
+      muns.map(m => ({ ...m, px: map.latLngToLayerPoint(m.ll) })).sort((a, b) => b.n - a.n).forEach(m => {
+        const g = gs.find(x => x[0].px.distanceTo(m.px) < JUNTOS);
+        if (g) g.push(m); else gs.push([m]);
+      });
+      gs.forEach(g => {
+        const m = g[0], n = g.reduce((s, x) => s + x.n, 0), solo = g.length === 1;
+        if (!solo) g.forEach(x => juntos.add(x.id));
+        pins.set(solo ? m.id : 'g' + m.id, m.ll);
+        L.marker(m.ll, { icon: bolaIcon(n), title: solo ? `${m.name}: ${plural(n)}` : `${g.length} municipios: ${plural(n)}. Acercar`, keyboard: true, riseOnHover: true })
+          .on('click', () => {
+            if (solo) return entrar('mun', m.id);
+            const b = L.latLngBounds(g.map(x => x.ll)), z = Math.max(Math.floor(map.getZoom()) + 1, map.getBoundsZoom(b, false, L.point(60, 60)));
+            map.setView(b.getCenter(), Math.min(z, CALLES + 1), { animate: !quieto });
+          }).addTo(marks);
+      });
     }
 
     /* Agrupa los puntos que se solapan en pantalla (radio 22 px) y muestra el total. */
@@ -420,7 +444,7 @@ const MapView = (() => {
     map.on('moveend', () => {
       volando = false;
       const s = state(), d = donde();
-      if (pintado !== [s.level, d.ccaa && d.ccaa.id, d.prov && d.prov.id, s.level === 'points' ? map.getZoom() : ''].join()) draw();
+      if (pintado !== [s.level, d.ccaa && d.ccaa.id, d.prov && d.prov.id, conZoom(s.level)].join()) draw();
       onChange && onChange(s);
     });
     // Pulsación larga (0,8 s) a zoom de calle: denunciar en ese punto.
@@ -449,8 +473,16 @@ const MapView = (() => {
       if (t && Math.hypot(t.clientX - pressStart[0], t.clientY - pressStart[1]) > 8) cancel();
     });
 
+    // Con el teclado: Intro o espacio sobre un contador o un pin hace lo mismo que tocarlo (Leaflet solo lo hace con los globos).
+    el.addEventListener('keydown', e => {
+      if ((e.key !== 'Enter' && e.key !== ' ') || !e.target.classList.contains('leaflet-marker-icon')) return;
+      e.preventDefault();
+      map.once('moveend', () => setTimeout(() => { if (map._loaded && document.activeElement === document.body) el.focus({ preventScroll: true }); }, 0));   // el contador pulsado ya no existe
+      e.target.click();
+    });
+
     // El panel cambia de alto según la zona: el mapa se ajusta solo.
-    const ajustar = () => map._loaded && map.invalidateSize({ animate: false });
+    const ajustar = () => map._loaded && map._mapPane && map.invalidateSize({ animate: false });
     const tam = new ResizeObserver(() => { if (volando) map.once('moveend', () => setTimeout(ajustar, 0)); else requestAnimationFrame(ajustar); });
     tam.observe(el);
     espana.verEspana({ animate: false });
